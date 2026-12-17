@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="mrbd-web-app-capable" content="yes">
+<meta name="description" content="Heading-up speedball minimap for Meta Ray-Ban Display glasses.">
+<link rel="icon" href="data:,">
+<title>Speedball HUD</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#000;color:#E8F7FA;font-family:Roboto,"Noto Sans",system-ui,sans-serif;overflow:hidden}
+body{display:grid;place-items:center}
+#root{width:600px;height:600px;position:relative;overflow:hidden;background:#000}
+#hud{position:absolute;left:0;top:0;width:600px;height:600px;display:block;outline:none;touch-action:none}
+.screen{position:absolute;inset:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.hidden{display:none!important}
+h1{margin:0 0 4px;font-size:30px;font-weight:700;letter-spacing:.22em;color:#fff}
+.sub{margin:0 0 4px;font-size:20px;font-weight:700;color:#8FB7C2;max-width:500px;line-height:1.3}
+.btn{font:inherit;font-size:23px;font-weight:700;letter-spacing:.1em;color:#E8F7FA;background:#000;border:3px solid #23444D;border-radius:12px;padding:8px 22px;min-width:320px;cursor:pointer}
+.btn:focus,.btn:focus-visible{outline:none;border-color:#00D8FF;color:#fff;box-shadow:0 0 14px rgba(0,216,255,.45)}
+.keys{margin-top:2px;font-size:20px;font-weight:700;color:#8FB7C2;line-height:1.35}
+.keys b{color:#E8F7FA}
+</style>
+</head>
+<body>
+<div id="root">
+  <section id="start" class="screen">
+    <h1>SPEEDBALL HUD</h1>
+    <p class="sub" id="status">Checking for your team link…</p>
+    <button class="btn" id="goLive" type="button">Start</button>
+    <button class="btn" id="goDemo" type="button">Demo</button>
+    <button class="btn" id="voice" type="button" aria-pressed="true">Voice callouts: on</button>
+    <button class="btn" id="recal" type="button">Recalibrate compass</button>
+    <div class="keys"><b>Tap</b> re-align · <b>Up</b> ring view<br><b>Down</b> set bunker · <b>← →</b> nudge</div>
+  </section>
+  <canvas id="hud" class="hidden" width="600" height="600" tabindex="0" aria-label="Speedball minimap"></canvas>
+</div>
+<script src="field.js"></script>
+<script>
+(function () {
+  'use strict';
+  var F = window.FIELD;
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $('hud'), ctx = cv.getContext('2d');
+  var qs = new URLSearchParams(location.search);
+  var ROOM = ((qs.get('room') || 'main').replace(/[^\w-]/g, '') || 'main').slice(0, 32);
+  var FONT = 'Roboto, "Noto Sans", system-ui, sans-serif';
+
+  // Tron palette: one meaning per color.
+  // v0.3 lens rules: right eye, 600 x 600, black is see-through. 40 px safe margin, words 20 px bold or larger,
+  // thick bright strokes, no filled areas, at most 4 enemies and 4 teammates, NO SIGNAL instead of an old map.
+  var C = {
+    line: 'rgba(31,169,196,0.85)', bunker: 'rgba(150,205,220,0.9)', ring: 'rgba(31,169,196,0.8)',
+    team: '#00D8FF', enemy: '#FF5A1F', enemyText: '#FF8A5C',
+    me: '#FFFFFF', warn: '#FFC400', label: '#8FB7C2', text: '#E8F7FA'
+  };
+  // Layout: a row of words on top (baseline 72), the map ring, a row of words below (baseline 556).
+  var CX = 300, CY = 292, R = 240, PX = 300, PY = 356;  // ring: y 52 to 532, clear of both rows
+  var ROW_T = 72, ROW_B = 556;
+  var RIM_X = 212;  // field-side labels ride the ring but stay inside the margin
+  var SEEN_NOW_MS = 1500, STALE_MS = 10000;  // solid = seen in the last 1.5 s; a mark is gone at 10 s
+  var FRESH_MS = 3000, SHOT_MS = 3000;
+  var MAX_ENEMIES = 4, MAX_MATES = 4;
+  var LINK_LOST_MS = 3000;  // the server sends a heartbeat every second
+  var SPOTTER_LOST_MS = 6000;  // the spotter page says "still here" every 2 s
+  var COMPASS_QUIET_MS = 10000;
+
+  // Opens on the full field (their base up). Swipe up switches to the turning, zoomed-in ring view; the choice is remembered.
+  function savedView() { try { return localStorage.getItem('shud.view') === 'tac' ? 'tac' : 'full'; } catch (_) { return 'full'; } }
+  var screen = 'start', mode = null, view = savedView(), picker = null, voiceOn = true;
+  var state = null, skew = 0, lastMsgAt = 0, spotterAt = 0, es = null, serverOk = false, pollTimer = 0;
+  var demoT0 = 0, demoMe = null, flashMsg = null;
+  var axes = null, axisIdx = null, yawRef = 0, nudge = 0, heading = 0, compass = false, absSeen = false, lastOriAt = 0;
+  var scaleCur = 2.7, raf = 0, lastFrame = 0;
+  var trails = {}, lastPos = {};
+  var mem = { shotAt: 0, uav: false, alarm: false, them: null, leftUntil: 0, leftN: 0, offline: false };
+  var dbg = null, paintErrors = 0, errRun = 0;
+  var lastSpeak = 0, pendingSay = null;
+  var losCache = { at: 0, lanes: [], alarm: null, cover: null };
+  var cal = { sign: 0 }, calStep = null, wake = null;
+  try { cal.sign = Number(localStorage.getItem('shud.sign')) || 0; } catch (_) {}
+
+  window.__hud = function () { return { heading: heading, sign: cal.sign, calStep: calStep, scale: scaleCur, compass: compass, view: view, dbg: dbg, paintErrors: paintErrors }; };
+  // For the automated checks: set the heading and the demo clock, repaint at once, hand back what was drawn.
+  window.__hud.paintAt = function (o) {
+    o = o || {};
+    if (o.heading != null) { nudge = o.heading; heading = wrap(targetHeading()); }
+    if (o.demoAt != null) demoT0 = Date.now() - o.demoAt;
+    if (o.state !== undefined) { state = o.state; lastMsgAt = Date.now(); if (o.spotter !== false) spotterAt = nowMs(); }
+    for (var i = 0; i < (o.settle ? 60 : 1); i++) { losCache.at = 0; paint(); }
+    return dbg;
+  };
+  function nowMs() { return mode === 'live' ? Date.now() + skew : Date.now(); }
+  function wrap(a) { a = ((a + 180) % 360 + 360) % 360 - 180; return a; }
+
+  // ---------- heading from the glasses' orientation sensor ----------
+  function onOri(e, abs) {
+    if (e.alpha == null || !isFinite(e.alpha) || !isFinite(e.beta || 0) || !isFinite(e.gamma || 0)) return;
+    if (abs) absSeen = true; else if (absSeen) return;
+    var d = Math.PI / 180, a = e.alpha * d, b = (e.beta || 0) * d, g = (e.gamma || 0) * d;
+    var cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+    axes = [
+      [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG],
+      [-sA * cB, cA * cB, sB],
+      [cA * sG + sA * sB * cG, sA * sG - cA * sB * cG, cB * cG]
+    ];
+    compass = true; lastOriAt = performance.now();
+    if (axisIdx == null) align(true);
+  }
+  var onAbs = function (e) { onOri(e, true); }, onRel = function (e) { onOri(e, false); };
+  function yawOf(v) { return Math.atan2(v[0], v[1]) * 180 / Math.PI; }
+  // Call while facing their base: that direction becomes "up".
+  function align(silent) {
+    nudge = 0;
+    if (axes) {
+      var best = 0, bz = 9;
+      axes.forEach(function (v, i) { if (Math.abs(v[2]) < bz) { bz = Math.abs(v[2]); best = i; } });
+      axisIdx = best; yawRef = yawOf(axes[best]);
+    }
+    heading = 0;
+    if (!silent) flash('HEADING ALIGNED', C.team);
+  }
+  function targetHeading() {
+    if (compass && axes && axisIdx != null) return wrap((cal.sign || 1) * wrap(yawOf(axes[axisIdx]) - yawRef) + nudge);
+    return wrap(nudge);
+  }
+  // Two taps: face their base (sets "up"), then face the dorito side (learns which way these glasses turn).
+  function calTap() {
+    if (calStep === 'side') {
+      if (!axes || axisIdx == null) { calStep = null; return; }
+      var d = wrap(yawOf(axes[axisIdx]) - yawRef);
+      if (Math.abs(d) >= 45 && Math.abs(d) <= 135) {
+        cal.sign = d > 0 ? 1 : -1;
+        try { localStorage.setItem('shud.sign', String(cal.sign)); } catch (_) {}
+        calStep = null; heading = 90; flash('COMPASS CALIBRATED', C.team); say('Calibrated');
+      } else flash('TURN TO DORITO SIDE', C.warn);
+      return;
+    }
+    align(false);
+    if (calStep === 'base') {
+      if (cal.sign) calStep = null;
+      else { calStep = 'side'; say('Now face the dorito side and tap'); }
+    }
+  }
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(function (w) {
+        wake = w; w.addEventListener('release', function () { wake = null; });
+      }).catch(function () {});
+    } catch (_) {}
+  }
+  function startSensors() {
+    var ask = (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')
+      ? DeviceOrientationEvent.requestPermission().catch(function () { return 'denied'; }) : Promise.resolve('granted');
+    return ask.then(function () {
+      window.addEventListener('deviceorientationabsolute', onAbs);
+      window.addEventListener('deviceorientation', onRel);
+    });
+  }
+  function stopSensors() {
+    window.removeEventListener('deviceorientationabsolute', onAbs);
+    window.removeEventListener('deviceorientation', onRel);
+  }
+
+  // ---------- data: team link (server-sent events) or demo ----------
+  function connect() {
+    disconnect();
+    if (!window.EventSource) { loadLayout(); pollTimer = setInterval(poll, 1000); poll(); return; }
+    es = new EventSource('events?room=' + encodeURIComponent(ROOM));
+    es.onmessage = function (ev) { take(ev.data); };
+    es.addEventListener('clock', function (ev) { take(ev.data); });
+    es.addEventListener('layout', function (ev) { try { var m = JSON.parse(ev.data); F.load(m.layout || F.TEMPLATE); losCache.at = 0; } catch (_) {} });
+  }
+  function loadLayout(cb) {
+    fetch('layout?room=' + ROOM, { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (m) { F.load(m.layout || F.TEMPLATE); losCache.at = 0; if (cb) cb(true); }).catch(function () { if (cb) cb(false); });
+  }
+  function poll() { fetch('state?room=' + ROOM, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(take).catch(function () {}); }
+  function take(txt) {
+    try {
+      var m = JSON.parse(txt);
+      if (m.serverNow) skew = m.serverNow - Date.now();
+      if (m.state !== undefined) state = m.state;
+      if (typeof m.spotterAt === 'number') spotterAt = m.spotterAt;
+      lastMsgAt = Date.now();
+    } catch (_) {}
+  }
+  function disconnect() { if (es) { es.close(); es = null; } if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; } }
+  function postMe(me) {
+    if (mode !== 'live') return;
+    fetch('state?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sentAt: Date.now(), me: me }) }).catch(function () {});
+  }
+
+  function demoState() {
+    var t = Date.now(), k = (t - demoT0) % 32000, c0 = t - k;
+    var moved = k >= 14000, uav = k >= 19000 && k < 27000, e2out = k >= 27000;
+    var e1seen = k < 10000 ? c0 : k < 14000 ? c0 + 10000 : k < 19000 ? c0 + 14000 : c0 + 19000;
+    return {
+      alive: { us: 4, them: e2out ? 2 : 3 },
+      point: { startedAt: c0 - 46000, lengthSec: 180 },
+      me: demoMe || { x: 46, y: 35, spot: 'D2' },
+      players: [
+        { id: 't1', team: 'us', x: -51.5, y: 27, seenAt: t },
+        { id: 't2', team: 'us', x: -18, y: 39, seenAt: t },
+        { id: 't3', team: 'us', x: 0, y: 62, seenAt: t },
+        { id: 't4', team: 'us', x: 41, y: 55, out: true, outAt: c0 - 4000 },
+        { id: 'e1', team: 'them', x: -51.5, y: moved ? -3 : -14, spot: moved ? 'their S50' : 'their S2', seenAt: e1seen },
+        { id: 'e2', team: 'them', x: 16, y: -44.5, spot: 'their MT', seenAt: k < 19000 ? c0 - 6000 : c0 + 19000, out: e2out, outAt: e2out ? c0 + 27000 : 0 },
+        { id: 'e3', team: 'them', x: 41, y: -54.5, spot: 'their D1', seenAt: t },
+        { id: 'e4', team: 'them', x: -18, y: -38.5, out: true, outAt: c0 - 4000 },
+        { id: 'e5', team: 'them', x: 24, y: -4.5, out: true, outAt: c0 - 4000 }
+      ],
+      shot: k >= 10000 && k < 13000 ? { id: 'e1', at: c0 + 10000 } : null,
+      uavUntil: uav ? c0 + 27000 : 0
+    };
+  }
+
+  // ---------- voice ----------
+  function say(text) {
+    if (!voiceOn || !('speechSynthesis' in window)) return;
+    if (Date.now() - lastSpeak < 1800) { pendingSay = text; return; }
+    lastSpeak = Date.now(); pendingSay = null;
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.rate = 1.15; speechSynthesis.speak(u); } catch (_) {}
+  }
+  function flash(text, color) { flashMsg = { text: text, color: color || C.text, until: Date.now() + 1600 }; }
+
+  // ---------- view transform ----------
+  var T = { s: 2.7, cos: 1, sin: 0, ox: PX, oy: PY, mx: 0, my: 0, tac: true };
+  function setView(me) {
+    if (view === 'full') { T.tac = false; T.s = Math.min(320 / F.WIDTH, 400 / F.LENGTH); T.cos = 1; T.sin = 0; T.mx = 0; T.my = 0; T.ox = 300; T.oy = 317; return; }
+    var r = -heading * Math.PI / 180;
+    T.tac = true; T.s = scaleCur; T.cos = Math.cos(r); T.sin = Math.sin(r); T.mx = me.x; T.my = me.y; T.ox = PX; T.oy = PY;
+  }
+  function toS(x, y) {
+    var dx = x - T.mx, dy = y - T.my;
+    return [T.ox + T.s * (T.cos * dx - T.sin * dy), T.oy + T.s * (T.sin * dx + T.cos * dy)];
+  }
+  function worldXform() {
+    ctx.setTransform(T.s * T.cos, T.s * T.sin, -T.s * T.sin, T.s * T.cos,
+      T.ox - T.s * (T.cos * T.mx - T.sin * T.my), T.oy - T.s * (T.sin * T.mx + T.cos * T.my));
+  }
+  function id() { ctx.setTransform(1, 0, 0, 1, 0, 0); }
+  // The field in lens style: outlines only. Tall cover 4 px, low cover 2.5 px, your base cyan, theirs orange.
+  function drawFieldLens() {
+    var W = F.WIDTH, L = F.LENGTH, k = T.s;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = C.line; ctx.lineWidth = 3 / k; ctx.strokeRect(-W / 2, -L / 2, W, L);
+    ctx.setLineDash([4, 3]); ctx.lineWidth = 2.5 / k; ctx.beginPath(); ctx.moveTo(-W / 2, 0); ctx.lineTo(W / 2, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineWidth = 4 / k;
+    ctx.strokeStyle = C.team; ctx.strokeRect(-F.BASE.w / 2, L / 2 - F.BASE.d / 2, F.BASE.w, F.BASE.d);
+    ctx.strokeStyle = C.enemy; ctx.strokeRect(-F.BASE.w / 2, -L / 2 - F.BASE.d / 2, F.BASE.w, F.BASE.d);
+    ctx.strokeStyle = C.bunker;
+    F.BUNKERS.forEach(function (bk) { F.path(ctx, bk); ctx.lineWidth = (bk.tall ? 4 : 2.5) / k; ctx.stroke(); });
+  }
+  // Largest scale that keeps every point (world feet) inside the map circle.
+  function fitScale(me, pts) {
+    var r = -heading * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), Rm = R - 30, best = 3.2;
+    var dx0 = PX - CX, dy0 = PY - CY;
+    pts.forEach(function (p) {
+      var wx = p[0] - me.x, wy = p[1] - me.y, vx = cs * wx - sn * wy, vy = sn * wx + cs * wy;
+      var A = vx * vx + vy * vy; if (A < 1) return;
+      var B = 2 * (dx0 * vx + dy0 * vy), Cc = dx0 * dx0 + dy0 * dy0 - Rm * Rm;
+      var s = (-B + Math.sqrt(B * B - 4 * A * Cc)) / (2 * A);
+      if (s < best) best = s;
+    });
+    return Math.max(1.6, Math.min(3.2, best));
+  }
+
+  // ---------- drawing helpers ----------
+  // Lens rules: every word is bold and 20 px or larger; marks are strokes or small solid shapes; black is see-through.
+  function setFont(size, ls) {
+    ctx.font = '700 ' + size + 'px ' + FONT;
+    try { ctx.letterSpacing = (ls || 0) + 'px'; } catch (_) {}
+  }
+  function textW(t, size, ls) {
+    setFont(size, ls); var w = ctx.measureText(t).width;
+    try { ctx.letterSpacing = '0px'; } catch (_) {}
+    return w;
+  }
+  // The longest form of a line that fits: the letter-spacing goes first, then the line is cut short. The size never drops.
+  function fitLine(t, maxW, size, ls) {
+    if (textW(t, size, ls) <= maxW) return { t: t, ls: ls };
+    if (textW(t, size, 0) <= maxW) return { t: t, ls: 0 };
+    var s = t;
+    while (s.length > 2 && textW(s + '…', size, 0) > maxW) s = s.slice(0, -1);
+    return { t: s.replace(/[\s·]+$/, '') + '…', ls: 0 };
+  }
+  // The rectangle a word clears behind itself.
+  function boxOf(t, x, y, o) {
+    var w = textW(t, o.size, o.ls), h = o.size;
+    var x0 = o.align === 'center' ? x - w / 2 : (o.align === 'right' ? x - w : x);
+    var y0 = o.base === 'middle' ? y - h * 0.62 : y - h * 0.9;
+    return [x0 - 7, y0 - 3, x0 + w + 7, y0 + h * 1.25 + 3];
+  }
+  // Where the ink of a word really is, plus a little air: used to keep two words apart.
+  function inkBox(t, x, y, o, pad) {
+    setFont(o.size, o.ls); ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'alphabetic';
+    var m = ctx.measureText(t);
+    try { ctx.letterSpacing = '0px'; } catch (_) {}
+    return [x - m.actualBoundingBoxLeft - pad, y - m.actualBoundingBoxAscent - pad, x + m.actualBoundingBoxRight + pad, y + m.actualBoundingBoxDescent + pad];
+  }
+  function hits(a, b) { return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }
+  // May a word sit here?  Heading-up: inside the ring.  Full field: inside the 40 px margin.
+  function inLens(b) {
+    if (!T.tac) return b[0] >= 40 && b[1] >= 40 && b[2] <= 560 && b[3] <= 560;
+    var far = 0;
+    [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].forEach(function (c) { far = Math.max(far, Math.hypot(c[0] - CX, c[1] - CY)); });
+    return far <= R - 5;
+  }
+  function txt(t, x, y, o) {
+    if (o.knock) { var k = boxOf(t, x, y, o); ctx.fillStyle = '#000'; ctx.fillRect(k[0], k[1], k[2] - k[0], k[3] - k[1]); }
+    setFont(o.size, o.ls);
+    ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'alphabetic';
+    ctx.fillStyle = o.color; ctx.fillText(t, x, y);
+    if (dbg) {
+      var m = ctx.measureText(t);
+      dbg.words.push({ t: t, size: o.size, role: o.role || '',
+        box: [x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent, x + m.actualBoundingBoxRight, y + m.actualBoundingBoxDescent] });
+    }
+    try { ctx.letterSpacing = '0px'; } catch (_) {}
+  }
+  // A black edge under a mark is a clear gap around it on a see-through lens.
+  function edge(w) { ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = w; ctx.strokeStyle = '#000'; ctx.stroke(); }
+  function inkOrLine(color, hollow) {
+    if (hollow) { edge(8); ctx.lineWidth = 3.5; ctx.strokeStyle = color; ctx.stroke(); }
+    else { edge(6); ctx.fillStyle = color; ctx.fill(); }
+  }
+  function diamond(x, y, r, color, hollow) {
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
+    inkOrLine(color, hollow);
+  }
+  function dot(x, y, r, color, hollow) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    inkOrLine(color, hollow);
+  }
+  function chevron(x, y, angDeg, size, color, rim) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angDeg * Math.PI / 180);
+    ctx.beginPath(); ctx.moveTo(0, -size); ctx.lineTo(size * 0.72, size * 0.72); ctx.lineTo(0, size * 0.32); ctx.lineTo(-size * 0.72, size * 0.72); ctx.closePath();
+    edge(9); ctx.fillStyle = color; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = rim; ctx.stroke(); ctx.restore();
+  }
+  function xmark(x, y, color) {
+    ctx.beginPath(); ctx.moveTo(x - 7, y - 7); ctx.lineTo(x + 7, y + 7); ctx.moveTo(x + 7, y - 7); ctx.lineTo(x - 7, y + 7);
+    edge(8); ctx.lineWidth = 3.5; ctx.strokeStyle = color; ctx.stroke();
+  }
+
+  // ---------- threat model: open lanes to you, and the nearest cover ----------
+  function threats(st, me, t) {
+    if (t - losCache.at < 250) return losCache;
+    losCache.at = t; losCache.lanes = []; losCache.alarm = null; losCache.cover = null;
+    if (!st || !me) return losCache;
+    var known = (st.players || []).filter(function (p) { return p.team === 'them' && !p.out && t - (p.seenAt || 0) < STALE_MS; });
+    known.forEach(function (p) {
+      if (!F.laneOpen(p.x, p.y, me.x, me.y)) return;
+      var fresh = t - p.seenAt < FRESH_MS || !!(st.shot && st.shot.id === p.id && t - st.shot.at < SHOT_MS);
+      losCache.lanes.push({ p: p, fresh: fresh, d: Math.hypot(p.x - me.x, p.y - me.y) });
+    });
+    losCache.lanes.sort(function (a, b) { return (b.fresh - a.fresh) || (a.d - b.d); });
+    losCache.lanes = losCache.lanes.slice(0, 3);
+    var hot = losCache.lanes.filter(function (l) { return l.fresh; });
+    if (hot.length) {
+      losCache.alarm = hot[0].p;
+      var best = null, bd = 1e9;
+      F.SPOTS.forEach(function (s) {
+        if (s.y < -10) return;
+        var d = Math.hypot(s.x - me.x, s.y - me.y);
+        if (d < 4 || d > 38 || d >= bd) return;
+        for (var i = 0; i < known.length; i++) if (F.laneOpen(known[i].x, known[i].y, s.x, s.y)) return;
+        best = s; bd = d;
+      });
+      losCache.cover = best ? { name: best.name, x: best.x, y: best.y, d: bd } : null;
+    }
+    return losCache;
+  }
+
+  function spotName(p) { return String(p.spot || (F.nearestSpot(p.x, p.y, 12) || {}).name || 'open field'); }
+  function sideCounts(list) {
+    var c = { SNAKE: 0, MID: 0, DORITO: 0 };
+    list.forEach(function (p) { c[F.sideOf(p.x)]++; });
+    return c;
+  }
+  function countsSpeech(c) {
+    var parts = [];
+    ['SNAKE', 'MID', 'DORITO'].forEach(function (k) { if (c[k]) parts.push(c[k] + ' ' + k.toLowerCase()); });
+    return parts.join(', ');
+  }
+
+  // ---------- frame ----------
+  function frame(ts) {
+    raf = requestAnimationFrame(frame);
+    if (ts - lastFrame < 31) return;  // 30 Hz panel
+    lastFrame = ts;
+    var want = targetHeading();
+    if (isFinite(want)) heading = wrap(heading + wrap(want - heading) * 0.35);
+    if (pendingSay && Date.now() - lastSpeak > 1800) say(pendingSay);
+    try { paint(); errRun = 0; }
+    catch (err) {  // never leave a half-drawn map on the lens
+      paintErrors++; errRun++;
+      if (ctx.reset) ctx.reset(); else cv.width = 600;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 600, 600);
+      dbg = { error: String(err), words: [], rim: [], hidden: [], enemies: [], mates: [] };
+      txt('HUD ERROR', 300, 300, { size: 44, ls: 3, align: 'center', color: C.warn, role: 'error' });
+      txt('GO BACK AND START AGAIN', 300, 344, { size: 22, ls: 1.5, align: 'center', color: C.label, role: 'error' });
+      if (errRun === 30) say('H U D error');
+    }
+  }
+
+  var RIM = [['ENEMY', 0], ['DORITO', 90], ['HOME', 180], ['SNAKE', 270]];
+  function rimColor(name) { return name === 'ENEMY' ? C.enemyText : name === 'HOME' ? '#7FE7FF' : '#BFD9DF'; }
+
+  function paint() {
+    var t = nowMs(), wall = Date.now();
+    var st = mode === 'demo' ? demoState() : state;
+    var offline = mode === 'live' && (!lastMsgAt || wall - lastMsgAt > LINK_LOST_MS);
+    dbg = { noSignal: offline, words: [], rim: [], hidden: [], enemies: [], mates: [] };
+    if (offline !== mem.offline) {
+      if (offline && lastMsgAt) say('No signal'); else if (!offline && mem.offline && lastMsgAt) say('Link back');
+      mem.offline = offline;
+    }
+    id(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 600, 600);
+    if (offline) {  // rule: NO SIGNAL, never an old map
+      txt('NO SIGNAL', 300, 300, { size: 44, ls: 3, align: 'center', color: C.warn, role: 'nosignal' });
+      txt(lastMsgAt ? 'LINK LOST ' + Math.round((wall - lastMsgAt) / 1000) + ' S AGO' : 'WAITING FOR THE LINK', 300, 344,
+        { size: 22, ls: 1.5, align: 'center', color: C.label, role: 'nosignal' });
+      return;
+    }
+
+    var players = ((st && Array.isArray(st.players) && st.players) || []).filter(function (p) { return p && isFinite(p.x) && isFinite(p.y); });
+    var meKnown = !!(st && st.me && isFinite(st.me.x) && isFinite(st.me.y));
+    var me = meKnown ? st.me : { x: 0, y: F.LENGTH / 2 - 5 };
+    var noCompass = !compass || performance.now() - lastOriAt > COMPASS_QUIET_MS;
+    var spotterOn = mode === 'demo' || (spotterAt > 0 && t - spotterAt < SPOTTER_LOST_MS);
+    var uav = !!(st && st.uavUntil && st.uavUntil > t);
+    var shot = st && st.shot && isFinite(st.shot.at) && t - st.shot.at < SHOT_MS ? st.shot : null;
+    function ageOf(p) { return t - (p.seenAt || 0); }
+    function hasX(p) { return !!p.out && p.outAt > 0 && t - p.outAt < STALE_MS; }  // an X stays 10 s, like any other mark
+    var enemies = players.filter(function (p) { return p.team === 'them'; });
+    var known = enemies.filter(function (p) { return !p.out && ageOf(p) < STALE_MS; });
+    var th = meKnown ? threats({ players: players, shot: shot }, me, t) : { lanes: [], alarm: null, cover: null };
+    function headCount(v) { return typeof v === 'number' && v >= 0 && v <= 99 ? Math.round(v) : null; }
+    var al = null;  // a head count nobody is keeping up to date is not shown
+    if (spotterOn && st && st.alive && headCount(st.alive.us) != null && headCount(st.alive.them) != null) al = { us: headCount(st.alive.us), them: headCount(st.alive.them) };
+
+    // trails: remember where enemies moved from
+    enemies.forEach(function (p) {
+      var lp = lastPos[p.id];
+      if (lp && (Math.abs(lp.x - p.x) > 2 || Math.abs(lp.y - p.y) > 2)) trails[p.id] = { x0: lp.x, y0: lp.y, x1: p.x, y1: p.y, at: wall };
+      lastPos[p.id] = { x: p.x, y: p.y };
+    });
+
+    // events -> voice
+    if (shot && shot.at !== mem.shotAt) {
+      mem.shotAt = shot.at;
+      var sp = players.filter(function (p) { return p.id === shot.id; })[0];
+      say('Shot. ' + (sp ? F.speakName(spotName(sp)) : ''));
+    }
+    if (uav && !mem.uav) say('U A V. ' + known.length + ' spotted. ' + countsSpeech(sideCounts(known)));
+    mem.uav = uav;
+    if (th.alarm && !mem.alarm && !shot) say('Open lane, ' + F.speakName(spotName(th.alarm)) + (th.cover ? '. Cover, ' + F.speakName(th.cover.name) : ''));
+    mem.alarm = !!th.alarm;
+    var themN = al ? al.them : null;
+    if (mem.them != null && themN != null && themN < mem.them) {
+      mem.leftUntil = wall + 3000; mem.leftN = themN;
+      say(themN === 0 ? 'Point over' : themN === 1 ? 'Last one' : themN + ' left');
+    }
+    mem.them = themN;
+
+    // lens budget: at most 4 enemies and 4 teammates. The shooter first, then open lanes, then seen-now, then the freshest.
+    function far2(p) { return (p.x - me.x) * (p.x - me.x) + (p.y - me.y) * (p.y - me.y); }
+    var laneIds = {};
+    th.lanes.forEach(function (l) { laneIds[l.p.id] = true; });
+    function enemyRank(p) {
+      if (p.out) return 4;
+      if (shot && shot.id === p.id) return 0;
+      if (laneIds[p.id]) return 1;
+      return ageOf(p) < SEEN_NOW_MS ? 2 : 3;
+    }
+    var shownEnemies = enemies.filter(function (p) { return p.out ? hasX(p) : ageOf(p) < STALE_MS; })
+      .sort(function (a, b) { return (enemyRank(a) - enemyRank(b)) || ((b.seenAt || 0) - (a.seenAt || 0)) || (far2(a) - far2(b)); }).slice(0, MAX_ENEMIES);
+    var shownMates = players.filter(function (p) { return p.team === 'us' && (p.out ? hasX(p) : ageOf(p) < STALE_MS); })
+      .sort(function (a, b) { return ((a.out ? 1 : 0) - (b.out ? 1 : 0)) || (far2(a) - far2(b)); }).slice(0, MAX_MATES);
+    var shownIds = {};
+    shownEnemies.forEach(function (p) { shownIds[p.id] = true; });
+
+    // zoom: keep every enemy on the lens (and any cover target, and the bunker being picked) on the map
+    if (view === 'tac') {
+      var pts = shownEnemies.filter(function (p) { return !p.out; }).map(function (p) { return [p.x, p.y]; });
+      if (th.cover) pts.push([th.cover.x, th.cover.y]);
+      if (picker) pts.push([picker.list[picker.i].x, picker.list[picker.i].y]);
+      var target = pts.length ? fitScale(me, pts) : 2.7;
+      scaleCur += (target - scaleCur) * 0.12;
+    }
+    setView(me);
+    var tac = T.tac;
+    // where each mark and its age tag land on the lens: the words keep off them
+    function ageSpec(s, age) {
+      var onLeft = s[0] > CX;  // the tag sits on the side of the mark that faces the middle of the map
+      return { t: Math.round(age / 1000) + 's', x: onLeft ? s[0] - 15 : s[0] + 15, y: s[1] + 7, o: { size: 20, align: onLeft ? 'right' : 'left' } };
+    }
+    var markBoxes = [];
+    shownEnemies.concat(shownMates).forEach(function (p) {
+      var s = toS(p.x, p.y);
+      if (tac && Math.hypot(s[0] - CX, s[1] - CY) > R) return;  // off the map: not drawn
+      markBoxes.push([s[0] - 14, s[1] - 14, s[0] + 14, s[1] + 14]);
+      if (!p.out && ageOf(p) >= SEEN_NOW_MS && !(shot && shot.id === p.id)) { var g = ageSpec(s, ageOf(p)); markBoxes.push(boxOf(g.t, g.x, g.y, g.o)); }
+    });
+
+    // ---- the words: what each line says and where it sits is settled before anything is drawn ----
+    // Top row: head count and clock. Bottom row: link and your bunker, or ONE message that takes the row while it matters.
+    // Nothing else is written across the map: the ring holds the field-side labels, the map holds the marks.
+    var taken = [];  // boxes the ring labels and the cover label must keep off
+    var left = '--:--';
+    if (st && st.point && st.point.startedAt > 0 && st.point.lengthSec > 0) {
+      var rem = st.point.lengthSec * 1000 - (t - st.point.startedAt);
+      var sec = Math.ceil(Math.max(0, rem) / 1000);
+      if (rem > -60000 && sec < 6000) left = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2);
+    }
+    var wU = al ? textW(String(al.us), 38, 0) : 0;
+    taken.push(al ? [38, ROW_T - 34, 44 + wU + 24 + textW(String(al.them), 38, 0) + 6, ROW_T + 6] : inkBox('– v –', 44, ROW_T, { size: 30 }, 6));
+    taken.push(inkBox(left, 556, ROW_T, { size: 38, align: 'right' }, 6));
+
+    // one message, by priority
+    var b = null;
+    if (picker) b = ['‹ ' + fitLine(String(picker.list[picker.i].name).toUpperCase(), 230, 24, 1.5).t + ' › · TAP TO SET', '#FFFFFF'];
+    else if (calStep === 'base') b = ['FACE THEIR BASE · TAP', C.team];
+    else if (calStep === 'side') b = ['FACE DORITO SIDE · TAP', C.team];
+    else if (flashMsg && wall < flashMsg.until) b = [String(flashMsg.text).toUpperCase(), flashMsg.color];
+    else if (shot) { var s3 = players.filter(function (p) { return p.id === shot.id; })[0]; b = ['INCOMING · ' + (s3 ? spotName(s3) : '?').toUpperCase(), C.enemy]; }
+    else if (wall < mem.leftUntil) b = [mem.leftN === 0 ? 'POINT OVER' : mem.leftN === 1 ? 'LAST ONE' : mem.leftN + ' LEFT', C.enemyText];
+    else if (th.alarm) b = ['OPEN LANE · ' + spotName(th.alarm).toUpperCase(), C.enemyText];
+    else if (uav) b = ['UAV 0:0' + Math.max(0, Math.min(9, Math.ceil((st.uavUntil - t) / 1000))) + ' · ' + known.length + ' SPOTTED', C.team];
+    else if (!meKnown) b = ['SWIPE DOWN · SET BUNKER', C.warn];
+    var msg = null, status = null, you = null;
+    if (b) {
+      var fl = fitLine(b[0], 512, 24, 1.5);
+      msg = { t: fl.t, ls: fl.ls, color: b[1] };
+      taken.push(inkBox(fl.t, 300, ROW_B, { size: 24, ls: fl.ls, align: 'center' }, 6));
+    } else {
+      status = mode === 'demo' ? ['DEMO', C.warn] : !spotterOn ? ['NO SPOTTER', C.warn] : ['LIVE', C.team];
+      var myName = String(st.me.spot || spotName(st.me)).toUpperCase();
+      you = 'YOU · ' + myName;
+      if (textW(you, 24, 0) > 156) you = fitLine(myName, 156, 24, 0).t;
+      taken.push(inkBox(status[0], 44, ROW_B, { size: 24 }, 6));
+      taken.push(inkBox(you, 556, ROW_B, { size: 24, align: 'right' }, 6));
+    }
+
+    // Field-side labels. Heading-up: they ride the ring and turn with you. Full field: a row above the field.
+    // SNAKE and DORITO carry how many enemies are known on that side (the number on the outer end, clear of the map).
+    // A label gives way to any other word; heading-up, a tick on the ring takes its place, so the direction is never lost.
+    // Player marks are drawn over the labels: a mark is never hidden by a word.
+    var sides = sideCounts(known);
+    var rim;
+    if (tac) {
+      rim = RIM.map(function (l) {
+        var n = sides[l[0]] || 0, a = (l[1] - heading) * Math.PI / 180, w = textW(l[0] + (n ? ' ' + n : ''), 20, 1.5);
+        var x = CX + Math.min(RIM_X, 258 - w / 2) * Math.sin(a);
+        return { t: l[0], n: n, a: a, w: w, x: x, y: CY - R * Math.cos(a), numFirst: x < CX - 1 };
+      });
+    } else {
+      var fx0 = Math.min(140, 300 - F.WIDTH * T.s / 2), fx1 = Math.max(460, 300 + F.WIDTH * T.s / 2), fy = T.oy - F.LENGTH * T.s / 2 - 20;
+      rim = [['SNAKE', fx0, 'left'], ['ENEMY', 300, 'center'], ['DORITO', fx1, 'right']].map(function (l) {
+        var n = sides[l[0]] || 0, w = textW(l[0] + (n ? ' ' + n : ''), 20, 1.5);
+        return { t: l[0], n: n, w: w, x: l[2] === 'left' ? l[1] + w / 2 : l[2] === 'right' ? l[1] - w / 2 : l[1], y: fy };
+      });
+    }
+    rim.forEach(function (l) {
+      l.box = [l.x - l.w / 2 - 7, l.y - 15.4, l.x + l.w / 2 + 7, l.y + 15.6];  // what it clears behind itself
+      var ink = [l.x - l.w / 2 - 6, l.y - 14, l.x + l.w / 2 + 6, l.y + 14];  // its own ink, plus air
+      l.show = !taken.some(function (bx) { return hits(ink, bx); });
+      (l.show ? dbg.rim : dbg.hidden).push(!l.n ? l.t : l.numFirst ? l.n + ' ' + l.t : l.t + ' ' + l.n);
+    });
+    var mapWords = taken.concat(markBoxes, rim.filter(function (l) { return l.show; }).map(function (l) { return l.box; }));
+    if (tac) mapWords.push([PX - 44, PY - 46, PX + 44, PY + 42]);  // the cover label keeps off your own marker too
+
+    // ---- paint (lens rules: 40 px safe margin, words 20 px bold or larger, strokes not fills, black = see-through) ----
+    if (tac) {
+      // The ring. Amber and dashed means the map is NOT following your head (no compass): swipe to turn it.
+      ctx.lineWidth = 3; ctx.strokeStyle = noCompass ? C.warn : C.ring;
+      if (noCompass) ctx.setLineDash([16, 12]);
+      ctx.beginPath(); ctx.arc(CX, CY, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.lineCap = 'round'; ctx.lineWidth = 5;
+      rim.forEach(function (l) {
+        if (l.show) return;
+        var sn = Math.sin(l.a), cs = Math.cos(l.a);
+        ctx.strokeStyle = l.t === 'ENEMY' ? C.enemy : l.t === 'HOME' ? C.team : C.bunker;
+        ctx.beginPath(); ctx.moveTo(CX + (R - 8) * sn, CY - (R - 8) * cs); ctx.lineTo(CX + (R + 3) * sn, CY - (R + 3) * cs); ctx.stroke();
+      });
+    }
+    function clipMap() {  // the map layer never reaches the margin
+      ctx.save(); ctx.beginPath();
+      if (tac) ctx.arc(CX, CY, R - 2, 0, Math.PI * 2); else ctx.rect(40, ROW_T + 8, 520, ROW_B - ROW_T - 34);
+      ctx.clip();
+    }
+
+    clipMap(); worldXform(); drawFieldLens(); id(); ctx.restore();
+
+    // the ring labels go under the player marks
+    rim.forEach(function (l) {
+      if (!l.show) return;
+      ctx.fillStyle = '#000'; ctx.fillRect(l.box[0], l.box[1], l.box[2] - l.box[0], l.box[3] - l.box[1]);
+      var x0 = l.x - l.w / 2, num = { size: 20, ls: 1.5, base: 'middle', color: C.enemy, role: 'rim' }, name = { size: 20, ls: 1.5, base: 'middle', color: rimColor(l.t), role: 'rim' };
+      if (!l.n) txt(l.t, x0, l.y, name);
+      else if (l.numFirst) { txt(String(l.n), x0, l.y, num); txt(l.t, x0 + textW(l.n + ' ', 20, 1.5), l.y, name); }
+      else { txt(l.t, x0, l.y, name); txt(String(l.n), x0 + textW(l.t + ' ', 20, 1.5), l.y, num); }
+    });
+
+    clipMap();
+    // UAV sweep: a line, no filled wedge
+    if (uav && tac) {
+      var sw = (wall % 2600) / 2600 * Math.PI * 2 - Math.PI / 2;
+      ctx.strokeStyle = 'rgba(160,240,255,0.8)'; ctx.lineWidth = 3; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(CX + R * Math.cos(sw), CY + R * Math.sin(sw)); ctx.stroke();
+    }
+    // enemy move trails (light-cycle style), fade over 4 s
+    Object.keys(trails).forEach(function (k) {
+      var tr = trails[k], age = wall - tr.at; if (age > 4000) { delete trails[k]; return; }
+      var a0 = toS(tr.x0, tr.y0), a1 = toS(tr.x1, tr.y1), grd = ctx.createLinearGradient(a0[0], a0[1], a1[0], a1[1]);
+      grd.addColorStop(0, 'rgba(255,90,31,0)'); grd.addColorStop(1, 'rgba(255,90,31,' + (0.85 * (1 - age / 4000)) + ')');
+      ctx.strokeStyle = grd; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
+    });
+    // open lanes to you
+    if (meKnown) th.lanes.forEach(function (l) {
+      if (!shownIds[l.p.id]) return;
+      var a0 = toS(l.p.x, l.p.y), a1 = toS(me.x, me.y);
+      ctx.save(); ctx.setLineDash([9, 7]); ctx.lineCap = 'butt'; ctx.lineWidth = l.fresh ? 3.5 : 2.5;
+      ctx.strokeStyle = l.fresh ? 'rgba(255,90,31,0.9)' : 'rgba(255,90,31,0.5)';
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke(); ctx.restore();
+    });
+    // cover suggestion
+    if (th.cover) {
+      var c0 = toS(me.x, me.y), c1 = toS(th.cover.x, th.cover.y), pulse = 0.5 + 0.5 * Math.sin(wall / 160);
+      ctx.save(); ctx.setLineDash([2, 8]); ctx.lineCap = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = C.team;
+      ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = C.team; ctx.lineWidth = 3.5; ctx.globalAlpha = 0.6 + 0.4 * pulse;
+      ctx.beginPath(); ctx.arc(c1[0], c1[1], 14, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      var ux = c1[0] - c0[0], uy = c1[1] - c0[1], ul = Math.hypot(ux, uy) || 1;
+      var cn = fitLine('COVER ' + String(th.cover.name).toUpperCase(), 200, 20, 1), cst = { size: 20, ls: cn.ls, align: 'center', base: 'middle' };
+      var tries = [[c1[0] + ux / ul * 40, c1[1] + uy / ul * 34], [c1[0], c1[1] - 34], [c1[0], c1[1] + 34]];
+      for (var ci = 0; ci < tries.length; ci++) {
+        var cb = boxOf(cn.t, tries[ci][0], tries[ci][1], cst);
+        if (!inLens(cb) || mapWords.some(function (bx) { return hits(cb, bx); })) continue;
+        txt(cn.t, tries[ci][0], tries[ci][1], { size: 20, ls: cn.ls, align: 'center', base: 'middle', color: C.team, knock: true, role: 'cover' });
+        break;
+      }
+    }
+
+    // Marks, same rule for both teams: solid = seen now, hollow + seconds = last seen, gone at 10 s.
+    // Teammates are dots, never arrows (no facing until it can be trusted). An X = out, shown for 10 s.
+    function ageTag(s, age, color) {
+      var g = ageSpec(s, age);
+      txt(g.t, g.x, g.y, { size: g.o.size, color: color, align: g.o.align, knock: true, role: 'age' });
+    }
+    shownMates.forEach(function (p) {
+      var s = toS(p.x, p.y), age = ageOf(p);
+      if (p.out) { xmark(s[0], s[1], C.team); dbg.mates.push([p.id, 'x']); return; }
+      if (age < SEEN_NOW_MS) { dot(s[0], s[1], 8, C.team, false); dbg.mates.push([p.id, 'now']); }
+      else { dot(s[0], s[1], 8, C.team, true); ageTag(s, age, '#7FE7FF'); dbg.mates.push([p.id, 'last']); }
+    });
+    shownEnemies.forEach(function (p) {
+      var s = toS(p.x, p.y), age = ageOf(p), firing = !!(shot && shot.id === p.id);
+      if (p.out) { xmark(s[0], s[1], C.enemy); dbg.enemies.push([p.id, 'x']); return; }
+      if (firing) {
+        var ph = (((t - shot.at) % 1100) + 1100) % 1100 / 1100;  // server clock on both sides: the glasses' own clock may be off
+        [0, 0.5].forEach(function (o) {
+          var q = (ph + o) % 1; ctx.strokeStyle = 'rgba(255,90,31,' + (1 - q) + ')'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(s[0], s[1], 10 + q * 26, 0, Math.PI * 2); ctx.stroke();
+        });
+      }
+      if (age < SEEN_NOW_MS || firing) { diamond(s[0], s[1], 11, C.enemy, false); dbg.enemies.push([p.id, 'now']); }
+      else { diamond(s[0], s[1], 10, C.enemy, true); ageTag(s, age, C.enemyText); dbg.enemies.push([p.id, 'last']); }
+    });
+    if (picker) {
+      var ps = toS(picker.list[picker.i].x, picker.list[picker.i].y);
+      ctx.strokeStyle = C.team; ctx.lineWidth = 4; ctx.globalAlpha = 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(wall / 150));
+      ctx.beginPath(); ctx.arc(ps[0], ps[1], 15, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+
+    // you
+    if (tac) {
+      if (shot && meKnown) {
+        var sp2 = players.filter(function (p) { return p.id === shot.id; })[0];
+        if (sp2) {
+          var ss = toS(sp2.x, sp2.y), bear = Math.atan2(ss[0] - PX, -(ss[1] - PY));
+          ctx.strokeStyle = C.enemy; ctx.lineWidth = 6; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.arc(PX, PY, 34, bear - Math.PI / 2 - 0.38, bear - Math.PI / 2 + 0.38); ctx.stroke();
+        }
+      }
+      if (th.alarm) {
+        ctx.strokeStyle = 'rgba(255,90,31,' + (0.55 + 0.45 * Math.sin(wall / 140)) + ')'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(PX, PY, 25, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (!meKnown) { ctx.save(); ctx.setLineDash([6, 6]); ctx.strokeStyle = C.warn; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(PX, PY, 26, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+      chevron(PX, PY - 2, 0, 18, meKnown ? C.me : C.warn, meKnown ? C.team : C.warn);
+    } else if (meKnown) {
+      var mp = toS(me.x, me.y);
+      if (noCompass) {  // no compass, no arrow: a dot does not claim a direction
+        dot(mp[0], mp[1], 9, C.me, false);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = C.team; ctx.beginPath(); ctx.arc(mp[0], mp[1], 9, 0, Math.PI * 2); ctx.stroke();
+      } else chevron(mp[0], mp[1], heading, 15, C.me, C.team);
+    }
+    ctx.restore();
+
+    // the two rows of words, all inside the 40 px margin; no captions (the colours say which is which)
+    if (al) {
+      txt(String(al.us), 44, ROW_T, { size: 38, color: C.team, role: 'count' });
+      txt('v', 44 + wU + 6, ROW_T, { size: 22, color: C.label, role: 'count' });
+      txt(String(al.them), 44 + wU + 24, ROW_T, { size: 38, color: C.enemy, role: 'count' });
+    } else txt('– v –', 44, ROW_T, { size: 30, color: C.label, role: 'count' });
+    txt(left, 556, ROW_T, { size: 38, color: C.text, align: 'right', role: 'time' });
+    if (msg) txt(msg.t, 300, ROW_B, { size: 24, ls: msg.ls, align: 'center', color: msg.color, role: 'msg' });
+    else {
+      txt(status[0], 44, ROW_B, { size: 24, color: status[1], role: 'status' });
+      txt(you, 556, ROW_B, { size: 24, color: C.text, align: 'right', role: 'you' });
+    }
+
+    dbg.view = view; dbg.noCompass = noCompass; dbg.spotter = spotterOn;
+    dbg.count = al ? al.us + 'v' + al.them : null; dbg.time = left;
+    dbg.msg = msg ? msg.t : null; dbg.status = status ? status[0] : null; dbg.you = you;
+  }
+
+  // ---------- bunker picker ----------
+  function openPicker() {
+    var st = mode === 'demo' ? demoState() : state;
+    var list = F.SPOTS.filter(function (s) { return s.side === 'us'; });
+    var me = st && st.me ? st.me : { x: 0, y: F.LENGTH / 2 - 3 };
+    var i0 = 0, bd = 1e9;
+    list.forEach(function (s, i) { var d = Math.hypot(s.x - me.x, s.y - me.y); if (d < bd) { bd = d; i0 = i; } });
+    if (!list.length) return;
+    picker = { list: list, i: i0 };
+  }
+  function confirmPicker() {
+    var s = picker.list[picker.i]; picker = null;
+    var me = { x: s.x, y: s.y, spot: s.name };
+    if (mode === 'demo') demoMe = me; else { if (!state) state = {}; state.me = me; postMe(me); }
+    losCache.at = 0; flash('YOU · ' + s.name, C.team);
+  }
+
+  // ---------- input ----------
+  // The band sends keys: a swipe is an arrow key, a tap is Enter. press() is the one place that acts on them.
+  function press(key) {
+    if (screen !== 'hud') {
+      if (key !== 'ArrowDown' && key !== 'ArrowUp') return false;
+      var btns = [$('goLive'), $('goDemo'), $('voice'), $('recal')], i = btns.indexOf(document.activeElement);
+      i = key === 'ArrowDown' ? Math.min(btns.length - 1, i + 1) : Math.max(0, i - 1);
+      btns[i].focus(); return true;
+    }
+    if (picker) {
+      if (key === 'ArrowLeft') picker.i = (picker.i - 1 + picker.list.length) % picker.list.length;
+      else if (key === 'ArrowRight') picker.i = (picker.i + 1) % picker.list.length;
+      else if (key === 'Enter' || key === ' ') confirmPicker();
+      else if (key === 'ArrowUp' || key === 'ArrowDown') picker = null;
+      else return false;
+      return true;
+    }
+    if (key === 'Enter' || key === ' ') calTap();
+    else if (key === 'ArrowUp') { view = view === 'tac' ? 'full' : 'tac'; try { localStorage.setItem('shud.view', view); } catch (_) {} }
+    else if (key === 'ArrowDown') openPicker();
+    else if (key === 'ArrowLeft') nudge -= 15;
+    else if (key === 'ArrowRight') nudge += 15;
+    else return false;
+    return true;
+  }
+  document.addEventListener('keydown', function (e) { if (press(e.key)) e.preventDefault(); });
+  // A phone's touch screen does the same, for trying the HUD without the glasses: tap = tap, swipe = swipe.
+  // Touch only: a mouse or any other pointer does nothing here, so nothing on the glasses can count twice.
+  var touchAt = null;
+  function isTouch(e) { return e.pointerType === 'touch'; }
+  cv.addEventListener('pointerdown', function (e) { touchAt = isTouch(e) ? { x: e.clientX, y: e.clientY } : null; });
+  cv.addEventListener('pointercancel', function () { touchAt = null; });
+  cv.addEventListener('pointerup', function (e) {
+    if (!isTouch(e) || !touchAt) return;
+    var dx = e.clientX - touchAt.x, dy = e.clientY - touchAt.y; touchAt = null;
+    if (Math.abs(dx) < 20 && Math.abs(dy) < 20) press('Enter');
+    else if (Math.abs(dx) > Math.abs(dy)) press(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
+    else press(dy > 0 ? 'ArrowDown' : 'ArrowUp');
+  });
+  // A screen smaller than the lens (a phone): shrink the whole lens to fit. On the glasses (600 x 600) nothing changes.
+  function fitScreen() {
+    var k = Math.min(1, window.innerWidth / 600, window.innerHeight / 600), st = $('root').style;
+    if (k >= 1) { st.position = st.left = st.top = st.transformOrigin = st.transform = ''; return; }
+    st.position = 'fixed'; st.left = st.top = '0'; st.transformOrigin = '0 0';
+    st.transform = 'translate(' + (window.innerWidth - 600 * k) / 2 + 'px,' + (window.innerHeight - 600 * k) / 2 + 'px) scale(' + k + ')';
+  }
+  window.addEventListener('resize', fitScreen); fitScreen();
+
+  // ---------- screens ----------
+  function enterHud(m) {
+    mode = m; screen = 'hud'; view = savedView(); picker = null;
+    mem = { shotAt: 0, uav: false, alarm: false, them: null, leftUntil: 0, leftN: 0, offline: false };
+    trails = {}; lastPos = {}; losCache.at = 0;
+    if (m === 'demo') { demoT0 = Date.now(); F.load(F.TEMPLATE); } else { lastMsgAt = 0; spotterAt = 0; connect(); }
+    calStep = 'base'; compass = false; axes = null; axisIdx = null; nudge = 0; heading = 0;
+    startSensors(); keepAwake();
+    setTimeout(function () {
+      if (screen === 'hud' && !compass && calStep) { calStep = null; flash('NO COMPASS · SWIPE TO TURN', C.warn); say('No compass. Swipe to turn the map.'); }
+    }, 2500);
+    say('Face their base and tap');
+    $('start').classList.add('hidden'); cv.classList.remove('hidden'); cv.focus();
+    history.pushState({ s: 'hud' }, '');
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  }
+  function exitHud() {
+    screen = 'start'; cancelAnimationFrame(raf); raf = 0; disconnect(); stopSensors(); calStep = null;
+    if (wake) { try { wake.release(); } catch (_) {} wake = null; }
+    try { speechSynthesis.cancel(); } catch (_) {}
+    cv.classList.add('hidden'); $('start').classList.remove('hidden'); $('goLive').focus();
+  }
+  window.addEventListener('popstate', function () { if (screen === 'hud') exitHud(); });
+  document.addEventListener('visibilitychange', function () {
+    if (screen !== 'hud') return;
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; disconnect(); stopSensors(); }
+    else { if (mode === 'live') connect(); startSensors(); keepAwake(); raf = requestAnimationFrame(frame); }
+  });
+  $('goLive').addEventListener('click', function () { enterHud('live'); });
+  $('goDemo').addEventListener('click', function () { enterHud('demo'); });
+  $('recal').addEventListener('click', function () {
+    cal.sign = 0; try { localStorage.removeItem('shud.sign'); } catch (_) {}
+    this.textContent = 'Compass resets on Start';
+  });
+  $('voice').addEventListener('click', function () {
+    voiceOn = !voiceOn; this.textContent = 'Voice callouts: ' + (voiceOn ? 'on' : 'off');
+    this.setAttribute('aria-pressed', String(voiceOn));
+    if (voiceOn) say('Voice on');
+  });
+
+  fetch('state?room=' + ROOM, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    serverOk = true;
+    $('goLive').focus();
+    loadLayout(function () {
+      $('status').textContent = 'Room ' + ROOM + ' · ' + F.NAME + '. Stand on your base facing their base, then Start.';
+    });
+  }).catch(function () {
+    $('status').textContent = 'No team server on this link. Demo works anywhere.';
+    $('goDemo').focus();
+  });
+  if (qs.get('auto') === 'demo') enterHud('demo');
+})();
+</script>
+</body>
+</html>

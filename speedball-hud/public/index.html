@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#05090B">
+<link rel="icon" href="data:,">
+<title>Speedball HUD</title>
+<style>
+:root{--bg:#05090B;--panel:#0E171B;--line:#1F3239;--text:#E8F7FA;--sub:#8FB7C2;--team:#00D8FF;--warn:#FFC400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Roboto,"Noto Sans",system-ui,-apple-system,sans-serif;line-height:1.5}
+main{max-width:560px;margin:0 auto;padding:28px 18px 44px;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-size:28px;letter-spacing:.16em}
+h2{margin:22px 0 0;font-size:18px;letter-spacing:.04em;color:var(--team)}
+p,li{color:var(--sub);font-size:16px;margin:0}
+ol,ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+a.btn{display:block;text-align:center;text-decoration:none;font-weight:700;font-size:17px;letter-spacing:.03em;color:var(--text);background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:14px}
+a.btn.primary{border-color:var(--team);background:#08303A}
+a.btn:focus-visible{outline:2px solid var(--team);outline-offset:2px}
+a.btn small{display:block;font-weight:400;font-size:13px;letter-spacing:0;color:var(--sub);margin-top:2px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.note{color:var(--warn);font-size:15px}
+.say{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:6px 14px;margin:2px 0 0}
+.say dt{color:var(--text);font-weight:700;font-size:16px}
+.say dd{margin:0;color:var(--sub);font-size:16px}
+code{color:var(--text);word-break:break-all;font-size:14px}
+b{color:var(--text)}
+</style>
+</head>
+<body>
+<main>
+  <h1>SPEEDBALL HUD</h1>
+  <p>A hands-free minimap and a voice in your ear for Meta Ray-Ban Display glasses. It knows two fields: Maui and Sunol.</p>
+  <p class="note" id="room" hidden></p>
+  <a class="btn" id="guide" href="guide.html">How to use it · what to say</a>
+
+  <a class="btn primary" id="add" href="#">Add the HUD to my glasses</a>
+  <a class="btn" id="try" href="hud">Try the HUD in this browser</a>
+  <p>On the glasses you pick the field. That is the only tap: after it, you talk. Each field shows <b>SNAKE</b> on the side the snake is on as you stand on your base; if it is on the other side, swipe left or right on the field before you tap. It is remembered for each field.</p>
+
+  <h2>For your spotter</h2>
+  <p>A friend on the sideline opens this page on their phone and taps the field you are playing. What they mark shows up on your lens.</p>
+  <div class="pair" id="spot"></div>
+
+  <h2>Fix the field map</h2>
+  <p>Walk the field once and match the bunkers to what is there. The lens is only as right as this map.</p>
+  <a class="btn" id="walk" href="walk.html">Walk the field</a>
+  <div class="pair" id="edit"></div>
+  <p class="note" id="maps" hidden></p>
+
+  <h2>What you can say</h2>
+  <p>Call it the way you would call it to a teammate. Questions and commands start with "Jarvis".</p>
+  <dl class="say">
+    <dt>"Snake fifty"</dt><dd>an enemy at their snake fifty</dd>
+    <dt>"I'm in dorito two"</dt><dd>moves your own marker</dd>
+    <dt>"Jarvis, who's left?"</dt><dd>how many, where, and how old that is</dd>
+    <dt>"Jarvis, undo"</dt><dd>takes back the last callout</dd>
+    <dt>"Jarvis, new point"</dt><dd>clears what was called; you are back on your base</dd>
+    <dt>"Jarvis, switch sides"</dt><dd>you start from the other end: the map turns around so the snake is on the side you see it</dd>
+    <dt>"Jarvis, quiet"</dt><dd>he stops talking by himself ("Jarvis, full" brings him back)</dd>
+  </dl>
+  <p>If the lens says <b>NO MIC</b>, Jarvis cannot hear you: go back and allow the microphone before the point starts.</p>
+  <p>The HUD open on the glasses and on your phone at the same time: one of them listens and talks, the other only shows the map. Typing on the phone always works.</p>
+
+  <h2>Glasses check</h2>
+  <p>Run this first, on the glasses. One line at a time it tries what the HUD needs: the voice, the microphone, voice commands, the camera, the compass and GPS, and it shows which keys the band sends.</p>
+  <a class="btn" id="chk" href="#">Add the glasses check to my glasses</a>
+  <a class="btn" id="chkHere" href="check.html">Glasses check</a>
+
+  <h2>Camera test</h2>
+  <p>Checks whether your glasses let a web page use the camera. Add it <b>after</b> your developer account is verified, then press Start on the glasses. The picture stays on the glasses. This page cannot send anything.</p>
+  <a class="btn" id="cam" href="#">Add the camera test to my glasses</a>
+  <a class="btn" href="camtest.html">Open the camera test in this browser</a>
+
+  <h2>One-time setup</h2>
+  <ol>
+    <li>Sign up at the <b>Meta Wearables Developer Center</b>, pass identity verification, and connect the Meta account on your glasses as a test account. Meta requires this before Developer Mode works.</li>
+    <li>In the <b>Meta AI app</b>: Settings → App Info → tap the <b>App version</b> five times → <b>Enable</b> (Developer Mode). Glasses need software v125+, the app v272+.</li>
+    <li>On the phone paired with your glasses, tap <b>Add the HUD to my glasses</b> above. Or in the Meta AI app go to Devices → Display Glasses settings → App connections → Web apps → Add a web app, and paste:<br><code id="url"></code></li>
+    <li>On the glasses, find <b>Speedball HUD</b> at the bottom of the app grid and pin it.</li>
+    <li>Add the <b>Glasses check</b> the same way (button above) and run it once on the glasses.</li>
+  </ol>
+
+  <h2>At the field</h2>
+  <ol>
+    <li>Open the HUD on the glasses and pick the field. The one you used last is already selected, so it is one tap. Say yes when it asks for the microphone.</li>
+    <li>You start on your base. When you move, say where: "I'm in snake two".</li>
+    <li>Call what you see and what your teammates shout. A mark you called has a broken outline and its age; it is gone after ten seconds.</li>
+    <li>Once a point is running nothing on the band does anything. Between points (no point clock, nobody marked on the lens, you on your base) a swipe left or right says which side the snake is on. The system Back gesture takes you out.</li>
+  </ol>
+</main>
+<script src="fields.js"></script>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search);
+  // The two fields each have their own room (maui, sunol). ?room=… in this page's address sends every link to that room instead.
+  var own = qs.get('room') ? (qs.get('room').replace(/[^\w-]/g, '') || 'main').slice(0, 32) : '';
+  var G = window.FIELDS, fields = [];
+  if (G && Array.isArray(G.list)) G.list.slice(0, 2).forEach(function (id) { if (G[id]) fields.push({ id: String(id), name: String(G[id].name || id), mapped: G[id].mapped === true, note: String(G[id].note || ''), layout: G[id].layout }); });
+  if (!fields.length) fields = [{ id: 'maui', name: 'MAUI', mapped: false, note: '' }, { id: 'sunol', name: 'SUNOL', mapped: false, note: '' }];
+  function nice(s) { s = String(s).toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function roomOf(f) { return encodeURIComponent(own || f.id.replace(/[^\w-]/g, '')); }
+  function button(box, href, label, small) {
+    var a = document.createElement('a'), s;
+    a.className = 'btn'; a.href = href; a.textContent = label;
+    if (small) { s = document.createElement('small'); s.textContent = small; a.appendChild(s); }
+    document.getElementById(box).appendChild(a);
+  }
+  var hud = location.origin + '/hud' + (own ? '?room=' + encodeURIComponent(own) : ''), notes = [];
+  document.getElementById('url').textContent = hud;
+  document.getElementById('add').href = 'fb-viewapp://web_app_deep_link?appName=' + encodeURIComponent('Speedball HUD') + '&appUrl=' + encodeURIComponent(hud);
+  document.getElementById('try').href = 'hud' + (own ? '?room=' + encodeURIComponent(own) : '');
+  document.getElementById('cam').href = 'fb-viewapp://web_app_deep_link?appName=' + encodeURIComponent('Camera Test') + '&appUrl=' + encodeURIComponent(location.origin + '/camtest.html');
+  document.getElementById('chk').href = 'fb-viewapp://web_app_deep_link?appName=' + encodeURIComponent('Glasses Check') + '&appUrl=' + encodeURIComponent(location.origin + '/check.html');
+  if (own) document.getElementById('walk').href = 'walk.html?room=' + encodeURIComponent(own);
+  fields.forEach(function (f) {
+    button('spot', 'spotter?room=' + roomOf(f), 'Spotter · ' + nice(f.name));
+    button('edit', 'editor?room=' + roomOf(f), 'Map · ' + nice(f.name), f.mapped ? 'measured' : 'not measured yet');
+    if (!f.mapped) notes.push(nice(f.name) + (f.note ? ': ' + f.note : ': sizes and bunker positions are estimates.'));
+  });
+  if (notes.length) { document.getElementById('maps').textContent = notes.join(' '); document.getElementById('maps').hidden = false; }
+  // A field's room that has no map yet is given the field's own map (marked "builtin"), so the spotter page and the
+  // editor open on the same field the lens shows. A map saved from the editor is never touched.
+  function plain(L) { return JSON.stringify([L.width, L.length, L.pieces]); }
+  if (!own) fields.forEach(function (f) {
+    if (!f.layout || typeof f.layout !== 'object') return;
+    fetch('layout?room=' + roomOf(f), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (m) {
+      var have = m && m.layout, copy = {}, k;
+      if (have && (!have.builtin || plain(have) === plain(f.layout))) return;
+      for (k in f.layout) copy[k] = f.layout[k]; copy.builtin = f.id;
+      return fetch('layout?room=' + roomOf(f), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: copy }) });
+    }).catch(function () {});
+  });
+  if (own) { document.getElementById('room').textContent = 'Every link on this page uses the room "' + own + '".'; document.getElementById('room').hidden = false; }
+})();
+</script>
+</body>
+</html>

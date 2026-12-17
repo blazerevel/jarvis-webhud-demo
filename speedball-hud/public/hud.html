@@ -1,0 +1,2194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="mrbd-web-app-capable" content="yes">
+<meta name="description" content="Hands-free speedball minimap and voice coach for Meta Ray-Ban Display glasses.">
+<link rel="icon" href="data:,">
+<title>Speedball HUD</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#000;color:#E8F7FA;font-family:Roboto,"Noto Sans",system-ui,sans-serif;overflow:hidden}
+body{display:grid;place-items:center}
+#root{width:600px;height:600px;position:relative;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
+#hud{position:absolute;left:0;top:0;width:600px;height:600px;display:block;outline:none;touch-action:none}
+.hidden{display:none!important}
+/* Start screen. The lens rules hold here too: 40 px margin, every word bold and 20 px or larger, outlines only. */
+.screen{position:absolute;inset:40px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;text-align:center}
+.brand{margin:0;font-size:34px;font-weight:700;line-height:1;letter-spacing:.42em;text-indent:.42em;color:#fff}
+.tag{margin:0 0 4px;font-size:20px;font-weight:700;line-height:1.2;letter-spacing:.2em;text-indent:.2em;color:#8FB7C2}
+#fields{display:flex;flex-direction:column;gap:12px}
+.btn{font:inherit;font-weight:700;color:#E8F7FA;background:#000;border:3px solid #2B5560;border-radius:18px;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn:focus,.btn:focus-visible{outline:none;border-color:#00D8FF;box-shadow:inset 0 0 0 2px #00D8FF;color:#fff}
+.field{height:112px;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.field .nm{font-size:46px;line-height:1;letter-spacing:.16em;text-indent:.16em}
+.field .tt{font-size:20px;line-height:1.2;letter-spacing:.05em;color:#8FB7C2;max-width:470px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Which side of the field the snake is on, as he stands on his base: the same two words the map has on its top row. */
+.field{position:relative}
+.field .sd{position:absolute;top:29px;font-size:20px;line-height:24px;letter-spacing:.08em;color:#8FB7C2}
+.field .sd.l{left:16px}
+.field .sd.r{right:16px}
+.btn:focus .sd{color:#BFD9DF}
+#goDemo{align-self:center;width:230px;height:54px;font-size:24px;letter-spacing:.2em;text-indent:.2em}
+.note{margin:0;height:78px;overflow:hidden;font-size:20px;font-weight:700;line-height:26px;color:#8FB7C2}
+.note.warn{color:#FFC400}
+/* Phone bar: ordinary phone controls under the lens. Only on a screen with room below the lens, never on the glasses. */
+#bar{position:fixed;box-sizing:border-box;padding:10px 12px 8px;display:flex;flex-direction:column;gap:5px;font-size:14px;color:#E8F7FA}
+#bar form{display:flex;gap:8px;margin:0 0 3px}
+#bar input,#bar button{font:inherit;box-sizing:border-box;height:44px;border-radius:10px;border:1.5px solid #1F3239;background:#0E171B;color:#E8F7FA}
+#bar input{flex:1;min-width:0;font-size:16px;padding:0 12px}
+#bar input::placeholder{color:#6F929C}
+#bar input:focus{outline:none;border-color:#00D8FF}
+#bar button{flex:none;padding:0 14px;font-weight:700;font-size:14px;letter-spacing:.03em;cursor:pointer}
+#bar button:focus-visible{outline:2px solid #00D8FF;outline-offset:2px}
+#bar button:disabled,#bar input:disabled{opacity:.45;cursor:default}
+#micBtn{min-width:92px}
+#micBtn.on{border-color:#00D8FF;color:#7FE7FF}
+#micBtn.bad{border-color:#FFC400;color:#FFC400}
+.ln{margin:0;display:flex;gap:10px;line-height:20px;white-space:nowrap}
+.ln b{flex:none;width:50px;font-weight:700;color:#8FB7C2}
+.ln span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ln span.dim{color:#8FB7C2}
+</style>
+</head>
+<body>
+<div id="root">
+  <section id="start" class="screen">
+    <h1 class="brand">JARVIS</h1>
+    <p class="tag">SPEEDBALL HUD</p>
+    <div id="fields"></div>
+    <button class="btn" id="goDemo" type="button">DEMO</button>
+    <p class="note" id="note"></p>
+  </section>
+  <canvas id="hud" class="hidden" width="600" height="600" tabindex="0" aria-label="Speedball minimap"></canvas>
+</div>
+<div id="bar" class="hidden" aria-label="Phone controls">
+  <form id="sayForm" autocomplete="off">
+    <button type="button" id="micBtn" aria-pressed="false">Mic off</button>
+    <input id="say" type="text" placeholder="Type a callout…" aria-label="Type a callout" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="120" disabled>
+    <button type="submit" id="send" disabled>Send</button>
+  </form>
+  <p class="ln"><b>Heard</b><span id="heard" class="dim">Pick a field first</span></p>
+  <p class="ln"><b>Jarvis</b><span id="said" class="dim">–</span></p>
+</div>
+<script src="field.js"></script>
+<script src="fields.js"></script>
+<script src="callouts.js"></script>
+<script src="voice.js"></script>
+<script>
+(function () {
+  'use strict';
+  // The three v0.4 modules. Each one may be missing: the HUD then does without it (see FL, hear() and say()).
+  var F = window.FIELD, CALL = window.CALLOUTS || null, VMOD = window.VOICE || null;
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $('hud'), ctx = cv.getContext('2d', { alpha: false }), g = ctx;   // g: what is being drawn into (the lens, or the cached field picture)
+  var qs = new URLSearchParams(location.search);
+  function cleanRoom(s) { return (String(s || '').replace(/[^\w-]/g, '') || 'main').slice(0, 32); }
+  var ROOM_URL = qs.get('room') ? cleanRoom(qs.get('room')) : '', ROOM = ROOM_URL || 'main';
+  var FONT = 'Roboto, "Noto Sans", system-ui, sans-serif';
+
+  // Lens rules (v0.4): right eye, 600 x 600, black is see-through. 40 px safe margin, words 20 px bold or larger,
+  // thick bright strokes, no filled areas, at most 4 enemies and 4 teammates, NO SIGNAL instead of an old map.
+  // Solid = seen now. Hollow + seconds = last seen. Broken outline + seconds = heard in a callout, never "seen". Gone at 10 s.
+  // Four colours, one meaning each: cyan = your team, orange = enemy, white = you, amber = something is not to be trusted.
+  var C = {
+    line: 'rgba(31,169,196,0.85)', bunker: 'rgba(150,205,220,0.9)', ring: 'rgba(31,169,196,0.8)',
+    team: '#00D8FF', teamText: '#7FE7FF', enemy: '#FF5A1F', enemyText: '#FF8A5C',
+    me: '#FFFFFF', warn: '#FFC400', label: '#8FB7C2', text: '#E8F7FA'
+  };
+  var TYPE = { title: 44, num: 38, row: 24, tag: 20 };          // the type scale: every size used on the lens
+  var W_HAIR = 2, W_THIN = 2.5, W_REG = 3.5, W_BOLD = 5;        // the stroke weights
+  // Layout: a row of words on top (baseline 72), the map, a row of words below (baseline 554: a Q or a comma hangs
+  // 4 to 5 px under its line and must still end above the margin at 560).
+  var ROW_T = 72, ROW_B = 554, EDGE_L = 44, EDGE_R = 556;
+  var FULL_W = 320, FULL_H = 400, FULL_X = 300, FULL_Y = 319;   // full-field view: the box the field is fitted into, and its centre
+  var CX = 300, CY = 292, R = 240, PX = 300, PY = 356;          // ring view (parked): the ring spans y 52 to 532
+  var RIM_X = 212;
+  var SEEN_NOW_MS = 1500, STALE_MS = 10000;                     // solid = seen in the last 1.5 s; a mark is gone at 10 s
+  var FRESH_MS = 3000, SHOT_MS = 3000;
+  var MAX_ENEMIES = 4, MAX_MATES = 4;
+  // Enemy marks are clearly bigger than any bunker: about 45 px across, at least a fifth more than the longest bunker is
+  // long (a 10 ft beam is 31 px on Maui, 35 px with its outline). A diamond 21 out from the middle, and for "seen now" a
+  // solid core 13 out inside it (a small solid shape, never a big fill: a black gap keeps the two apart).
+  var E_RING = 21, E_CORE = 13, E_CALL = 22, M_R = 8, M_CALL = 9;
+  var LINK_LOST_MS = 3000;                                      // the server sends a heartbeat every second
+  var RECONNECT_MS = 4000;                                      // no signal: the link is opened afresh this often (a browser gives up for good on some errors)
+  var CONNECT_WAIT_MS = 15000;                                  // ...but one that is still being opened gets this long (on a slow network the first answer takes seconds)
+  var SPOTTER_LOST_MS = 6000;                                   // the spotter page says "still here" every 2 s
+  var COMPASS_QUIET_MS = 10000;
+  var EASE_IN_MS = 220, FADE_MS = 1000, ROW_OUT_MS = 90, ROW_IN_MS = 150, TRAIL_MS = 2500;   // every animation is short; nothing blinks
+  var IDLE_PAINT_MS = 100;                                      // nothing moving: the lens is redrawn 10 times a second, not every frame
+  var NOTE_MS = 4000, MIC_GRACE_MS = 3000, LOST_MS = 20000, COUNT_KEEP_MS = 180000, FIX_MS = 4000, DEMO_LOOP = 32000;
+  var PROBE_MS = 2500, PROBE_GIVE_UP_MS = 8000;                 // how slow is the link? one small request is timed this often
+  var LEAD_MS = 2000, LEAD_FRESH_MS = 6000;                     // one talker per room: "I am here" every 2 s; news of the talker is good for 6 s
+  var LEAD_WAIT_MS = 2500;                                      // at Start Jarvis says nothing until the server has named the talker, or this long
+  var ME_RETRY_MS = 1200, ME_KEEP_MS = 8000;                    // your own bunker is sent again until the server has it
+  var HIDDEN_STEP_MS = 250;                                     // page hidden: no picture, but Jarvis still thinks four times a second
+  var SPEAK_HOLD_MS = 1000;                                     // the microphone is not acted on while Jarvis speaks, nor for 1 s after
+  // The microphone is off while the page is hidden (the lead's rule). If turning the display off on the glasses turns
+  // out to hide the page, make this true: he could then still call out with the display off. Never tried on the glasses.
+  var HIDDEN_MIC = false;
+  // With the map up a LEFT / RIGHT swipe sets which side the snake is on, but only between points (see pointOn()).
+  var FLIP_BY_SWIPE_ON_MAP = true;
+  var TAU = Math.PI * 2, NONE = [], NODASH = [], DASH_MID = [4, 3], DASH_LANE = [9, 7], DASH_COVER = [2, 8], DASH_RING = [16, 12], DASH_ME = [6, 6];
+  var LANE_HOT = 'rgba(255,90,31,0.9)', LANE_OLD = 'rgba(255,90,31,0.5)', TRAIL_A = [0.12, 0.3, 0.52, 0.8];
+  var AGES = ['0s', '1s', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s', '10s'];
+  var AGES_Q = ['0s?', '1s?', '2s?', '3s?', '4s?', '5s?', '6s?', '7s?', '8s?', '9s?', '10s?'];    // the age of a guess
+  var EMPTY = { players: NONE }, NOTHREAT = { lanes: NONE, alarm: null, cover: null };
+  var SWALLOW = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Enter: 1, ' ': 1 };
+
+  // The ring view (turning, zoomed in) is parked: it opens only with ?view=ring in the address. No gesture, no voice
+  // command and no saved setting leads to it. The map is the full field, their base up.
+  var view = qs.get('view') === 'ring' ? 'tac' : 'full';
+  var screen = 'start', mode = null, field = null, picker = null;
+  var state = null, stVer = 0, skew = 0, lastMsgAt = 0, spotterAt = 0, es = null, pollTimer = 0;
+  var layoutVer = 0, layoutFrom = '', noteUntil = 0, noteArmed = false;
+  var flashMsg = null;
+  var axes = null, axisIdx = null, yawRef = 0, nudge = 0, heading = 0, compass = false, absSeen = false, lastOriAt = 0;
+  var scaleCur = 2.7, raf = 0;
+  var trails = {}, nTrails = 0, lastPos = {}, nPos = 0;
+  var mem = { shotAt: 0, shotId: null, uav: false, alarm: false, them: -1, leftUntil: 0, leftN: 0, offline: false, lostSaid: false };
+  var dbg = null, paintErrors = 0, errRun = 0, collect = false, settle = false, WORDS = null;
+  var dirty = true, animating = false, paintedVer = -1, lastTick = -1, paintNo = 0, lastPaintWall = 0;
+  var perf = { frames: 0, paints: 0, paintMs: 0, paintMax: 0, stepMs: 0, fps: 0, pps: 0 }, pf = { t: 0, f: 0, p: 0, max: 0 };
+  var losCache = { at: 0, ver: -1, lanes: [], alarm: null, cover: null, sum: null, lbl: null };
+  var cal = { sign: 0 }, calStep = null, wake = null, compassTimer = 0, hiddenTimer = 0, hiddenStepAt = 0;
+  try { cal.sign = Number(localStorage.getItem('shud.sign')) || 0; } catch (_) {}
+
+  function nowMs() { return mode === 'live' ? Date.now() + skew : Date.now(); }
+  function wrap(a) { a = ((a + 180) % 360 + 360) % 360 - 180; return a; }
+  function num(v) { return typeof v === 'number' && isFinite(v); }
+  // A position is two real numbers on or near a field: null, '', [], true, NaN and 1e308 are not (JSON turns NaN into null).
+  function pos(v) { return typeof v === 'number' && v >= -1000 && v <= 1000; }
+  // Words that come from outside (a module, the server) before they go on the lens: capitals, and only characters
+  // that stay on the line (nothing that hangs below it into the margin).
+  function lensText(s, max) {
+    return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9 ·:'+\-\/.,?!%&#>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 40);
+  }
+
+  // ---------- the two fields ----------
+  // FIELDS.list gives the buttons of the start screen. No fields.js: the same two buttons, on the practice template,
+  // and the lens says that the map is not the real one.
+  var FL = (function () {
+    var G = window.FIELDS, list = [], by = {};
+    function add(id, f, real) {
+      var layout = f && f.layout && typeof f.layout === 'object' ? f.layout : null;
+      by[id] = { id: id, name: lensText((f && f.name) || id, 10) || id.toUpperCase(), title: String((f && f.title) || '').slice(0, 44), layout: layout,
+        mapped: !!(layout && f.mapped === true),
+        note: String((f && f.note) || (real ? 'Sizes and bunker positions are estimates. Fix them on site in the editor.'
+          : 'The field maps did not load. This is the practice template, not the real field.')).slice(0, 170),
+        lensNote: lensText((f && f.lensNote) || (real ? 'MAP NOT MEASURED' : 'PRACTICE MAP ONLY'), 28) };
+      list.push(id);
+    }
+    if (G && Array.isArray(G.list)) G.list.forEach(function (id) {
+      id = String(id);
+      if (list.length < 2 && /^[\w-]{1,32}$/.test(id) && G[id] && typeof G[id] === 'object' && !by[id]) add(id, G[id], true);
+    });
+    if (!list.length) { add('maui', null, false); add('sunol', null, false); }
+    return { list: list, by: by };
+  })();
+  var BASE = { x: 0, y: F.LENGTH / 2 - 3, spot: 'BASE' };       // at the start of a point you are on your base
+  var names = new WeakMap();
+  // What a player (or you) is called: the bunker it was reported at, else the nearest bunker, else "open field".
+  function nameOf(p) {
+    var n = names.get(p), raw;
+    if (!n) {
+      if (p.approx === true) { raw = F.sideOf(p.x); raw = (p.team === 'them' ? 'their ' : '') + (raw === 'MID' ? 'center' : raw.toLowerCase() + ' side'); }   // a guess at a side is named as the side
+      else raw = typeof p.spot === 'string' && p.spot.trim() ? p.spot.trim().slice(0, 24) : ((F.nearestSpot(p.x, p.y, 12) || {}).name || 'open field');
+      n = { raw: raw, lens: lensText(raw, 24) || 'OPEN FIELD' }; names.set(p, n);
+    }
+    return n;
+  }
+  // Which map is on the lens: the map saved for this room (from the editor) if there is one, else the field's own,
+  // else the practice template.
+  // A room with no map of its own is given the field's map, marked "builtin", so that the spotter page and the
+  // editor of that room show the same field as the lens. A map saved from the editor carries no such mark and wins.
+  // The last saved map of each room is also kept on the glasses: a server that has forgotten it (a host that does not
+  // keep its disk) does not put a different field on the lens, and is given the map back. The newest saved map wins.
+  function layoutKey(L) { try { var v = F.validate(L); return JSON.stringify([v.width, v.length, v.pieces]); } catch (_) { return ''; } }
+  function userMap(L) { return !!L && typeof L === 'object' && Array.isArray(L.pieces) && !L.builtin; }
+  function savedAtOf(L) { return L && num(L.savedAt) ? L.savedAt : 0; }
+  function postLayout(L, restore) {
+    try {
+      fetch('layout?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(restore ? { layout: L, restore: true } : { layout: L }) }).catch(function () {});
+    } catch (_) {}
+  }
+  var layoutRaw = null, layoutKept = false, soloOk = null;
+  function useLayout(saved, fromServer) {
+    var own = field && field.layout, live = !!fromServer && mode === 'live', key = 'shud.layout.' + ROOM, kept = null, copy, k, use, from;
+    var isOwn = !saved || !!saved.builtin || (!!own && layoutKey(saved) === layoutKey(own));      // the server holds no map of the user's own
+    if (live) {
+      try { kept = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+      if (!userMap(kept) || layoutKey(kept) === '') kept = null;
+    }
+    layoutKept = false;
+    if (kept && (!userMap(saved) || savedAtOf(kept) > savedAtOf(saved))) {
+      use = kept; from = 'room'; layoutKept = true;             // the server forgot his map, or holds an older one: his map stays, and goes back
+      if (!saved || layoutKey(saved) !== layoutKey(kept)) postLayout(kept, userMap(saved));
+    } else if (!isOwn) {
+      use = saved; from = 'room';
+      if (live) { try { localStorage.setItem(key, JSON.stringify(saved)); } catch (_) {} }
+    } else {
+      if (live) {
+        if (kept) { try { localStorage.removeItem(key); } catch (_) {} }           // a newer save put the field's own map back
+        if (own && (!saved || layoutKey(saved) !== layoutKey(own))) { copy = {}; for (k in own) copy[k] = own[k]; copy.builtin = field.id; postLayout(copy, false); }
+      }
+      use = own || saved || F.TEMPLATE; from = own ? 'field' : saved ? 'room' : 'template';
+    }
+    layoutRaw = use; layoutFrom = from;
+    loadField();
+  }
+  // Seen from the other end of the field the map is the mirror image of the model (FX below), and that is exactly
+  // what he sees for every bunker the model mirrors itself (one on our half, its twin on theirs). A piece the model
+  // does NOT mirror (one on the 50, "mid", or a bunker with no twin, "solo", where the field model knows those) stands
+  // where it stands: from the other end it is on the other side of the 50 and turned around, so it is mirrored
+  // across the 50 here first. For Maui and Sunol as mapped (every mid piece on the 50, no solo piece) this changes
+  // nothing that can be seen.
+  function otherEnd(L) {
+    var ps = L && L.pieces, any = false, out, i, k;
+    if (soloOk === null) { try { soloOk = F.validate({ pieces: [{ type: 'can', x: 0, y: 10, solo: true }] }).pieces[0].solo === true; } catch (_) { soloOk = false; } }
+    function alone(p) { return !!p && typeof p === 'object' && (!!p.mid || (soloOk && !!p.solo)); }
+    if (!Array.isArray(ps)) return L;
+    for (i = 0; i < ps.length; i++) if (alone(ps[i])) { any = true; break; }
+    if (!any) return L;
+    out = {}; for (k in L) out[k] = L[k];
+    out.pieces = ps.map(function (p) {
+      var q, kk, shape, y, r;
+      if (!alone(p)) return p;
+      q = {}; for (kk in p) q[kk] = p[kk];
+      shape = (F.TYPES[p.type] || {}).shape; y = Number(p.y) || 0; r = Number(p.rot) || 0;
+      q.y = y ? -y : 0;
+      r = shape === 'trap' ? 180 - r : -r;                      // a trapezoid is symmetric about its own y axis, the others about their x axis
+      q.rot = r ? wrap(r) : 0;
+      return q;
+    });
+    return out;
+  }
+  function loadField() {
+    F.load(flip ? otherEnd(layoutRaw || F.TEMPLATE) : (layoutRaw || F.TEMPLATE));
+    layoutVer++; losCache.at = 0; names = new WeakMap(); BASE.y = F.LENGTH / 2 - 3; dirty = true;
+  }
+
+  // ---------- which end he starts from ----------
+  // The field model has the snake on the left. From the other end of the field the snake is on his RIGHT and the whole
+  // map is a mirror image: the field, the marks, his own position, the side labels and their counts, the ring view's
+  // turning and the compass calibration all go through FX. Remembered for each field.
+  // Set on the start screen (swipe left or right on a field), between points with the map up (the same swipe, see
+  // pointOn()), or by voice ("Jarvis, switch sides"; mid-point only with the wake word).
+  var flip = false, FX = 1, refFlip = false;
+  function sideId() { return field ? field.id : 'demo'; }
+  function sideSaved(id) { try { return localStorage.getItem('shud.side.' + id) === 'R'; } catch (_) { return false; } }
+  function sideKeep(id, right) { try { localStorage.setItem('shud.side.' + id, right ? 'R' : 'L'); } catch (_) {} }
+  function setFlip(right, keep) {
+    right = !!right;
+    if (keep) sideKeep(sideId(), right);
+    if (right === flip) return false;
+    flip = right; FX = right ? -1 : 1;
+    if (screen === 'hud') { loadField(); stVer++; }
+    return true;
+  }
+  function sideWords() { return flip ? 'SNAKE ON RIGHT' : 'SNAKE ON LEFT'; }
+  // A swipe with the map up, between points: the snake is on that side. Said and shown, also when nothing changed.
+  var sideN = 0;
+  function sideSwipe(right) {
+    setFlip(right, true);
+    jarvisSay(flip ? 'Snake on your right.' : 'Snake on your left.', sideWords(), 1, 'side' + (++sideN), C.team);
+    dirty = true;
+  }
+
+  // ---------- heading from the glasses' orientation sensor (ring view only) ----------
+  function onOri(e, abs) {
+    if (e.alpha == null || !isFinite(e.alpha) || !isFinite(e.beta || 0) || !isFinite(e.gamma || 0)) return;
+    if (abs) absSeen = true; else if (absSeen) return;
+    var d = Math.PI / 180, a = e.alpha * d, b = (e.beta || 0) * d, gm = (e.gamma || 0) * d;
+    var cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(gm), sG = Math.sin(gm);
+    axes = [
+      [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG],
+      [-sA * cB, cA * cB, sB],
+      [cA * sG + sA * sB * cG, sA * sG - cA * sB * cG, cB * cG]
+    ];
+    compass = true; lastOriAt = performance.now();
+    if (axisIdx == null) align(true);
+  }
+  var onAbs = function (e) { onOri(e, true); }, onRel = function (e) { onOri(e, false); };
+  function yawOf(v) { return Math.atan2(v[0], v[1]) * 180 / Math.PI; }
+  // Call while facing their base: that direction becomes "up". It is "up" from the end he is at now (refFlip): after
+  // "switch sides" their base is the other way round, so the same direction reads 180 degrees off until he turns.
+  function align(silent) {
+    nudge = 0; refFlip = flip;
+    if (axes) {
+      var best = 0, bz = 9;
+      axes.forEach(function (v, i) { if (Math.abs(v[2]) < bz) { bz = Math.abs(v[2]); best = i; } });
+      axisIdx = best; yawRef = yawOf(axes[best]);
+    }
+    heading = 0;
+    if (!silent) flash('HEADING ALIGNED', C.team);
+  }
+  function targetHeading() {
+    if (compass && axes && axisIdx != null) return wrap((cal.sign || 1) * wrap(yawOf(axes[axisIdx]) - yawRef) + (flip !== refFlip ? 180 : 0) + nudge);
+    return wrap(nudge);
+  }
+  // Two taps: face their base (sets "up"), then face the dorito side (learns which way these glasses turn).
+  function calTap() {
+    if (calStep === 'side') {
+      if (!axes || axisIdx == null) { calStep = null; return; }
+      var d = wrap(yawOf(axes[axisIdx]) - yawRef);
+      if (Math.abs(d) >= 45 && Math.abs(d) <= 135) {
+        cal.sign = (d > 0) === !flip ? 1 : -1;                   // from the other end the dorito side is on his left
+        try { localStorage.setItem('shud.sign', String(cal.sign)); } catch (_) {}
+        calStep = null; heading = 90 * FX; flash('COMPASS CALIBRATED', C.team); jarvisSay('Calibrated.', '', 1, 'cal');
+      } else flash('FACE DORITO SIDE', C.warn);
+      return;
+    }
+    align(false);
+    if (calStep === 'base') {
+      if (cal.sign) calStep = null;
+      else { calStep = 'side'; jarvisSay('Now face the dorito side and tap.', '', 1, 'cal'); }
+    }
+  }
+  // No compass reading yet, or none for 10 s: nothing on the lens may claim a direction.
+  function compassQuiet() { return !compass || performance.now() - lastOriAt > COMPASS_QUIET_MS; }
+  function flash(text, color) { flashMsg = { text: text, color: color || C.text, until: Date.now() + 1600 }; dirty = true; }
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(function (w) {
+        wake = w; w.addEventListener('release', function () { wake = null; });
+      }).catch(function () {});
+    } catch (_) {}
+  }
+  function startSensors() {                                     // both views: on the full field only your own marker turns with it
+    var ask = (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')
+      ? DeviceOrientationEvent.requestPermission().catch(function () { return 'denied'; }) : Promise.resolve('granted');
+    ask.then(function () {
+      window.addEventListener('deviceorientationabsolute', onAbs);
+      window.addEventListener('deviceorientation', onRel);
+    });
+  }
+  function stopSensors() {
+    window.removeEventListener('deviceorientationabsolute', onAbs);
+    window.removeEventListener('deviceorientation', onRel);
+  }
+
+  // ---------- data: team link (server-sent events) or demo ----------
+  var lastConnectAt = 0, esOpenAt = 0;
+  function connect() {
+    disconnect(); lastConnectAt = Date.now(); esOpenAt = 0;
+    if (!probeTimer) probeStart();                              // the link's speed is measured the whole time the map is up, across reconnections
+    if (!window.EventSource) { loadLayout(); pollTimer = setInterval(poll, 1000); poll(); return; }
+    es = new EventSource('events?room=' + encodeURIComponent(ROOM));
+    es.onopen = function () { if (this === es) esOpenAt = Date.now(); };
+    es.onmessage = function (ev) { take(ev.data); };
+    es.addEventListener('clock', function (ev) { take(ev.data); });
+    es.addEventListener('layout', function (ev) { try { useLayout(JSON.parse(ev.data).layout, true); } catch (_) {} });
+    // A browser retries an EventSource by itself only after a NETWORK error. An ANSWER that is not an event stream (the
+    // 502 page a host shows while the app restarts or wakes) closes it for good: a new one is made 2 s later. (While the
+    // lens says NO SIGNAL, step() also opens the link afresh every 4 s, whatever state the old one is in.)
+    es.onerror = function () {
+      if (this !== es || this.readyState !== 2) return;
+      es = null;
+      setTimeout(function () { if (!es && !pollTimer && screen === 'hud' && mode === 'live') connect(); }, 2000);
+    };
+  }
+  function loadLayout() {
+    fetch('layout?room=' + ROOM, { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (m) { useLayout(m.layout, true); }).catch(function () {});
+  }
+  function poll() { fetch('state?room=' + ROOM, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(take).catch(function () {}); }
+  // The clock. Each message gives "server time when sent - my time when it arrived", which is too small by the time the
+  // message travelled. The largest of the last 12 readings is the one that travelled fastest: that is the clock (it can
+  // only make a mark look older, never fresher). How far a message's own reading falls short of it is how LATE that
+  // message is, and a message more than 3 s late is not a sign of life.
+  var skews = [], newestSent = 0;
+  function take(txt) {
+    try {
+      var m = JSON.parse(txt), late = 0, k;
+      if (!m || typeof m !== 'object') return;
+      if (num(m.serverNow)) {
+        if (m.serverNow < newestSent) return;                   // an older answer overtaken by a newer one (polling)
+        newestSent = m.serverNow;
+        k = m.serverNow - Date.now();
+        skews.push(k); if (skews.length > 12) skews.shift();
+        skew = Math.max.apply(null, skews); late = skew - k;
+      }
+      if (m.state !== undefined) { state = m.state; stVer++; keepMyMe(); }
+      if (typeof m.spotterAt === 'number') spotterAt = m.spotterAt;
+      if (m.leadId !== undefined) takeLead(m);
+      if (late < LINK_LOST_MS) lastMsgAt = Date.now() - late;   // the link is as fresh as its newest message was when it was SENT
+    } catch (_) {}
+  }
+  // Messages that keep arriving say nothing about how old they are when EVERY one is late (a link with seconds of delay
+  // still delivers a heartbeat a second). One small request every 2.5 s measures the round trip; over 3 s = NO SIGNAL.
+  // It asks for "time"; a server without that route answers 404, which is timed just the same, and from then on the
+  // room's state is asked for instead.
+  var rtt = 0, probeAt = 0, probeTimer = 0, probeUrl = 'time', timeRoute = null, probeCtl = null;
+  function probe() {
+    var t0, ctl = null, url = probeUrl;
+    if (probeAt) {                                              // the last one is still out: slowLink() is counting
+      if (Date.now() - probeAt < PROBE_GIVE_UP_MS) return;
+      rtt = Date.now() - probeAt;                               // given up on: slow until a later one says otherwise
+      if (probeCtl) { try { probeCtl.abort(); } catch (_) {} }
+    }
+    t0 = probeAt = Date.now();
+    try { ctl = probeCtl = window.AbortController ? new AbortController() : null; } catch (_) { ctl = probeCtl = null; }
+    try {
+      fetch(url, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' }).then(function (r) {
+        if (url === 'time' && timeRoute === null) { timeRoute = r.status !== 404; if (!timeRoute) probeUrl = 'state?room=' + ROOM; }
+        if (probeAt === t0) { rtt = Date.now() - t0; probeAt = 0; }
+        try { if (r.body && r.body.cancel) r.body.cancel().catch(function () {}); } catch (_) {}     // only the time it took counts
+      }, function () { if (probeAt === t0) probeAt = 0; });     // no answer at all: the 3 s of silence rule covers that
+    } catch (_) { probeAt = 0; }
+  }
+  function slowLink(wall) { return (probeAt && wall - probeAt > rtt ? wall - probeAt : rtt) > LINK_LOST_MS; }
+  function probeStop() {
+    clearInterval(probeTimer); probeTimer = 0; rtt = 0; probeAt = 0;
+    if (probeCtl) { try { probeCtl.abort(); } catch (_) {} probeCtl = null; }
+  }
+  function probeStart() {
+    probeStop();
+    probeUrl = timeRoute === false ? 'state?room=' + ROOM : 'time';
+    probeTimer = setInterval(probe, PROBE_MS); probe();
+  }
+  function disconnect() {
+    if (es) { es.close(); es = null; } if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
+    newestSent = 0; skews.length = 0;
+  }
+  // Nothing has come in for 3 s: the link is opened afresh. At once (2 s) when the browser has given it up for good (see
+  // es.onerror), after 4 s when it is open but silent (a stalled connection), and after 15 s when it is still being
+  // opened: on a slow network the first answer takes seconds, and opening it again every 4 s would never let it arrive.
+  function relink(wall) {
+    var rs = es ? es.readyState : -1;
+    if (rs === 0 ? wall - lastConnectAt > CONNECT_WAIT_MS : rs === 1 ? wall - Math.max(lastConnectAt, esOpenAt) > RECONNECT_MS : wall - lastConnectAt > RECONNECT_MS) connect();
+  }
+  var net = { posts: 0, refused: 0 };
+  function post(body) {
+    if (mode !== 'live') return;
+    body.sentAt = Date.now(); net.posts++;
+    try {
+      fetch('state?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { if (!r.ok) net.refused++; }).catch(function () { net.refused++; });
+    } catch (_) {}
+  }
+  // Your own bunker, set on these glasses (by voice, or with the picker of the ring view). One lost request, or an
+  // older copy of the game from the spotter's phone, must not move you back: until the server has it (8 s at most) it
+  // is sent again, and it stays on the lens over whatever the server sends meanwhile.
+  var myMe = null;
+  function sameSpot(a, b) {
+    return !!a && typeof a === 'object' && ((Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5) ||
+      (typeof a.spot === 'string' && typeof b.spot === 'string' && a.spot !== '' && a.spot.toLowerCase() === b.spot.toLowerCase()));
+  }
+  function holdMe(me) {
+    if (mode !== 'live' || !me || !pos(me.x) || !pos(me.y)) { myMe = null; return; }
+    var job = myMe = { me: { x: me.x, y: me.y, spot: String(me.spot || '').slice(0, 24) }, until: Date.now() + ME_KEEP_MS, timer: 0 };
+    job.timer = setTimeout(function again() {
+      if (myMe !== job || screen !== 'hud' || mode !== 'live') return;
+      if (Date.now() >= job.until) { myMe = null; return; }
+      post({ me: job.me });
+      job.timer = setTimeout(again, ME_RETRY_MS);
+    }, ME_RETRY_MS);
+  }
+  function keepMyMe() {
+    var sm, o, k;
+    if (!myMe) return;
+    sm = state && typeof state === 'object' ? state.me : null;
+    if (sameSpot(sm, myMe.me)) { clearTimeout(myMe.timer); myMe = null; return; }       // the server has it
+    if (Date.now() >= myMe.until) { clearTimeout(myMe.timer); myMe = null; return; }
+    o = {}; if (state && typeof state === 'object') for (k in state) o[k] = state[k];
+    if (!Array.isArray(o.players)) o.players = [];
+    o.me = myMe.me; state = o;
+  }
+
+  // ---------- one talker per room ----------
+  // Two lenses in one room (the glasses, and a phone with the same page) must not both listen and both speak. Each
+  // says "I am here" to the server every 2 s, with a name made up for this page load and whether its microphone is
+  // running; the server names one of them the talker. A lens that is told somebody else is the talker is a lens only:
+  // it draws everything and shows the words of every line, but it does not speak, and it does not listen while the
+  // talker has a microphone. A server that never says who the talker is (an older one): this lens talks, as before.
+  var lead = { me: 'h' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), id: '', mic: false, at: 0,
+    timer: 0, sentAt: 0, sentMic: null, refused: 0, n: 0, other: false, deaf: false, held: [], waitUntil: 0, kind: '', told: '' };
+  function takeLead(m) {
+    lead.id = typeof m.leadId === 'string' ? m.leadId.slice(0, 64) : '';
+    lead.mic = m.leadMic === true; lead.at = Date.now();
+  }
+  function micLive() { return !!mic.rec && mic.state === 'on'; }
+  function leadBeat() {
+    var on;
+    if (screen !== 'hud' || mode !== 'live') return;
+    on = micLive() === true; lead.sentAt = Date.now(); lead.sentMic = on;
+    try {
+      fetch('state?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lead: { id: lead.me, mic: on } }) })
+        .then(function (r) { if (!r.ok) { lead.refused++; return ''; } lead.refused = 0; return r.text(); })
+        .then(function (txt) { var m = null; if (txt) { try { m = JSON.parse(txt); } catch (_) {} } if (m && typeof m === 'object' && m.leadId !== undefined) takeLead(m); })
+        .catch(function () {});
+    } catch (_) {}
+  }
+  function leadTick() {
+    lead.n++;
+    if (!lead.at && lead.refused >= 3 && lead.n % 15) return;   // a server that does not know about talkers: asked again only twice a minute
+    leadBeat();
+  }
+  function leadStart() {
+    clearInterval(lead.timer); lead.timer = 0;
+    if (!lead.kind) { lead.kind = barOn ? 'p' : 'g'; lead.me = lead.kind + lead.me.slice(1); }   // the first letter says what this is: a phone or the glasses
+    lead.id = ''; lead.mic = false; lead.at = 0; lead.refused = 0; lead.n = 0; lead.sentMic = null; lead.other = false; lead.deaf = false;
+    lead.held = []; lead.waitUntil = 0; lead.told = '';
+    if (mode === 'live') { lead.waitUntil = Date.now() + LEAD_WAIT_MS; lead.timer = setInterval(leadTick, LEAD_MS); leadBeat(); }
+  }
+  function leadStop() { clearInterval(lead.timer); lead.timer = 0; lead.other = false; lead.deaf = false; lead.held = []; lead.waitUntil = 0; }
+  // Two lenses must never both speak, not even the first words: in live mode nothing is spoken until the server has named
+  // the talker (somebody, this lens or another) or 2.5 s have passed with no such answer (a server without talkers: then
+  // this lens talks, as before). What would have been said meanwhile is held, and said then only by the talker.
+  function speechGate(wall) { return mode === 'live' && lead.waitUntil > 0 && lead.id === '' && wall < lead.waitUntil; }
+  function speechFlush(wall) {
+    var h = lead.held, i, x;
+    if (!h || !h.length || speechGate(wall)) return;
+    lead.held = [];
+    if (lead.other) { lastSaid = String(h[h.length - 1].text).slice(0, 240); barDirty = true; return; }   // the talker says it; the words were shown
+    for (i = 0; i < h.length; i++) { x = h[i]; if (wall - x.at < 5000) speakLine(x.text, x.shown, x.pri, x.key); }
+  }
+  // Is somebody else the talker right now?  (News older than 6 s is no news: then this lens is on its own again.)
+  function leadElse(wall) { return mode === 'live' && lead.at > 0 && wall - lead.at < LEAD_FRESH_MS && lead.id !== '' && lead.id !== lead.me; }
+  // Another lens has become the talker: its kind is said on this lens for a few seconds (VOICE · PHONE).
+  function talkerName(id) { var c = String(id).charAt(0); return c === 'p' ? 'PHONE' : c === 'g' ? 'GLASSES' : 'OTHER HUD'; }
+  function leadWatch(wall) {
+    var other = leadElse(wall), deaf = other && lead.mic;
+    if (other && lead.id !== lead.told) { lead.told = lead.id; showNotice('VOICE · ' + talkerName(lead.id), C.team, 'reply', 3000, false); }
+    else if (!other) lead.told = '';
+    if (other !== lead.other) { lead.other = other; if (other) hush(); dirty = true; barDirty = true; }
+    if (deaf !== lead.deaf) {
+      lead.deaf = deaf; dirty = true; barDirty = true;
+      if (deaf) micStop(true);
+      else if (mic.want && screen === 'hud' && (HIDDEN_MIC || !document.hidden)) { mic.fails = 0; micStart(); }
+    }
+  }
+
+  // The demo script: a pure function of the demo clock. One object per scene; the players the "spotter" keeps in
+  // view are re-stamped in place every frame, so nothing new is made while a scene lasts.
+  var DEMO_ME = { x: 46, y: 35, spot: 'D2' }, DEMO_SEEN = { t1: 1, t2: 1, t3: 1, e3: 1 };
+  var demo = { t0: 0, c0: -1, ph: -1, base: null, eff: null, effVer: -1, ov: null, ovVer: 0, undo: [], pruneAt: 0 };
+  function newOverlay() { return { marks: {}, gone: {}, n: 0, me: null, us: 0, them: 0, shot: null }; }
+  demo.ov = newOverlay();
+  function demoBuild(c0, ph) {
+    var moved = ph >= 3, e2out = ph >= 5, t = c0;
+    var e1seen = ph === 0 ? c0 : ph <= 2 ? c0 + 10000 : ph === 3 ? c0 + 14000 : c0 + 19000;
+    return {
+      alive: { us: 4, them: e2out ? 2 : 3 },
+      point: { startedAt: c0 - 46000, lengthSec: 180 },
+      me: DEMO_ME,
+      players: [
+        { id: 't1', team: 'us', x: -51.5, y: 27, seenAt: t },
+        { id: 't2', team: 'us', x: -18, y: 39, seenAt: t },
+        { id: 't3', team: 'us', x: 0, y: 62, seenAt: t },
+        { id: 't4', team: 'us', x: 41, y: 55, out: true, outAt: c0 - 4000 },
+        { id: 'e1', team: 'them', x: -51.5, y: moved ? -3 : -14, spot: moved ? 'their S50' : 'their S2', seenAt: e1seen },
+        { id: 'e2', team: 'them', x: 16, y: -44.5, spot: 'their MT', seenAt: ph <= 3 ? c0 - 6000 : c0 + 19000, out: e2out, outAt: e2out ? c0 + 27000 : 0 },
+        { id: 'e3', team: 'them', x: 41, y: -54.5, spot: 'their D1', seenAt: t },
+        { id: 'e4', team: 'them', x: -18, y: -38.5, out: true, outAt: c0 - 4000 },
+        { id: 'e5', team: 'them', x: 24, y: -4.5, out: true, outAt: c0 - 4000 }
+      ],
+      shot: ph === 1 ? { id: 'e1', at: c0 + 10000 } : null,
+      uavUntil: ph === 4 ? c0 + 27000 : 0
+    };
+  }
+  function restamp(ps, t) {                                     // the spotter of the script sees these players the whole time
+    for (var i = 0; i < ps.length; i++) { var p = ps[i]; if (DEMO_SEEN[p.id] && !p.out) p.seenAt = t; }
+  }
+  // What he calls out in demo mode is kept on this page (in live mode it goes to the server): an overlay of the marks
+  // his callouts made or changed, your own bunker, the head count. It is merged over the script; where both speak of
+  // the same player, the newer report wins.
+  function demoMerge(base, ov) {
+    var ps = [], i, s, o, id, tS, tO;
+    for (i = 0; i < base.players.length; i++) {
+      s = base.players[i]; o = ov.marks[s.id];
+      if (ov.gone[s.id]) continue;
+      if (!o) { ps.push(s); continue; }
+      tS = s.out ? s.outAt : s.seenAt; tO = o.out ? o.outAt : o.seenAt;
+      ps.push((DEMO_SEEN[s.id] && !s.out && !o.out) || tS > tO ? s : o);
+    }
+    for (id in ov.marks) { o = ov.marks[id]; if (!hasId(base.players, o.id)) ps.push(o); }
+    return { alive: { us: Math.max(0, base.alive.us + ov.us), them: Math.max(0, base.alive.them + ov.them) }, point: base.point, me: ov.me || base.me, players: ps,
+      shot: ov.shot && (!base.shot || ov.shot.at > base.shot.at) ? ov.shot : base.shot, uavUntil: base.uavUntil };
+  }
+  function demoState(t) {
+    var k = ((t - demo.t0) % DEMO_LOOP + DEMO_LOOP) % DEMO_LOOP, c0 = t - k, ov = demo.ov, id, o;
+    var ph = k < 10000 ? 0 : k < 13000 ? 1 : k < 14000 ? 2 : k < 19000 ? 3 : k < 27000 ? 4 : 5;
+    if (c0 !== demo.c0 || ph !== demo.ph || !demo.base) {
+      if (c0 === demo.c0 + DEMO_LOOP) { demo.ov = ov = newOverlay(); demo.undo = []; demo.ovVer++; }   // the script starts over: so do the callouts
+      demo.base = demoBuild(c0, ph); demo.c0 = c0; demo.ph = ph; demo.eff = null;
+    }
+    if (ov.n && (t - demo.pruneAt > 1000 || t < demo.pruneAt)) {         // a called mark that is long gone leaves the overlay
+      demo.pruneAt = t;
+      for (id in ov.marks) { o = ov.marks[id]; if (t - (o.out ? o.outAt : o.seenAt) > STALE_MS + 2000 && !hasId(demo.base.players, o.id)) { delete ov.marks[id]; ov.n--; demo.ovVer++; } }
+    }
+    if (!demo.eff || demo.effVer !== demo.ovVer) {
+      demo.eff = ov.n || ov.me || ov.us || ov.them || ov.shot ? demoMerge(demo.base, ov) : demo.base;
+      demo.effVer = demo.ovVer; stVer++;
+    }
+    restamp(demo.base.players, t);
+    return demo.eff;
+  }
+  // One callout in demo mode: what it changed goes into the overlay. What the overlay was before is kept for "undo".
+  function demoCall(events, t) {
+    var b = demoState(t), a, ov = demo.ov, snap, i, p, q, bi = {}, seen = {}, id;
+    a = CALL.apply(b, events, t);
+    if (!a || typeof a !== 'object' || !Array.isArray(a.players)) return false;
+    snap = { marks: {}, gone: {}, n: ov.n, me: ov.me, us: ov.us, them: ov.them, shot: ov.shot };
+    for (id in ov.marks) snap.marks[id] = ov.marks[id];
+    for (id in ov.gone) snap.gone[id] = true;
+    demo.undo.push({ ov: snap, track: track }); if (demo.undo.length > 8) demo.undo.shift();
+    for (i = 0; i < b.players.length; i++) bi[b.players[i].id] = b.players[i];
+    for (i = 0; i < a.players.length; i++) {
+      p = a.players[i]; if (!p || p.id == null) continue;
+      seen[p.id] = true; q = bi[p.id];
+      if (!q || (q !== p && markChanged(q, p))) { if (!ov.marks[p.id]) ov.n++; ov.marks[p.id] = p; }
+    }
+    for (id in bi) if (!seen[id]) ov.gone[id] = true;
+    if (a.me && a.me !== b.me && pos(a.me.x) && pos(a.me.y)) ov.me = a.me;
+    if (a.alive && b.alive && num(a.alive.us) && num(a.alive.them)) { ov.us += a.alive.us - b.alive.us; ov.them += a.alive.them - b.alive.them; }
+    if (a.shot && (!b.shot || a.shot.at !== b.shot.at)) ov.shot = a.shot;
+    demo.ovVer++;
+    return true;
+  }
+
+  // ---------- callouts: what he shouts becomes marks, answers and commands ----------
+  var modErrors = 0, modLast = '', vFails = 0;
+  function modFail(what, e) {
+    modErrors++; modLast = what + ': ' + String((e && e.message) || e).slice(0, 140);
+    if (modErrors === 1 && window.console) console.warn('Speedball HUD: a module failed (' + modLast + ')');
+    if (what === 'voice' && ++vFails > 20) V = null;            // a voice that keeps failing is dropped: the plain voice takes over
+  }
+  var track = null, undoStack = [], countKeptAt = 0, heardN = 0, lastHeard = '', lastHeardOk = true, lastSaid = '', wakeAt = 0;
+  // Undo and "new point" in live mode. The server keeps what was called (it has no way to take a mark back), so the
+  // lens keeps a short list of corrections and lays it over whatever the server sends.
+  var fixes = [], fixVer = 0, hideCallsBefore = 0, effC = { src: null, ver: -1, out: null }, localIds = [];
+  function hasId(list, id) { for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return true; return false; }
+  function effLive() {
+    var s = state, ps, out, i, j, k, p, f, m, when, hit, shot, o, key;
+    if (!s || typeof s !== 'object' || (!fixes.length && !hideCallsBefore)) return s;
+    if (effC.src === s && effC.ver === fixVer) return effC.out;
+    ps = Array.isArray(s.players) ? s.players : NONE; out = []; shot = s.shot;
+    for (i = 0; i < ps.length; i++) {
+      p = ps[i];
+      if (!p || typeof p !== 'object') { out.push(p); continue; }
+      when = p.out ? p.outAt : p.seenAt;
+      if (hideCallsBefore && p.src === 'call' && when <= hideCallsBefore) continue;       // "new point" cleared what had been called
+      hit = null;
+      for (j = 0; j < fixes.length && !hit; j++) {
+        f = fixes[j];
+        if (!(Math.abs(when - f.at) <= FIX_MS)) continue;
+        for (k = 0; k < f.marks.length; k++) {
+          m = f.marks[k];
+          if (m.team === p.team && Math.abs(m.x - p.x) < 1.5 && Math.abs(m.y - p.y) < 1.5) { hit = m; break; }
+        }
+      }
+      if (!hit) out.push(p);
+      else if (hit.old && !hasId(out, hit.old.id)) out.push(hit.old);                     // as it was before the callout
+    }
+    for (j = 0; j < fixes.length; j++) {
+      f = fixes[j];
+      for (k = 0; k < f.gone.length; k++) if (!hasId(out, f.gone[k].id)) out.push(f.gone[k]);
+      if (shot && f.shotAt && Math.abs(shot.at - f.shotAt) <= FIX_MS) shot = f.shotWas;
+    }
+    o = {}; for (key in s) o[key] = s[key];
+    o.players = out; o.shot = shot;
+    effC.src = s; effC.ver = fixVer; effC.out = o;
+    return o;
+  }
+  function markChanged(q, p) {
+    return q.x !== p.x || q.y !== p.y || q.seenAt !== p.seenAt || !!q.out !== !!p.out || q.outAt !== p.outAt || q.src !== p.src || q.pinnedAt !== p.pinnedAt || q.spot !== p.spot;
+  }
+  // What one callout changed: enough to take it back later, whatever ids the server gives the marks.
+  function diffStates(b, a, at, shown) {
+    var rec = { at: at, before: b, after: a, marks: [], gone: [], ids: [], inv: [], shotAt: 0, shotWas: null, track: track }, bi = {}, seen = {}, bp = (b && b.players) || NONE, ap = (a && a.players) || NONE, i, p, q, e;
+    for (i = 0; i < bp.length; i++) if (bp[i] && bp[i].id != null) bi[bp[i].id] = bp[i];
+    for (i = 0; i < ap.length; i++) {
+      p = ap[i]; if (!p || p.id == null) continue;
+      seen[p.id] = true; q = bi[p.id];
+      if (!q) { rec.marks.push({ team: p.team, x: p.x, y: p.y, old: null }); rec.ids.push(p.id); }
+      else if (q !== p && markChanged(q, p)) rec.marks.push({ team: p.team, x: p.x, y: p.y, old: shown.indexOf(q) >= 0 ? q : null });
+    }
+    for (i = 0; i < bp.length; i++) { q = bp[i]; if (q && q.id != null && !seen[q.id]) rec.gone.push(q); }
+    var ba = (b && b.alive) || {}, aa = (a && a.alive) || {};
+    if (ba.us !== aa.us || ba.them !== aa.them) {
+      e = { t: 'count' };
+      if (ba.us !== aa.us && num(ba.us)) e.us = ba.us;
+      if (ba.them !== aa.them && num(ba.them)) e.them = ba.them;
+      if (e.us != null || e.them != null) rec.inv.push(e);
+    }
+    var bm = b && b.me, am = a && a.me;
+    if (am && (!bm || bm.x !== am.x || bm.y !== am.y)) {
+      q = bm && pos(bm.x) && pos(bm.y) ? bm : BASE;
+      rec.inv.push({ t: 'me', spot: nameOf(q).raw, x: q.x, y: q.y });
+    }
+    if (a && a.shot && (!b || !b.shot || b.shot.at !== a.shot.at)) { rec.shotAt = a.shot.at; rec.shotWas = (b && b.shot) || null; }
+    return rec;
+  }
+  // A new callout about a spot ends any correction that was hiding that spot.
+  function cancelFixes(rec) {
+    var i, j, k, m, n, f, cut = false;
+    for (i = fixes.length - 1; i >= 0; i--) {
+      f = fixes[i];
+      for (j = f.marks.length - 1; j >= 0; j--) {
+        m = f.marks[j];
+        for (k = 0; k < rec.marks.length; k++) {
+          n = rec.marks[k];
+          if (n.team === m.team && Math.abs(n.x - m.x) < 1.5 && Math.abs(n.y - m.y) < 1.5) { f.marks.splice(j, 1); cut = true; break; }
+        }
+      }
+    }
+    if (cut) fixVer++;
+  }
+  function touched() { stVer++; losCache.at = 0; dirty = true; }
+  // An understood callout: the lens reacts at once; in live mode the server is told, so everyone shares it.
+  function applyCall(events, t) {
+    var before, after, rec, i;
+    if (mode === 'demo') {
+      try { if (!demoCall(events, t)) return false; } catch (e) { modFail('callouts', e); return false; }
+    } else {
+      before = state && typeof state === 'object' ? state : { players: [] };
+      try { after = CALL.apply(before, events, t); } catch (e2) { modFail('callouts', e2); return false; }
+      if (!after || typeof after !== 'object') return false;
+      rec = diffStates(before, after, t, ((effLive() || EMPTY).players) || NONE);
+      cancelFixes(rec);
+      undoStack.push(rec); if (undoStack.length > 8) undoStack.shift();
+      for (i = 0; i < rec.ids.length; i++) localIds.push(rec.ids[i]);
+      if (localIds.length > 24) localIds.splice(0, localIds.length - 24);
+      state = after;
+      post({ call: { at: t, events: events } });             // at: when he said it, on the server's clock (the server dates the callout by it)
+      if (after.me && after.me !== before.me && !sameSpot(before.me, after.me)) holdMe(after.me);
+    }
+    for (i = 0; i < events.length; i++) if (events[i] && (events[i].t === 'count' || events[i].t === 'out')) countKeptAt = t;
+    touched();
+    return true;
+  }
+  // "Jarvis, undo": the last callout's effect is taken back.
+  function undoLast(t) {
+    var i, rec;
+    if (mode === 'demo') {
+      rec = demo.undo.pop();
+      if (!rec) return false;
+      demo.ov = rec.ov; demo.ovVer++; track = rec.track; touched();
+      return true;
+    }
+    rec = undoStack.pop();
+    if (!rec) return false;
+    fixes.push(rec); if (fixes.length > 16) fixes.shift();
+    fixVer++; track = rec.track;
+    try {
+      if (typeof CALL.undo === 'function') state = CALL.undo(state && typeof state === 'object' ? state : { players: [] }, rec.before, rec.after) || state;
+      else if (rec.inv.length) state = CALL.apply(state && typeof state === 'object' ? state : { players: [] }, rec.inv, t) || state;
+    } catch (e) { modFail('callouts', e); }
+    for (i = 0; i < rec.inv.length; i++) if (rec.inv[i].t === 'me') holdMe(state && state.me);     // the callout had moved you: you are back where you were
+    // The server is asked to take the callout back for everyone. A server that cannot is at least told the head
+    // count and your bunker as they were.
+    net.posts++;
+    try {
+      fetch('state?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sentAt: Date.now(), call: { at: t, undo: true } }) })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (txt) { var done = false; try { done = JSON.parse(txt).undone === true; } catch (_) {} if (!done && rec.inv.length) post({ call: { at: t, events: rec.inv } }); })
+        .catch(function () { net.refused++; });
+    } catch (_) {}
+    touched();
+    return true;
+  }
+  // "Jarvis, new point": what was called is cleared, and you are back on your base.
+  function newPoint(t) {
+    var ev = [{ t: 'me', spot: 'BASE', x: BASE.x, y: BASE.y }];
+    track = null; undoStack = []; countKeptAt = 0; mem.leftUntil = 0;
+    if (mode === 'demo') { demo.ov = newOverlay(); demo.ov.me = { x: BASE.x, y: BASE.y, spot: 'BASE' }; demo.undo = []; demo.ovVer++; }
+    else {
+      hideCallsBefore = t; fixVer++;
+      try { state = CALL.apply(state && typeof state === 'object' ? state : { players: [] }, ev, t) || state; } catch (e) { modFail('callouts', e); }
+      post({ call: { at: t, newPoint: true, events: ev } });
+      holdMe(BASE);
+    }
+    wakeAt = 0;
+    touched();
+  }
+  function eventColor(e) {
+    if (!e) return C.text;
+    if (e.t === 'enemy' || e.t === 'shot' || e.t === 'move' || (e.t === 'out' && e.team !== 'us')) return C.enemyText;
+    if (e.t === 'mate' || e.t === 'me' || e.t === 'out') return C.teamText;
+    return C.text;
+  }
+  // The one path every heard sentence takes (the microphone, the phone bar and the test hook all end up here).
+  // Returns what was understood, what Jarvis says about it and what the lens shows. Junk gives nothing at all.
+  function hear(text, typed) {
+    var out = { parse: null, said: '', shown: '' }, wall = Date.now(), t = nowMs(), st, res, kind, said = '', shown = '', color = C.text, a, cmd, ok = false, woke;
+    text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (screen !== 'hud' || !text) return out;
+    if (!typed && lead.deaf) { out.deaf = true; return out; }                // another lens is the one that listens (typing still works)
+    if (!typed && isEcho(text, wall)) { out.echo = true; return out; }       // the microphone heard Jarvis, not him
+    if (!typed && voiceHeld(wall)) { out.held = true; return out; }          // Jarvis is talking: a recogniser that cut his line at a comma
+                                                                              // could hand back a piece of it as a callout ("their snake two")
+    lastHeard = text; lastHeardOk = false; heardN++; barDirty = true;
+    if (!CALL || typeof CALL.parse !== 'function') return out;
+    st = cur.offline ? null : (mode === 'demo' ? demoState(t) : effLive());
+    if (st === null || typeof st !== 'object') st = cur.offline ? null : EMPTY;
+    woke = /\bjarvis\b/i.test(text) || (wakeAt > 0 && t - wakeAt >= 0 && t - wakeAt < 8000);
+    try { res = CALL.parse(text, { F: F, state: st, now: t, wakeAt: wakeAt || undefined, flip: flip, snake: flip ? 'right' : 'left', mapped: mapMeasured() }); } catch (e) { modFail('callouts', e); res = null; }
+    if (!res || typeof res !== 'object') return out;
+    out.parse = res; kind = res.kind;
+    if (/\bjarvis\b/i.test(String(res.heard || ''))) woke = true;           // the module heard its wake word in a form of its own ("Travis", "service")
+    if (res.wake === true) { wakeAt = t; lastHeardOk = true; } else if (kind === 'question' || kind === 'command') wakeAt = 0;   // "Jarvis" alone: the question may follow
+    if (kind === 'event' && Array.isArray(res.events) && res.events.length) {
+      if (cur.offline) { said = 'No signal. Not marked.'; ok = true; }
+      else if (applyCall(res.events, t)) { said = res.say; shown = res.show; color = eventColor(res.events[0]); ok = true; }
+    } else if (kind === 'question') {
+      if (res.question === 'repeat') {
+        ok = true;
+        if (V && V.last && V.last.text) { said = V.last.text; shown = V.last.show || ''; }
+        else if (lastSaid) said = lastSaid;
+        else { said = 'Nothing to repeat.'; shown = 'NOTHING TO REPEAT'; }
+      } else if (cur.offline) { said = 'No signal.'; ok = true; }
+      else if (typeof CALL.answer === 'function') {
+        try { a = CALL.answer(res.question, { F: F, state: st, now: t, track: track || { enemies: {} }, threat: summary(), last: V ? V.last : null, flip: flip, snake: flip ? 'right' : 'left', mapped: mapMeasured() }); } catch (e3) { modFail('callouts', e3); a = null; }
+        if (a && typeof a === 'object' && a.say) { said = a.say; shown = a.show; ok = true; }
+      }
+    } else if (kind === 'command') {
+      cmd = res.command; said = res.say; shown = res.show; ok = true;
+      if (cmd === 'quiet') setVoiceMode('silent');
+      else if (cmd === 'tactical') setVoiceMode('tactical');
+      else if (cmd === 'full') setVoiceMode('full');
+      else if (cmd === 'newpoint') { newPoint(t); said = said || 'New point.'; shown = shown || 'NEW POINT'; }
+      else if (cmd === 'undo') {
+        if (undoLast(t)) { said = said || 'Undone.'; shown = shown || 'UNDONE'; }
+        else { said = 'Nothing to undo.'; shown = 'NOTHING TO UNDO'; }
+      } else if (cmd === 'flip' && (woke || !pointOn(st, t))) {         // "Jarvis, switch sides": mid-point only by the wake word
+        setFlip(!flip, true);
+        said = flip ? 'Switched. Snake on your right.' : 'Switched. Snake on your left.'; shown = sideWords();
+      } else { ok = false; said = ''; shown = ''; out.ignored = true; }   // "ring" and "field": the ring view is parked, no voice command opens it
+    }
+    if (!ok) return out;
+    lastHeardOk = true;
+    out.said = String(said || '').slice(0, 240);
+    out.shown = jarvisSay(out.said, shown, 1, 'heard:' + heardN, color);
+    return out;
+  }
+
+  // ---------- Jarvis' voice ----------
+  // The VOICE engine decides what is worth saying and speaks it. Without voice.js the plain v0.3 voice is the fallback.
+  var V = null, vTried = false, voiceMode = 'full', prevSt = null, lastSpoken = null, saidLog = [], echoLog = [], lostMap, lostAt = 0;
+  var lastSpeak = 0, pendingSay = null;
+  function voiceInit() {
+    if (vTried) return; vTried = true;
+    if (!VMOD || typeof VMOD.create !== 'function') return;
+    try {
+      V = VMOD.create({});
+      if (!V || typeof V.update !== 'function' || typeof V.say !== 'function' || typeof V.tick !== 'function') V = null;
+    } catch (e) { V = null; modFail('voice', e); }
+  }
+  function setVoiceMode(m) { voiceMode = m; if (V) { try { V.mode = m; } catch (_) {} } }
+  function say(text) {                                          // the fallback voice
+    if (voiceMode === 'silent' || lead.other || !('speechSynthesis' in window) || !text) return;
+    if (speechGate(Date.now())) { pendingSay = text; return; }
+    if (Date.now() - lastSpeak < 1800) { pendingSay = text; return; }
+    lastSpeak = Date.now(); pendingSay = null;
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.rate = 0.95; speechSynthesis.speak(u); } catch (_) {}
+    spoke(text, '', 1);
+  }
+  function speakMs(text) { return Math.max(1400, Math.min(5000, 350 + 75 * String(text).length)); }
+  function wordsOf(s) { return String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().split(' '); }
+  // A line has just started to be spoken.
+  function spoke(text, show, pri) {
+    var wall = Date.now();
+    text = String(text || '').slice(0, 240); if (!text) return;
+    lastSaid = text; saidLog.push(text); if (saidLog.length > 12) saidLog.shift();
+    echoLog.push({ words: wordsOf(text), until: wall + speakMs(text) + 1500, heard: false, done: false }); if (echoLog.length > 4) echoLog.shift();
+    barDirty = true;
+    nReply.spoken = nVoice.spoken = false;                      // a new line: only its own words are held on the lens while it is spoken
+    if (show) showNotice(show, pri === 0 ? C.enemy : C.text, 'voice', speakMs(text), true);
+  }
+  // How long a line may come back through the microphone: while it is spoken and a good second after. Once the voice
+  // has been heard to start and to stop, that moment is used instead of the guess from the length of the line.
+  function echoWatch(wall) {
+    var e = echoLog.length ? echoLog[echoLog.length - 1] : null;
+    if (stillSpeaking()) speakingAt = wall;
+    if (!e || e.done) return;
+    if (stillSpeaking()) { e.heard = true; if (e.until < wall + 1200) e.until = wall + 1200; }
+    else if (e.heard) { if (e.until > wall + 1200) e.until = wall + 1200; e.done = true; }
+    else if (wall > e.until) e.done = true;
+  }
+  // The glasses' microphones hear the glasses' speakers. A sentence made of the words Jarvis is saying is not a callout.
+  function isEcho(text, wall) {
+    var w = wordsOf(text), i, j, hits;
+    if (!w.length || !w[0]) return false;
+    for (i = 0; i < echoLog.length; i++) {
+      if (wall > echoLog[i].until) continue;
+      for (j = 0, hits = 0; j < w.length; j++) if (echoLog[i].words.indexOf(w[j]) >= 0) hits++;
+      if (hits / w.length >= 0.75) return true;
+    }
+    return false;
+  }
+  // Say it and show it. The lens text goes up at once; the voice follows when it is free. Returns the lens text.
+  function jarvisSay(text, show, pri, key, color) {
+    var shown = show ? showNotice(show, color || C.text, 'reply', 2600, false) : '';
+    if (!text) return shown;
+    if (lead.other) { lastSaid = String(text).slice(0, 240); barDirty = true; return shown; }   // a lens only: the words are shown, the talker speaks
+    if (speechGate(Date.now())) { lead.held.push({ text: text, shown: shown, pri: pri, key: key, at: Date.now() }); queuedAt = Date.now(); return shown; }
+    speakLine(text, shown, pri, key);
+    return shown;
+  }
+  function speakLine(text, shown, pri, key) {
+    queuedAt = Date.now();
+    if (V) {
+      try { V.say({ text: text, show: shown || undefined, pri: pri, key: key, ttlMs: 5000 }); } catch (e) { modFail('voice', e); }
+    } else say(text);
+  }
+  // One message at a time on the bottom row: an answer to him, or the line Jarvis is speaking.
+  var nReply = { text: '', ls: 1.5, color: C.text, key: '', until: 0, max: 0, spoken: false }, nVoice = { text: '', ls: 1.5, color: C.text, key: '', until: 0, max: 0, spoken: false }, noticeN = 0;
+  function showNotice(text, color, kind, ms, spoken) {
+    var wall = Date.now(), fl, n, i;
+    text = lensText(text, 40);
+    if (!text) return '';
+    fl = fitLine(text, EDGE_R - EDGE_L, TYPE.row, 1.5);
+    for (i = 0; i < 2; i++) {                                   // the same words again: they stay, they do not come in twice
+      n = i ? nVoice : nReply;
+      if (n.text === fl.t && wall < n.until + 400) { n.until = Math.max(n.until, wall + ms); n.max = wall + 6500; if (spoken) n.spoken = true; return fl.t; }
+    }
+    n = kind === 'voice' ? nVoice : nReply;
+    n.text = fl.t; n.ls = fl.ls; n.color = color; n.key = kind + (++noticeN); n.until = wall + ms; n.max = wall + 6500; n.spoken = !!spoken;
+    dirty = true;
+    return fl.t;
+  }
+  function holdNotice(n, wall) {                                // a spoken line stays on the lens while it is spoken
+    if (n.spoken && n.text && wall >= n.until - 200 && wall < n.max && stillSpeaking()) n.until = wall + 300;
+  }
+  function lostOf(t) {                                          // enemies Jarvis remembers but nobody has seen for 20 s
+    var out = {}, k, e;
+    if (!track || !track.enemies) return undefined;
+    for (k in track.enemies) { e = track.enemies[k]; if (e && !e.out && t - e.lastAt >= LOST_MS) out[k] = true; }
+    return out;
+  }
+  // The threat summary for VOICE and CALLOUTS, from the same model the lens draws.
+  function summary() {
+    var c = losCache, i, l, lanes;
+    if (c.sum) return c.sum;
+    lanes = [];
+    for (i = 0; i < c.lanes.length; i++) {
+      l = c.lanes[i];
+      lanes.push({ spot: nameOf(l.p).raw, fresh: l.fresh, ageSec: Math.max(0, Math.round((c.at - (l.p.seenAt || 0)) / 1000)), id: l.p.id, src: l.p.src || 'spot' });
+    }
+    c.sum = { lanes: lanes, alarm: c.alarm ? nameOf(c.alarm).raw : null, cover: c.cover ? c.cover.name : null, alarmId: c.alarm ? c.alarm.id : null };
+    return c.sum;
+  }
+  // A callout is marked on the lens at once, under an id of the lens's own. When the server's copy (another id, the
+  // same enemy) has taken its place, Jarvis must not remember two enemies: the lens's own id is forgotten.
+  function forgetLocal(st) {
+    var ps = Array.isArray(st.players) ? st.players : NONE, i, id, k, t2 = null;
+    for (i = localIds.length - 1; i >= 0; i--) {
+      id = localIds[i];
+      if (hasId(ps, id)) continue;
+      localIds.splice(i, 1);
+      if (track && track.enemies && track.enemies[id]) {
+        if (!t2) { t2 = {}; for (k in track) t2[k] = track[k]; t2.enemies = {}; for (k in track.enemies) t2.enemies[k] = track.enemies[k]; }
+        delete t2.enemies[id];
+      }
+    }
+    if (t2) track = t2;
+  }
+  // A lens only (another lens is the talker): the words of the line that matters most go on the lens, for as long
+  // as it would take to say them. Nothing is spoken.
+  function showLines(lines) {
+    var best = null, i, l;
+    for (i = 0; i < lines.length; i++) { l = lines[i]; if (l && typeof l === 'object' && l.show && (!best || (l.pri || 0) < (best.pri || 0))) best = l; }
+    if (best) showNotice(best.show, best.pri === 0 ? C.enemy : C.text, 'voice', speakMs(best.text || best.show), false);
+  }
+  // Every frame: keep Jarvis' memory, ask the voice what is worth saying, let it speak.
+  function jarvis(st, t) {     // st: what is on the lens, or null while it says NO SIGNAL
+    var lines, i;
+    if (CALL && st && typeof CALL.track === 'function') {
+      try { track = CALL.track(track, st, t) || track; } catch (e) { modFail('callouts', e); }
+      if (localIds.length) forgetLocal(st);
+    }
+    echoWatch(Date.now()); speechFlush(Date.now());
+    if (!V) { if (pendingSay && Date.now() - lastSpeak > 1800 && !speechGate(Date.now())) say(pendingSay); return; }
+    if (t - lostAt > 500 || t < lostAt) { lostAt = t; lostMap = lostOf(t); }
+    try {
+      if (mode === 'live' && !lastMsgAt) {                      // the link is still being opened: that is not news
+        if (lead.other) return;
+        V.tick();
+        if (V.last && V.last !== lastSpoken) { lastSpoken = V.last; spoke(V.last.text, V.last.show, V.last.pri); }
+        return;
+      }
+      lines = V.update(prevSt, st, { F: F, now: t, track: track, threat: st ? summary() : NOTHREAT, spotterOn: cur.spotterOn, lost: lostMap, offline: cur.offline, mode: mode,
+        flip: flip, snake: flip ? 'right' : 'left', mapped: mapMeasured() });
+      if (lead.other || speechGate(Date.now())) { if (lines && lines.length) showLines(lines); }      // the talker says it; this lens only shows it
+      else if (lines) for (i = 0; i < lines.length; i++) if (V.say(lines[i]) !== false) queuedAt = Date.now();
+      if (!lead.other) {                                        // (while the talker is not named yet nothing is queued: the tick says nothing)
+        V.tick();
+        if (V.last && V.last !== lastSpoken) { lastSpoken = V.last; spoke(V.last.text, V.last.show, V.last.pri); }
+      }
+      vFails = 0;
+    } catch (e2) { modFail('voice', e2); }
+    prevSt = st;
+  }
+  // Jarvis is speaking, or stopped less than a second ago: what the microphone hands back now is not acted on (typing is).
+  var speakingAt = 0, queuedAt = 0;
+  function voiceHeld(wall) {
+    if (stillSpeaking()) { speakingAt = wall; return true; }
+    return speakingAt > 0 && wall - speakingAt >= 0 && wall - speakingAt < SPEAK_HOLD_MS;
+  }
+  // Is the map on the lens a measured one?  FIELDS says so for each field (false for both today). A map saved in the
+  // room (fixed on site, in the editor or by walking the field) counts as measured, as it does for the lens's own note.
+  // The demo: not known (undefined). VOICE then says open lanes and cover as "map says ...".
+  function mapMeasured() { return field ? !!(field.mapped || layoutFrom === 'room') : undefined; }
+  function stillSpeaking() {
+    if (V && typeof V.speaking === 'boolean') return V.speaking;
+    try { return !!window.speechSynthesis && speechSynthesis.speaking; } catch (_) { return false; }
+  }
+
+  // ---------- the microphone ----------
+  // Listens the whole time the map is up, so he never has to touch anything. Started from the start-screen tap.
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var mic = { rec: null, want: false, state: SR ? 'off' : 'none', downAt: 0, fails: 0, timer: 0, startedAt: 0, err: '', starts: 0 };
+  function micChanged() {
+    dirty = true; barDirty = true;
+    // the server hears at once that this lens started or stopped listening (it decides who the talker is)
+    if (lead.timer && lead.sentMic !== null && micLive() !== lead.sentMic && Date.now() - lead.sentAt > 300) leadBeat();
+  }
+  function micCan() { return !!SR && !!CALL; }
+  function micStart() {
+    var r;
+    mic.want = true;
+    if (!micCan()) { mic.state = 'none'; micChanged(); return; }
+    if (mic.rec || lead.deaf) return;
+    clearTimeout(mic.timer); mic.timer = 0;
+    if (mic.state !== 'on' && !mic.downAt) mic.downAt = Date.now();
+    if (mic.state === 'denied') mic.state = 'off';
+    try { r = new SR(); r.continuous = true; r.interimResults = false; r.lang = 'en-US'; r.maxAlternatives = 1; }
+    catch (_) { mic.state = 'none'; micChanged(); return; }
+    primeMic(r);
+    r.onstart = function () { if (mic.rec !== r) return; mic.state = 'on'; mic.startedAt = Date.now(); mic.downAt = 0; mic.err = ''; micChanged(); };
+    r.onresult = function (e) {
+      var i, res;
+      if (mic.rec !== r || !e || !e.results) return;
+      mic.fails = 0;
+      for (i = e.resultIndex || 0; i < e.results.length; i++) { res = e.results[i]; if (res && res.isFinal && res[0]) hear(res[0].transcript, false); }
+    };
+    r.onerror = function (e) {
+      if (mic.rec !== r) return;
+      mic.err = String((e && e.error) || 'error');
+      if (mic.err === 'not-allowed' || mic.err === 'service-not-allowed') mic.state = 'denied';
+    };
+    r.onend = function () { if (mic.rec !== r) return; mic.rec = null; micEnded(); };
+    mic.rec = r; mic.starts++;
+    try { r.start(); } catch (_) { mic.rec = null; mic.err = 'start'; micEnded(); }
+    micChanged();
+  }
+  // Where the browser takes a grammar, the recogniser is primed with this field's words (the wake word, the bunkers as
+  // they are said, the commands: CALLOUTS.vocabulary). Where it does not, nothing happens.
+  function primeMic(r) {
+    var GL = window.SpeechGrammarList || window.webkitSpeechGrammarList, words, gl;
+    if (!GL || !CALL || typeof CALL.vocabulary !== 'function') return;
+    try {
+      words = CALL.vocabulary(F);
+      if (!Array.isArray(words)) return;
+      words = words.map(function (w) { return String(w).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(Boolean).slice(0, 100);
+      if (!words.length) return;
+      gl = new GL(); gl.addFromString('#JSGF V1.0; grammar speedball; public <phrase> = ' + words.join(' | ') + ' ;', 1);
+      r.grammars = gl;
+    } catch (_) {}
+  }
+  // Recognition stops by itself (silence, an error, the browser's own limit): start it again, slower each time it fails.
+  function micEnded() {
+    var ran = mic.startedAt ? Date.now() - mic.startedAt : 0, wait;
+    mic.startedAt = 0;
+    if (mic.state === 'on') mic.state = 'off';
+    if (!mic.downAt) mic.downAt = Date.now();
+    micChanged();
+    if (!mic.want || mic.state === 'denied' || (document.hidden && !HIDDEN_MIC) || lead.deaf || screen !== 'hud') return;
+    mic.fails = ran > 4000 || mic.err === 'no-speech' ? 0 : mic.fails + 1;
+    wait = Math.min(8000, 250 * Math.pow(2, Math.min(mic.fails, 5)));
+    clearTimeout(mic.timer); mic.timer = setTimeout(micStart, wait);
+  }
+  function micStop(keepWant) {
+    var r = mic.rec;
+    if (!keepWant) mic.want = false;
+    clearTimeout(mic.timer); mic.timer = 0; mic.rec = null;
+    if (r) { try { r.onend = null; r.onresult = null; r.abort(); } catch (_) {} }
+    if (mic.state === 'on') mic.state = 'off';
+    if (!mic.downAt) mic.downAt = Date.now();
+    micChanged();
+  }
+  // Is Jarvis deaf right now? Without the microphone he cannot control anything mid-game, so the lens says so.
+  // Another lens in the room that is the talker and has its microphone running listens for both: not deaf.
+  function micDown(wall) {
+    if (lead.deaf) return false;
+    if (!micCan() || !mic.want || mic.state === 'denied' || mic.state === 'none') return true;
+    return mic.state !== 'on' && wall - mic.downAt > MIC_GRACE_MS;
+  }
+
+  // ---------- view transform ----------
+  var T = { s: 2.7, cos: 1, sin: 0, ox: PX, oy: PY, mx: 0, my: 0, tac: false };
+  function setView(me) {
+    if (view !== 'tac') { T.tac = false; T.s = Math.min(FULL_W / F.WIDTH, FULL_H / F.LENGTH); T.cos = 1; T.sin = 0; T.mx = 0; T.my = 0; T.ox = FULL_X; T.oy = FULL_Y; return; }
+    var r = -heading * Math.PI / 180;
+    T.tac = true; T.s = scaleCur; T.cos = Math.cos(r); T.sin = Math.sin(r); T.mx = me.x; T.my = me.y; T.ox = PX; T.oy = PY;
+  }
+  // FX = -1 from the other end of the field: the map is drawn as its mirror image (field x runs the other way).
+  function sx(x, y) { return T.ox + T.s * (T.cos * FX * (x - T.mx) - T.sin * (y - T.my)); }
+  function sy(x, y) { return T.oy + T.s * (T.sin * FX * (x - T.mx) + T.cos * (y - T.my)); }
+  function worldXform() {
+    g.setTransform(T.s * T.cos * FX, T.s * T.sin * FX, -T.s * T.sin, T.s * T.cos,
+      T.ox - T.s * (T.cos * FX * T.mx - T.sin * T.my), T.oy - T.s * (T.sin * FX * T.mx + T.cos * T.my));
+  }
+  // The field in lens style: outlines only. Tall cover 3.5 px, low cover 2.5 px. A bar marks each base: theirs orange, yours cyan.
+  function drawFieldLens() {
+    var W = F.WIDTH, L = F.LENGTH, k = T.s, r = 2.2, i, bk;
+    g.lineJoin = 'round'; g.lineCap = 'butt';
+    g.strokeStyle = C.line; g.lineWidth = W_THIN / k;
+    g.beginPath(); g.moveTo(-W / 2 + r, -L / 2); g.arcTo(W / 2, -L / 2, W / 2, L / 2, r); g.arcTo(W / 2, L / 2, -W / 2, L / 2, r);
+    g.arcTo(-W / 2, L / 2, -W / 2, -L / 2, r); g.arcTo(-W / 2, -L / 2, W / 2, -L / 2, r); g.closePath(); g.stroke();
+    g.setLineDash(DASH_MID); g.lineWidth = W_HAIR / k; g.beginPath(); g.moveTo(-W / 2, 0); g.lineTo(W / 2, 0); g.stroke(); g.setLineDash(NODASH);
+    g.strokeStyle = C.bunker;
+    for (i = 0; i < F.BUNKERS.length; i++) { bk = F.BUNKERS[i]; F.path(g, bk); g.lineWidth = (bk.tall ? W_REG : W_THIN) / k; g.stroke(); }
+    g.lineCap = 'round';
+    g.lineWidth = 9 / k; g.strokeStyle = '#000';
+    g.beginPath(); g.moveTo(-6, -L / 2); g.lineTo(6, -L / 2); g.moveTo(-6, L / 2); g.lineTo(6, L / 2); g.stroke();
+    g.lineWidth = W_BOLD / k;
+    g.strokeStyle = C.enemy; g.beginPath(); g.moveTo(-6, -L / 2); g.lineTo(6, -L / 2); g.stroke();
+    g.strokeStyle = C.team; g.beginPath(); g.moveTo(-6, L / 2); g.lineTo(6, L / 2); g.stroke();
+  }
+  // Largest scale that keeps every point (world feet) inside the map circle.
+  function fitScale(me, pts) {
+    var r = -heading * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), Rm = R - 30, best = 3.2;
+    var dx0 = PX - CX, dy0 = PY - CY;
+    pts.forEach(function (p) {
+      var wx = FX * (p[0] - me.x), wy = p[1] - me.y, vx = cs * wx - sn * wy, vy = sn * wx + cs * wy;
+      var A = vx * vx + vy * vy; if (A < 1) return;
+      var B = 2 * (dx0 * vx + dy0 * vy), Cc = dx0 * dx0 + dy0 * dy0 - Rm * Rm;
+      var s = (-B + Math.sqrt(B * B - 4 * A * Cc)) / (2 * A);
+      if (s < best) best = s;
+    });
+    return Math.max(1.6, Math.min(3.2, best));
+  }
+
+  // ---------- drawing helpers ----------
+  // Lens rules: every word is bold and one of the sizes in TYPE; marks are strokes or small solid shapes.
+  // Nothing is measured twice: the width of every word is remembered.
+  var FS = {}, fSize = 0, fLs = -1, WC = {};
+  function fontOf(size) { return FS[size] || (FS[size] = '700 ' + size + 'px ' + FONT); }
+  function setFont(size, ls) {
+    ls = ls || 0;
+    if (size !== fSize) { g.font = fontOf(size); fSize = size; }
+    if (ls !== fLs) { try { g.letterSpacing = ls + 'px'; } catch (_) {} fLs = ls; }
+  }
+  function textW(t, size, ls) {
+    ls = ls || 0;
+    var k = size * 16 + ls * 2, m = WC[k] || (WC[k] = new Map()), w = m.get(t);
+    if (w === undefined) { setFont(size, ls); w = g.measureText(t).width; if (m.size > 400) m.clear(); m.set(t, w); }
+    return w;
+  }
+  // The longest form of a line that fits: the letter-spacing goes first, then the line is cut short. The size never drops.
+  function fitLine(t, maxW, size, ls) {
+    if (t.length > 64) t = t.slice(0, 64);                      // the loop below measures the line once for each letter it takes off
+    if (textW(t, size, ls) <= maxW) return { t: t, ls: ls };
+    if (textW(t, size, 0) <= maxW) return { t: t, ls: 0 };
+    var s = t;
+    while (s.length > 2 && textW(s + '…', size, 0) > maxW) s = s.slice(0, -1);
+    return { t: s.replace(/[\s·]+$/, '') + '…', ls: 0 };
+  }
+  // The rectangle a word clears behind itself.
+  function boxOf(t, x, y, size, ls, align, base) {
+    var w = textW(t, size, ls), h = size;
+    var x0 = align === 'center' ? x - w / 2 : (align === 'right' ? x - w : x);
+    var y0 = base === 'middle' ? y - h * 0.62 : y - h * 0.9;
+    return [x0 - 7, y0 - 3, x0 + w + 7, y0 + h * 1.25 + 3];
+  }
+  // Where the ink of a word really is, plus a little air: used to keep two words apart.
+  var IC = {};
+  function inkBox(t, x, y, size, ls, align, pad) {
+    ls = ls || 0;
+    var k = size * 16 + ls * 2 + (align === 'right' ? 4096 : align === 'center' ? 8192 : 0), c = IC[k] || (IC[k] = new Map()), b = c.get(t), m;
+    if (!b) {
+      setFont(size, ls); g.textAlign = align || 'left'; g.textBaseline = 'alphabetic';
+      m = g.measureText(t); b = [m.actualBoundingBoxLeft, m.actualBoundingBoxAscent, m.actualBoundingBoxRight, m.actualBoundingBoxDescent];
+      if (c.size > 200) c.clear(); c.set(t, b);
+    }
+    return [x - b[0] - pad, y - b[1] - pad, x + b[2] + pad, y + b[3] + pad];
+  }
+  function hits(a, b) { return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }
+  // May a word sit here?  Ring view: inside the ring.  Full field: inside the 40 px margin.
+  function inLens(b) {
+    if (!T.tac) return b[0] >= 40 && b[1] >= 40 && b[2] <= 560 && b[3] <= 560;
+    var far = 0;
+    [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].forEach(function (c) { far = Math.max(far, Math.hypot(c[0] - CX, c[1] - CY)); });
+    return far <= R - 5;
+  }
+  function txt(t, x, y, size, color, align, role, ls, base) {
+    setFont(size, ls);
+    g.textAlign = align || 'left'; g.textBaseline = base || 'alphabetic';
+    g.fillStyle = color; g.fillText(t, x, y);
+    if (WORDS) {                                                // a check is asking what was drawn: every word, its size, where its ink is
+      var m = g.measureText(t);
+      WORDS.push({ t: t, size: size, role: role || '',
+        box: [x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent, x + m.actualBoundingBoxRight, y + m.actualBoundingBoxDescent] });
+    }
+  }
+  function knock(t, x, y, size, ls, align, base) {              // black behind a word: a clear gap around it on a see-through lens
+    var w = textW(t, size, ls), x0 = align === 'center' ? x - w / 2 : (align === 'right' ? x - w : x), y0 = base === 'middle' ? y - size * 0.62 : y - size * 0.9;
+    g.fillStyle = '#000'; g.fillRect(x0 - 7, y0 - 3, w + 14, size * 1.25 + 6);
+  }
+  function blank() { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 600, 600); }
+  // A black edge under a mark is a clear gap around it on a see-through lens.
+  function edge(w) { g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = w; g.strokeStyle = '#000'; g.stroke(); }
+  function diamondPath(x, y, r) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); }
+  // A diamond with the middle of each side left out: reported, not seen.
+  function cornersPath(x, y, r) {
+    var a = r * 0.34;
+    g.beginPath();
+    g.moveTo(x - a, y - r + a); g.lineTo(x, y - r); g.lineTo(x + a, y - r + a);
+    g.moveTo(x + r - a, y - a); g.lineTo(x + r, y); g.lineTo(x + r - a, y + a);
+    g.moveTo(x + a, y + r - a); g.lineTo(x, y + r); g.lineTo(x - a, y + r - a);
+    g.moveTo(x - r + a, y + a); g.lineTo(x - r, y); g.lineTo(x - r + a, y - a);
+  }
+  // A ring in four pieces, the gaps at the top, bottom, left and right.
+  function arcsPath(x, y, r) {
+    var h = 0.5, q;
+    g.beginPath();
+    for (q = 0; q < 4; q++) { g.moveTo(x + r * Math.cos(Math.PI / 4 + q * Math.PI / 2 - h), y + r * Math.sin(Math.PI / 4 + q * Math.PI / 2 - h)); g.arc(x, y, r, Math.PI / 4 + q * Math.PI / 2 - h, Math.PI / 4 + q * Math.PI / 2 + h); }
+  }
+  function brokenStroke(color) {
+    g.lineCap = 'butt'; g.lineJoin = 'miter'; g.lineWidth = 7.5; g.strokeStyle = '#000'; g.stroke();
+    g.lineWidth = 3; g.strokeStyle = color; g.stroke();
+  }
+  function hollowStroke(color) { edge(8); g.lineWidth = W_REG; g.strokeStyle = color; g.stroke(); }
+  function solidFill(color) { edge(6); g.fillStyle = color; g.fill(); }
+  function chevron(x, y, angDeg, size, color, rim) {
+    g.save(); g.translate(x, y); g.rotate(angDeg * Math.PI / 180);
+    g.beginPath(); g.moveTo(0, -size); g.lineTo(size * 0.72, size * 0.72); g.lineTo(0, size * 0.32); g.lineTo(-size * 0.72, size * 0.72); g.closePath();
+    edge(9); g.fillStyle = color; g.fill();
+    g.lineWidth = W_THIN; g.strokeStyle = rim; g.stroke(); g.restore();
+  }
+  function xmark(x, y, color, r) {
+    g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r);
+    edge(8); g.lineWidth = W_REG; g.strokeStyle = color; g.stroke();
+  }
+  // NO SIGNAL: three arcs of a signal, struck through.
+  function glyphNoSignal(x, y) {
+    var i;
+    ctx.strokeStyle = C.warn; ctx.lineCap = 'round'; ctx.lineWidth = W_BOLD;
+    for (i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(x, y + 30, i * 17, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(x, y + 26); ctx.lineTo(x, y + 30); ctx.stroke();
+    ctx.lineWidth = 11; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.moveTo(x - 34, y - 26); ctx.lineTo(x + 34, y + 34); ctx.stroke();
+    ctx.lineWidth = W_BOLD; ctx.strokeStyle = C.warn; ctx.beginPath(); ctx.moveTo(x - 34, y - 26); ctx.lineTo(x + 34, y + 34); ctx.stroke();
+  }
+  // HUD ERROR: a warning triangle, drawn with straight lines only (it must draw even when the map could not).
+  function glyphError(x, y) {
+    ctx.strokeStyle = C.warn; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = W_BOLD;
+    ctx.beginPath(); ctx.moveTo(x, y - 34); ctx.lineTo(x + 38, y + 30); ctx.lineTo(x - 38, y + 30); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x, y + 8); ctx.moveTo(x, y + 19); ctx.lineTo(x, y + 20); ctx.stroke();
+  }
+
+  // ---------- threat model: open lanes to you, and the nearest cover ----------
+  function threats(st, me, t, shot) {
+    if (t - losCache.at < 250 && t >= losCache.at && losCache.ver === stVer) return losCache;
+    losCache.at = t; losCache.ver = stVer; losCache.lanes = []; losCache.alarm = null; losCache.cover = null; losCache.sum = null; losCache.lbl = null;
+    var ps = st && Array.isArray(st.players) ? st.players : NONE, known = [], i, p, fresh, shooting;
+    for (i = 0; i < ps.length; i++) {
+      p = ps[i];
+      if (p && typeof p === 'object' && pos(p.x) && pos(p.y) && p.team === 'them' && !p.out && t - (p.seenAt || 0) < STALE_MS) known.push(p);
+    }
+    for (i = 0; i < known.length; i++) {
+      p = known[i]; shooting = !!(shot && shot.id === p.id);
+      if (!shooting && !F.laneOpen(p.x, p.y, me.x, me.y)) continue;           // whoever is shooting at you has a lane on you, whatever the map says
+      fresh = t - p.seenAt < FRESH_MS || shooting;
+      losCache.lanes.push({ p: p, fresh: fresh, d: Math.hypot(p.x - me.x, p.y - me.y) });
+    }
+    losCache.lanes.sort(function (a, b) { return (b.fresh - a.fresh) || (a.d - b.d); });
+    losCache.lanes = losCache.lanes.slice(0, 3);
+    var hot = losCache.lanes.filter(function (l) { return l.fresh; });
+    if (hot.length) {
+      losCache.alarm = hot[0].p;
+      var best = null, bd = 1e9;
+      F.SPOTS.forEach(function (s) {
+        if (s.y < -10) return;
+        var d = Math.hypot(s.x - me.x, s.y - me.y);
+        if (d < 4 || d > 38 || d >= bd) return;
+        for (var j = 0; j < known.length; j++) if (F.laneOpen(known[j].x, known[j].y, s.x, s.y)) return;
+        best = s; bd = d;
+      });
+      losCache.cover = best ? { name: best.name, x: best.x, y: best.y, d: bd } : null;
+    }
+    return losCache;
+  }
+  function sideCounts(list) {
+    var c = { SNAKE: 0, MID: 0, DORITO: 0 };
+    list.forEach(function (p) { c[F.sideOf(p.x)]++; });
+    return c;
+  }
+  function countsSpeech(c) {
+    var parts = [];
+    ['SNAKE', 'MID', 'DORITO'].forEach(function (k) { if (c[k]) parts.push(c[k] + ' ' + k.toLowerCase()); });
+    return parts.join(', ');
+  }
+  function headCount(v) { return typeof v === 'number' && v >= 0 && v <= 99 ? Math.round(v) : -1; }
+  // Is a point being played?  Then a band gesture changes nothing (the band can misfire while he shoots). Between
+  // points means: no point clock running, nobody marked on the lens, and you on your base.
+  function pointOn(st, t) {
+    var pt, ps, i, p, m;
+    if (!st || typeof st !== 'object') return true;
+    pt = st.point;
+    if (pt && typeof pt === 'object' && pt.startedAt > 0 && pt.lengthSec > 0 && t - pt.startedAt < pt.lengthSec * 1000) return true;
+    ps = Array.isArray(st.players) ? st.players : NONE;
+    for (i = 0; i < ps.length; i++) { p = ps[i]; if (p && typeof p === 'object' && !p.out && t - (p.seenAt || 0) < STALE_MS) return true; }
+    m = st.me;
+    return !!(m && typeof m === 'object' && pos(m.x) && pos(m.y) && (Math.abs(m.x - BASE.x) > 3 || Math.abs(m.y - BASE.y) > 6));
+  }
+  // What the lens shows right now is a game between points (never while it says NO SIGNAL: then nobody knows).
+  function betweenPoints() { return screen === 'hud' && !cur.offline && !!cur.st && !pointOn(cur.st, cur.t); }
+
+  // ---------- one step of the game: what is true right now (no drawing) ----------
+  var cur = { t: 0, wall: 0, offline: false, slow: false, st: EMPTY, me: BASE, spotterOn: false, uav: false, shot: null, th: NOTHREAT, us: -1, them: -1 };
+  function step(t, wall, talk) {
+    var silent = mode === 'live' && (!lastMsgAt || wall - lastMsgAt > LINK_LOST_MS), slow = mode === 'live' && slowLink(wall);
+    var offline = silent || slow, st = null, m, a, u, v, sh, known;
+    if (talk) leadWatch(wall);
+    if (!offline) { st = mode === 'demo' ? demoState(t) : effLive(); if (st === null || typeof st !== 'object') st = EMPTY; }
+    cur.t = t; cur.wall = wall; cur.offline = offline; cur.st = st;
+    sh = slow && (!silent || !lastMsgAt);                       // NO SIGNAL says LINK TOO SLOW, else how long it has been lost
+    if (cur.slow !== sh) { cur.slow = sh; dirty = true; }
+    if (offline !== mem.offline) {
+      if (!V && talk) { if (offline && lastMsgAt) { say('No signal'); mem.lostSaid = true; } else if (!offline && mem.lostSaid) { say('Link back'); mem.lostSaid = false; } }
+      mem.offline = offline; dirty = true;
+    }
+    if (offline) {
+      cur.shot = null; cur.uav = false; cur.th = NOTHREAT; cur.us = cur.them = -1;
+      if (talk) { if (silent) relink(wall); jarvis(null, t); }
+      return;
+    }
+    m = st.me; cur.me = m && typeof m === 'object' && pos(m.x) && pos(m.y) ? m : BASE;
+    cur.spotterOn = mode === 'demo' || (spotterAt > 0 && t - spotterAt < SPOTTER_LOST_MS);
+    cur.uav = num(st.uavUntil) && st.uavUntil > t;
+    sh = st.shot; cur.shot = sh && typeof sh === 'object' && num(sh.at) && t - sh.at < SHOT_MS ? sh : null;
+    cur.th = threats(st, cur.me, t, cur.shot);
+    // The head count is shown only while somebody keeps it up to date: a spotter, or his own voice during this point.
+    a = st.alive; u = a && typeof a === 'object' ? headCount(a.us) : -1; v = u >= 0 ? headCount(a.them) : -1;
+    if (!(cur.spotterOn || (countKeptAt > 0 && Math.abs(t - countKeptAt) < COUNT_KEEP_MS)) || v < 0) { u = -1; v = -1; }
+    cur.us = u; cur.them = v;
+    if (mem.them >= 0 && v >= 0 && v < mem.them) {
+      mem.leftUntil = wall + 3000; mem.leftN = v; dirty = true;
+      if (!V && talk) say(v === 0 ? 'Point over' : v === 1 ? 'Last one' : v + ' left');
+    }
+    mem.them = v;
+    if (noteArmed && layoutFrom && field) { noteArmed = false; if (layoutFrom !== 'room' && !field.mapped) { noteUntil = wall + NOTE_MS; dirty = true; } }
+    if (!talk) return;
+    if (!V) {                                                   // the plain voice: the v0.3 lines
+      sh = cur.shot;
+      if (sh && (sh.id !== mem.shotId || Math.abs(sh.at - mem.shotAt) > 1500)) {      // the same shot sent again with a slightly different time is not a new shot
+        mem.shotAt = sh.at; mem.shotId = sh.id;
+        m = (Array.isArray(st.players) ? st.players : NONE).filter(function (p) { return p && p.id === sh.id; })[0];
+        say('Shot. ' + (m && pos(m.x) && pos(m.y) ? F.speakName(nameOf(m).raw) : ''));
+      }
+      if (cur.uav && !mem.uav) {
+        known = (Array.isArray(st.players) ? st.players : NONE).filter(function (p) { return p && pos(p.x) && pos(p.y) && p.team === 'them' && !p.out && t - (p.seenAt || 0) < STALE_MS; });
+        say('U A V. ' + known.length + ' spotted. ' + countsSpeech(sideCounts(known)));
+      }
+      mem.uav = cur.uav;
+      if (cur.th.alarm && !mem.alarm && !sh) say('Open lane, ' + F.speakName(nameOf(cur.th.alarm).raw) + (cur.th.cover ? '. Cover, ' + F.speakName(cur.th.cover.name) : ''));
+      mem.alarm = !!cur.th.alarm;
+    }
+    jarvis(st, t);
+    holdNotice(nReply, wall); holdNotice(nVoice, wall);
+  }
+
+  // ---------- who is on the lens: at most 4 enemies and 4 teammates ----------
+  var SE = [], SM = [], nE = 0, nM = 0;
+  function far2(p) { var m = cur.me, dx = p.x - m.x, dy = p.y - m.y; return dx * dx + dy * dy; }
+  function inLane(p) { var l = cur.th.lanes, i; for (i = 0; i < l.length; i++) if (l[i].p.id === p.id) return true; return false; }
+  // The shooter first, then open lanes to you, then seen-now, then the freshest. A mark that is out comes last.
+  function rankE(p) {
+    if (p.out) return 4;
+    if (cur.shot && cur.shot.id === p.id) return 0;
+    if (inLane(p)) return 1;
+    return p.src !== 'call' && cur.t - (p.seenAt || 0) < SEEN_NOW_MS ? 2 : 3;
+  }
+  function cmpE(a, b) { return (rankE(a) - rankE(b)) || ((b.seenAt || 0) - (a.seenAt || 0)) || (far2(a) - far2(b)); }
+  function cmpM(a, b) { return ((a.out ? 1 : 0) - (b.out ? 1 : 0)) || (far2(a) - far2(b)); }
+  function keep(arr, n, max, p, cmp) {                          // keep the best few, in order, without making a new list
+    var j = n < max ? n : max - 1;
+    if (n >= max && cmp(p, arr[max - 1]) >= 0) return n;
+    while (j > 0 && cmp(p, arr[j - 1]) < 0) { arr[j] = arr[j - 1]; j--; }
+    arr[j] = p;
+    return n < max ? n + 1 : n;
+  }
+  function hasX(p, t) { return !!p.out && p.outAt > 0 && t - p.outAt < STALE_MS; }  // an X stays 10 s, like any other mark
+  function moved(p, wall) {                                     // remember where enemies moved from
+    var lp = lastPos[p.id];
+    if (!lp) { if (nPos > 200) { lastPos = {}; nPos = 0; } lastPos[p.id] = { x: p.x, y: p.y }; nPos++; return; }
+    if (Math.abs(lp.x - p.x) > 2 || Math.abs(lp.y - p.y) > 2) { if (!trails[p.id]) nTrails++; trails[p.id] = { x0: lp.x, y0: lp.y, x1: p.x, y1: p.y, at: wall }; }
+    lp.x = p.x; lp.y = p.y;
+  }
+  // A new mark eases in (it does not pop): remembered per team and place, so the same enemy under a new id is not new.
+  var born = new Map(), animNow = false;
+  function easeIn(p, enemy, wall) {
+    var k = (enemy ? 4e6 : 0) + (p.out ? 2e6 : 0) + (Math.round(p.x) + 500) * 1000 + (Math.round(p.y) + 500), b = born.get(k), q;
+    if (b === undefined) {
+      if (born.size > 64) born.forEach(function (v, key) { if (v.n < paintNo - 1) born.delete(key); });
+      b = { at: wall, n: paintNo }; born.set(k, b);
+    } else { if (b.n < paintNo - 1) b.at = wall; b.n = paintNo; }
+    if (settle) { b.at = Math.min(b.at, wall - EASE_IN_MS); return 1; }
+    q = (wall - b.at) / EASE_IN_MS;
+    return q >= 1 || q < 0 ? 1 : 1 - (1 - q) * (1 - q) * (1 - q);
+  }
+  function fadeOf(left) { return left >= FADE_MS ? 1 : left <= 0 ? 0 : left / FADE_MS; }   // a mark fades over its last second
+
+  // Marks, same rule for both teams: solid = seen now, hollow + seconds = last seen, broken + seconds = heard in a
+  // callout, gone at 10 s. Teammates are dots, never arrows. An X = out, shown for 10 s.
+  // First where each mark is and what it looks like, then where its age can sit without covering anything, then the ink.
+  var MK = [], BX = new Float32Array(4 * 40), nBX = 0, pulseDbg = [];
+  function prepMark(n, p, enemy, t, wall) {
+    var m = MK[n] || (MK[n] = { p: null, enemy: false, x: 0, y: 0, kind: '', a: 1, s: 1, firing: false, tag: null, tx: 0, ty: 0, bare: false });
+    var shot = cur.shot, age = t - (p.seenAt || 0), a, e;
+    m.p = p; m.enemy = enemy; m.x = sx(p.x, p.y); m.y = sy(p.x, p.y); m.firing = false; m.s = 1; m.tag = null;
+    if (p.out) { m.kind = 'x'; a = fadeOf(STALE_MS - (t - p.outAt)); }
+    else {
+      m.firing = enemy && !!shot && shot.id === p.id;
+      m.kind = p.src === 'call' ? 'call' : (age < SEEN_NOW_MS || m.firing) ? 'now' : 'last';
+      a = fadeOf(STALE_MS - age);
+      if (m.kind !== 'now') m.tag = (p.approx === true ? AGES_Q : AGES)[age < 500 ? 0 : age > 10499 ? 10 : Math.round(age / 1000)];
+    }
+    if (a < 1) animNow = true;
+    e = easeIn(p, enemy, wall);
+    if (e < 1) { animNow = true; a *= e; m.s = 0.6 + 0.4 * e; }
+    m.a = a;
+  }
+  function pushBox(x0, y0, x1, y1) { if (nBX < 40) { BX[nBX * 4] = x0; BX[nBX * 4 + 1] = y0; BX[nBX * 4 + 2] = x1; BX[nBX * 4 + 3] = y1; nBX++; } }
+  function boxHit(x0, y0, x1, y1, skip) {
+    for (var i = 0; i < nBX; i++) if (i !== skip && x0 < BX[i * 4 + 2] && BX[i * 4] < x1 && y0 < BX[i * 4 + 3] && BX[i * 4 + 1] < y1) return true;
+    return false;
+  }
+  // An age sits beside its mark, on the side that faces the middle of the map; if another mark or age is there,
+  // on the other side, else above, else below.
+  function placeTags(n, mx, my) {
+    var i, c, m, w, left, x0, y0, off, fx = 0, fy = 0, k;
+    nBX = 0;
+    for (i = 0; i < n; i++) { k = MK[i].enemy ? E_CALL + 1 : 13; pushBox(MK[i].x - k, MK[i].y - k, MK[i].x + k, MK[i].y + k); }
+    pushBox(mx - 15, my - 15, mx + 15, my + 15);
+    for (i = 0; i < n; i++) {
+      m = MK[i]; if (!m.tag) continue;
+      w = textW(m.tag, TYPE.tag, 0); off = (m.kind === 'call' ? (m.enemy ? E_CALL : M_CALL) : (m.enemy ? E_RING : M_R)) + 7;   // clear of the mark's own outline
+      for (c = 0; c < 8; c++) {
+        if (c < 2) { left = (c === 0) === (m.x > CX); x0 = left ? m.x - off - w : m.x + off; y0 = m.y - 9; }
+        else if (c < 4) { x0 = m.x - w / 2; y0 = c === 2 ? m.y - off - 20 : m.y + off + 1; }
+        else { left = c % 2 === 0; x0 = left ? m.x - off - w + 4 : m.x + off - 4; y0 = c < 6 ? m.y - off - 14 : m.y + off - 5; }   // the four corners
+        if (c === 0) { fx = x0; fy = y0; }
+        // beside a mark only if no other mark is just beyond it (an age between two marks could belong to either)
+        if (x0 >= 44 && x0 + w <= 556 && y0 >= ROW_T + 12 && y0 + 18 <= ROW_B - 30 &&
+            !boxHit(x0 - (c < 2 && left ? 16 : 3), y0 - 1, x0 + w + (c < 2 && !left ? 16 : 3), y0 + 19, i)) break;
+      }
+      m.bare = c === 8;                                         // nowhere free: beside the mark after all, but without the black box (a word never hides a mark)
+      if (m.bare) { x0 = fx; y0 = fy; }
+      m.tx = x0; m.ty = y0 + 16;
+      pushBox(x0 - 3, y0 - 1, x0 + w + 3, y0 + 19);
+    }
+  }
+  function drawMark(m, t) {
+    var x = m.x, y = m.y, sc = m.s, col = m.enemy ? C.enemy : C.team, kind = m.kind, o, q, ph;
+    if (m.firing) {                                             // rings run out from whoever is shooting at you
+      animNow = true;
+      ph = (((t - cur.shot.at) % 1200) + 1200) % 1200 / 1200;   // server clock on both sides: the glasses' own clock may be off
+      g.strokeStyle = C.enemy; g.lineWidth = W_REG;
+      for (o = 0; o < 2; o++) { q = (ph + o * 0.5) % 1; g.globalAlpha = m.a * (1 - q) * (1 - q); g.beginPath(); g.arc(x, y, E_RING + 4 + q * 24, 0, TAU); g.stroke(); if (collect) pulseDbg.push([E_RING + 4 + q * 24, m.a * (1 - q) * (1 - q)]); }
+    }
+    g.globalAlpha = m.a;
+    if (kind === 'x') xmark(x, y, col, 7 * sc);
+    else if (m.enemy) {
+      if (kind === 'now') { diamondPath(x, y, E_CORE * sc); solidFill(col); diamondPath(x, y, E_RING * sc); hollowStroke(col); }
+      else if (kind === 'last') { diamondPath(x, y, E_RING * sc); hollowStroke(col); }
+      else { cornersPath(x, y, E_CALL * sc); brokenStroke(col); }
+    } else {
+      if (kind === 'now') { g.beginPath(); g.arc(x, y, 8 * sc, 0, TAU); solidFill(col); }
+      else if (kind === 'last') { g.beginPath(); g.arc(x, y, 8 * sc, 0, TAU); hollowStroke(col); }
+      else { arcsPath(x, y, 9 * sc); brokenStroke(col); }
+    }
+  }
+  function recMark(m, D) {
+    (m.enemy ? D.enemies : D.mates).push([m.p.id, m.kind]);
+    D.marks.push({ id: m.p.id, team: m.p.team, kind: m.kind, x: m.x, y: m.y, a: m.a, s: m.s, tag: m.tag, tx: m.tx, ty: m.ty, bare: m.bare });
+  }
+  function drawTag(m) {
+    if (!m.tag) return;
+    g.globalAlpha = m.a;
+    if (!m.bare) { g.fillStyle = '#000'; g.fillRect(m.tx - 4, m.ty - 17, textW(m.tag, TYPE.tag, 0) + 8, 21); }
+    txt(m.tag, m.tx, m.ty, TYPE.tag, m.enemy ? C.enemyText : C.teamText, 'left', 'age');
+  }
+
+  // ---------- the field picture (full-field view) ----------
+  // The field, its bunkers and the side labels never move in this view, so they are drawn once and kept as a picture.
+  // It is drawn again only when the layout changes or a side label gets a new number.
+  var layer = { cv: null, g: null, key: -1, words: [], rim: [] };
+  var RIMS = [['ENEMY', 0], ['DORITO', 90], ['HOME', 180], ['SNAKE', 270]];
+  function rimColor(name) { return name === 'ENEMY' ? C.enemyText : name === 'HOME' ? '#7FE7FF' : '#BFD9DF'; }
+  function rimWord(name, n, x, y, align, list) {
+    var w = textW(name + (n ? ' ' + n : ''), TYPE.tag, 1.5), x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+    txt(name, x0, y, TYPE.tag, rimColor(name), 'left', 'rim', 1.5, 'middle');
+    if (n) txt(String(n), x0 + textW(name + ' ', TYPE.tag, 1.5), y, TYPE.tag, C.enemy, 'left', 'rim', 1.5, 'middle');
+    list.push(n ? name + ' ' + n : name);
+  }
+  function fieldLayer(sS, sD) {
+    var key = (layoutVer * 4096 + sS * 64 + sD) * 2 + (flip ? 1 : 0), L = layer, keepWords = WORDS, half, y;
+    if (L.key === key && L.cv) return L.cv;
+    if (!L.cv) { L.cv = document.createElement('canvas'); L.cv.width = 600; L.cv.height = 600; L.g = L.cv.getContext('2d', { alpha: false }); }
+    g = L.g; fSize = 0; fLs = -1; L.words = []; L.rim = []; WORDS = L.words; L.key = -1;
+    try {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 600, 600);
+      g.save(); g.beginPath(); g.rect(40, ROW_T + 8, 520, ROW_B - ROW_T - 34); g.clip();
+      worldXform(); drawFieldLens(); g.restore();
+      // SNAKE and DORITO carry how many enemies are known on that side.
+      half = F.WIDTH * T.s / 2; y = FULL_Y - F.LENGTH * T.s / 2 - 20;
+      rimWord(flip ? 'DORITO' : 'SNAKE', flip ? sD : sS, Math.min(FULL_X - 160, FULL_X - half), y, 'left', L.rim);      // the snake is on the side he sees it on
+      rimWord('ENEMY', 0, FULL_X, y, 'center', L.rim);
+      rimWord(flip ? 'SNAKE' : 'DORITO', flip ? sS : sD, Math.max(FULL_X + 160, FULL_X + half), y, 'right', L.rim);
+      L.key = key;
+    } finally { g = ctx; fSize = 0; fLs = -1; WORDS = keepWords; }
+    return L.cv;
+  }
+
+  // ---------- small remembered texts (made when they change, not every frame) ----------
+  var tm = { clockSec: -1, clock: '', digW: 0, colW: 0, offN: -2, off: '', youKey: null, youMax: 0, you: '', incKey: null, inc: '', laneKey: null, lane: '', uavKey: -1, uav: '', leftN: -1, left: '', ver: -1, fitRaw: null, fitT: '', fitLs: 1.5 };
+  function clockText(sec) { if (sec !== tm.clockSec) { tm.clockSec = sec; tm.clock = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); } return tm.clock; }
+  function offText(wall) {
+    var n = lastMsgAt ? Math.round((wall - lastMsgAt) / 1000) : -1;
+    if (n !== tm.offN) { tm.offN = n; tm.off = n < 0 ? 'CONNECTING' : 'LINK LOST ' + n + 'S'; }
+    return tm.off;
+  }
+  function youText(me, maxW) {
+    var nm = nameOf(me).lens;
+    if (nm !== tm.youKey || maxW !== tm.youMax) {
+      tm.youKey = nm; tm.youMax = maxW; tm.you = 'YOU · ' + nm;
+      if (textW(tm.you, TYPE.row, 0) > maxW) tm.you = fitLine(nm, maxW, TYPE.row, 0).t;
+    }
+    return tm.you;
+  }
+  function incomingText(p) {
+    if (p !== tm.incKey) { tm.incKey = p; tm.inc = 'INCOMING · ' + (p ? nameOf(p).lens : '?'); }
+    return tm.inc;
+  }
+  function laneText(p) {
+    if (p !== tm.laneKey) { tm.laneKey = p; tm.lane = 'OPEN LANE · ' + nameOf(p).lens; }
+    return tm.lane;
+  }
+  function uavText(sec, known) {
+    var k = sec * 100 + known;
+    if (k !== tm.uavKey) { tm.uavKey = k; tm.uav = 'UAV 0:0' + sec; }                // three words at most: the marks show who was spotted
+    return tm.uav;
+  }
+  function leftText(n) { if (n !== tm.leftN) { tm.leftN = n; tm.left = n + ' LEFT'; } return tm.left; }
+  // The clock is set in fixed cells, so the digits do not shift as the seconds change.
+  function clockWidth(s) {
+    var i, w = 0;
+    if (!tm.digW) { tm.digW = Math.max(textW('0', TYPE.num, 0), textW('8', TYPE.num, 0), textW('4', TYPE.num, 0)); tm.colW = textW(':', TYPE.num, 0); }
+    for (i = 0; i < s.length; i++) w += s.charAt(i) === ':' ? tm.colW : tm.digW;
+    return w;
+  }
+  function drawClock(s, color, D) {
+    var i, c, w, x = EDGE_R, x0;
+    clockWidth('');
+    setFont(TYPE.num, 0); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
+    for (i = s.length - 1; i >= 0; i--) { c = s.charAt(i); w = c === ':' ? tm.colW : tm.digW; x -= w; g.fillText(c, x + w / 2, ROW_T); }
+    if (D) { x0 = x; var m = g.measureText('8'); D.words.push({ t: s, size: TYPE.num, role: 'time', box: [x0, ROW_T - m.actualBoundingBoxAscent, EDGE_R, ROW_T + m.actualBoundingBoxDescent] }); }
+  }
+  var row = { key: '', text: '', color: C.text, ls: 1.5, a: 1, phase: 0, t0: 0 };
+
+  // ---------- paint: draws what step() found. Returns true while something is still moving. ----------
+  function paint(t, wall) {
+    var st = cur.st, D = null, tac = view === 'tac', me = cur.me, shot = cur.shot, th = cur.th, i, p, age, isOut, ps, sS = 0, sD = 0, known = 0, shooter = null;
+    paintNo++; animNow = false;
+    if (collect) D = dbg = { noSignal: cur.offline, words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [] };
+    WORDS = D ? D.words : null; g = ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    if (tm.ver !== layoutVer) { tm.ver = layoutVer; tm.youKey = tm.incKey = tm.laneKey = null; }
+    if (cur.offline) {                                          // rule: NO SIGNAL, never an old map
+      blank();
+      glyphNoSignal(300, 196);
+      txt('NO SIGNAL', 300, 300, TYPE.title, C.warn, 'center', 'nosignal', 3);
+      txt(cur.slow ? 'LINK TOO SLOW' : offText(wall), 300, 344, TYPE.row, C.label, 'center', 'nosignal', 1.5);
+      row.key = ''; row.a = 1; row.phase = 0;
+      if (D) { D.view = view; D.msg = null; D.status = null; D.you = null; D.count = null; D.time = null; D.mic = mic.state; D.micDown = micDown(wall); D.anim = false; }
+      return false;
+    }
+
+    // who is on the lens
+    nE = 0; nM = 0; ps = Array.isArray(st.players) ? st.players : NONE;
+    for (i = 0; i < ps.length; i++) {
+      p = ps[i];
+      if (!p || typeof p !== 'object' || !pos(p.x) || !pos(p.y)) continue;
+      if (shot && !shooter && p.id === shot.id) shooter = p;
+      age = t - (p.seenAt || 0); isOut = !!p.out;
+      if (p.team === 'them') {
+        moved(p, wall);
+        if (!isOut && age < STALE_MS) { known++; if (p.x < -F.WIDTH / 6) sS++; else if (p.x > F.WIDTH / 6) sD++; }
+        if (isOut ? hasX(p, t) : age < STALE_MS) nE = keep(SE, nE, MAX_ENEMIES, p, cmpE);
+      } else if (p.team === 'us') {
+        if (isOut ? hasX(p, t) : age < STALE_MS) nM = keep(SM, nM, MAX_MATES, p, cmpM);
+      }
+    }
+
+    // ring view: zoom so that every enemy on the lens (and any cover target, and the bunker being picked) is on the map
+    if (tac) {
+      var pts = [], target;
+      for (i = 0; i < nE; i++) if (!SE[i].out) pts.push([SE[i].x, SE[i].y]);
+      if (th.cover) pts.push([th.cover.x, th.cover.y]);
+      if (picker) pts.push([picker.list[picker.i].x, picker.list[picker.i].y]);
+      target = pts.length ? fitScale(me, pts) : 2.7;
+      scaleCur = settle ? target : scaleCur + (target - scaleCur) * (1 - Math.exp(-Math.min(100, Math.max(0, wall - lastPaintWall)) / 240));
+      if (Math.abs(target - scaleCur) > 0.004) animNow = true;
+    }
+    lastPaintWall = wall;
+    setView(me);
+
+    // ---- the words: what each line says is settled before anything is drawn ----
+    // Top row: head count and clock. Bottom row: link and your bunker, or ONE message that takes the row while it matters.
+    var left = '--:--', clockOn = false, pt = st.point, rem, sec, uavSec = 0;
+    if (pt && pt.startedAt > 0 && pt.lengthSec > 0) {
+      rem = pt.lengthSec * 1000 - (t - pt.startedAt); sec = Math.ceil(Math.max(0, rem) / 1000);
+      if (rem > -60000 && sec < 6000) { left = clockText(sec); clockOn = true; }
+    }
+    // one message, by priority
+    var mk = '', mt = '', mc = C.text, mls = 1.5, fl, fitted = false;
+    if (tac && picker) { mk = 'pick'; mt = '‹ ' + fitLine(String(picker.list[picker.i].name).toUpperCase(), 230, TYPE.row, 1.5).t + ' › · TAP'; mc = '#FFFFFF'; }
+    else if (tac && calStep === 'base') { mk = 'cal1'; mt = 'FACE THEIR BASE · TAP'; mc = C.team; }
+    else if (tac && calStep === 'side') { mk = 'cal2'; mt = 'FACE DORITO · TAP'; mc = C.team; }
+    else if (tac && flashMsg && wall < flashMsg.until) { mk = 'flash'; mt = String(flashMsg.text).toUpperCase(); mc = flashMsg.color; }
+    else if (wall < nReply.until) { mk = nReply.key; mt = nReply.text; mc = nReply.color; mls = nReply.ls; fitted = true; }
+    else if (shot) { mk = 'shot'; mt = incomingText(shooter); mc = C.enemy; }
+    else if (wall < nVoice.until) { mk = nVoice.key; mt = nVoice.text; mc = nVoice.color; mls = nVoice.ls; fitted = true; }
+    else if (wall < mem.leftUntil) { mk = 'left'; mt = mem.leftN === 0 ? 'POINT OVER' : mem.leftN === 1 ? 'LAST ONE' : leftText(mem.leftN); mc = C.enemyText; }
+    else if (th.alarm) { mk = 'lane'; mt = laneText(th.alarm); mc = C.enemyText; }
+    else if (cur.uav) { uavSec = Math.max(0, Math.min(9, Math.ceil((st.uavUntil - t) / 1000))); mk = 'uav'; mt = uavText(uavSec, known); mc = C.team; }
+    else if (wall < noteUntil && field) { mk = 'note'; mt = field.lensNote; mc = C.warn; }
+    if (mk && !fitted) {
+      if (mt !== tm.fitRaw) { fl = fitLine(mt, EDGE_R - EDGE_L, TYPE.row, 1.5); tm.fitRaw = mt; tm.fitT = fl.t; tm.fitLs = fl.ls; }
+      mt = tm.fitT; mls = tm.fitLs;
+    }
+    // The row eases between "link + your bunker" and one message. The two are never on the lens together.
+    if (settle) { row.key = mk; row.a = 1; row.phase = 0; }
+    else {
+      if (row.key !== mk) {
+        if (row.phase !== 2) { row.phase = 2; row.t0 = wall - (1 - row.a) * ROW_OUT_MS; }
+        if (wall - row.t0 >= ROW_OUT_MS || wall < row.t0) { row.key = mk; row.phase = 1; row.t0 = wall; row.a = 0; }
+        else row.a = 1 - (wall - row.t0) / ROW_OUT_MS;
+      } else if (row.phase === 2) { row.phase = 1; row.t0 = wall - row.a * ROW_IN_MS; }
+      if (row.phase === 1) {
+        if (wall - row.t0 >= ROW_IN_MS || wall < row.t0) { row.a = 1; row.phase = 0; }
+        else { rem = (wall - row.t0) / ROW_IN_MS; row.a = 1 - (1 - rem) * (1 - rem); }
+      }
+      if (row.phase) animNow = true;
+    }
+    if (row.key && row.key === mk) { row.text = mt; row.color = mc; row.ls = mls; }
+    var down = micDown(wall), status, statusColor = C.warn, you = null;
+    if (mode === 'demo') status = down ? 'DEMO · NO MIC' : 'DEMO';
+    else if (down) status = cur.spotterOn ? 'NO MIC' : 'NO MIC · NO SPOTTER';
+    else if (!cur.spotterOn) status = 'NO SPOTTER';
+    else { status = 'LIVE'; statusColor = C.team; }
+    if (!row.key) you = youText(me, Math.max(100, EDGE_R - EDGE_L - 28 - textW(status, TYPE.row, 0)));
+
+    // ---- the map (lens rules: 40 px safe margin, words 20 px bold or larger, strokes not fills, black = see-through) ----
+    var noCompass = compassQuiet(), rim = null, taken = null, c0x, c0y, c1x, c1y, a0x, a0y, l, k, f, id, tr, mx, my;
+    if (!tac) {
+      ctx.drawImage(fieldLayer(sS, sD), 0, 0);                  // the kept picture: black, the field, the side labels
+      if (D) { for (i = 0; i < layer.words.length; i++) D.words.push(layer.words[i]); for (i = 0; i < layer.rim.length; i++) D.rim.push(layer.rim[i]); }
+      ctx.save(); ctx.beginPath(); ctx.rect(40, ROW_T + 8, 520, ROW_B - ROW_T - 34); ctx.clip();   // the map layer never reaches the margin
+    } else {
+      blank();
+      noCompass = compassQuiet();
+      taken = takenBoxes(left, mk, status, you);
+      rim = ringRim(sS, sD, taken, D);
+      // The ring. Amber and dashed means the map is NOT following your head (no compass): swipe to turn it.
+      ctx.lineWidth = 3; ctx.strokeStyle = noCompass ? C.warn : C.ring;
+      if (noCompass) ctx.setLineDash(DASH_RING);
+      ctx.beginPath(); ctx.arc(CX, CY, R, 0, TAU); ctx.stroke(); ctx.setLineDash(NODASH);
+      ctx.lineCap = 'round'; ctx.lineWidth = 5;
+      rim.forEach(function (lb) {                               // a hidden label leaves a tick on the ring, so the direction is never lost
+        if (lb.show) return;
+        var sn = Math.sin(lb.a), cs = Math.cos(lb.a);
+        ctx.strokeStyle = lb.t === 'ENEMY' ? C.enemy : lb.t === 'HOME' ? C.team : C.bunker;
+        ctx.beginPath(); ctx.moveTo(CX + (R - 8) * sn, CY - (R - 8) * cs); ctx.lineTo(CX + (R + 3) * sn, CY - (R + 3) * cs); ctx.stroke();
+      });
+      ctx.save(); ctx.beginPath(); ctx.arc(CX, CY, R - 2, 0, TAU); ctx.clip();
+      worldXform(); drawFieldLens(); ctx.restore();
+      rim.forEach(function (lb) {                               // the ring labels go under the player marks
+        if (!lb.show) return;
+        ctx.fillStyle = '#000'; ctx.fillRect(lb.box[0], lb.box[1], lb.box[2] - lb.box[0], lb.box[3] - lb.box[1]);
+        var x0 = lb.x - lb.w / 2;
+        if (!lb.n) txt(lb.t, x0, lb.y, TYPE.tag, rimColor(lb.t), 'left', 'rim', 1.5, 'middle');
+        else if (lb.numFirst) { txt(String(lb.n), x0, lb.y, TYPE.tag, C.enemy, 'left', 'rim', 1.5, 'middle'); txt(lb.t, x0 + textW(lb.n + ' ', TYPE.tag, 1.5), lb.y, TYPE.tag, rimColor(lb.t), 'left', 'rim', 1.5, 'middle'); }
+        else { txt(lb.t, x0, lb.y, TYPE.tag, rimColor(lb.t), 'left', 'rim', 1.5, 'middle'); txt(String(lb.n), x0 + textW(lb.t + ' ', TYPE.tag, 1.5), lb.y, TYPE.tag, C.enemy, 'left', 'rim', 1.5, 'middle'); }
+      });
+      ctx.save(); ctx.beginPath(); ctx.arc(CX, CY, R - 2, 0, TAU); ctx.clip();   // the map layer never reaches the margin
+      if (cur.uav) {                                            // UAV sweep: a line, no filled wedge
+        var sw = (wall % 2600) / 2600 * TAU - Math.PI / 2;
+        ctx.strokeStyle = 'rgba(160,240,255,0.8)'; ctx.lineWidth = 3; ctx.lineCap = 'butt';
+        ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(CX + R * Math.cos(sw), CY + R * Math.sin(sw)); ctx.stroke();
+        animNow = true;
+      }
+    }
+    mx = sx(me.x, me.y); my = sy(me.x, me.y);
+    for (i = 0; i < nM; i++) prepMark(i, SM[i], false, t, wall);
+    for (i = 0; i < nE; i++) prepMark(nM + i, SE[i], true, t, wall);
+    placeTags(nM + nE, mx, my);
+    // where an enemy moved from: a short tail that thins out behind the mark and fades
+    if (nTrails) for (id in trails) {
+      tr = trails[id]; f = 1 - (wall - tr.at) / TRAIL_MS;
+      if (!(f > 0 && f <= 1)) { delete trails[id]; nTrails--; continue; }
+      c0x = sx(tr.x0, tr.y0); c0y = sy(tr.x0, tr.y0); c1x = sx(tr.x1, tr.y1); c1y = sy(tr.x1, tr.y1);
+      ctx.strokeStyle = C.enemy; ctx.lineCap = 'round';
+      for (k = 0; k < 4; k++) {
+        ctx.globalAlpha = f * TRAIL_A[k]; ctx.lineWidth = 2 + k * 0.7;
+        ctx.beginPath(); ctx.moveTo(c0x + (c1x - c0x) * k / 4, c0y + (c1y - c0y) * k / 4); ctx.lineTo(c0x + (c1x - c0x) * (k + 1) / 4, c0y + (c1y - c0y) * (k + 1) / 4); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // open lanes to you
+    for (i = 0; i < th.lanes.length; i++) {
+      l = th.lanes[i];
+      for (k = 0; k < nE; k++) if (SE[k].id === l.p.id) break;
+      if (k === nE) continue;                                   // only for an enemy that is on the lens
+      a0x = sx(l.p.x, l.p.y); a0y = sy(l.p.x, l.p.y); f = Math.hypot(mx - a0x, my - a0y);
+      if (f < E_RING + 29) continue;                            // the line runs from mark to mark and stops short of both
+      c0x = (mx - a0x) / f; c0y = (my - a0y) / f;
+      ctx.setLineDash(DASH_LANE); ctx.lineCap = 'butt'; ctx.lineWidth = l.fresh ? W_REG : W_THIN;
+      ctx.strokeStyle = l.fresh ? LANE_HOT : LANE_OLD;
+      ctx.beginPath(); ctx.moveTo(a0x + c0x * (E_RING + 2), a0y + c0y * (E_RING + 2)); ctx.lineTo(mx - c0x * 19, my - c0y * 19); ctx.stroke(); ctx.setLineDash(NODASH);
+    }
+    // cover suggestion: a dotted path to the nearest bunker no known enemy can see, and a ring on it (steady, it does not pulse)
+    if (th.cover) {
+      c1x = sx(th.cover.x, th.cover.y); c1y = sy(th.cover.x, th.cover.y);
+      f = Math.hypot(c1x - mx, c1y - my); ctx.strokeStyle = C.team;
+      if (f > 36) {                                             // the path starts outside your own ring and ends at the cover's ring
+        ctx.setLineDash(DASH_COVER); ctx.lineCap = 'round'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(mx + (c1x - mx) / f * 19, my + (c1y - my) / f * 19); ctx.lineTo(c1x - (c1x - mx) / f * 14, c1y - (c1y - my) / f * 14); ctx.stroke(); ctx.setLineDash(NODASH);
+      }
+      ctx.lineWidth = W_REG; ctx.beginPath(); ctx.arc(c1x, c1y, 14, 0, TAU); ctx.stroke();
+      if (tac || !th.lbl) th.lbl = coverLabel(th.cover, mx, my, c1x, c1y, taken || takenBoxes(left, mk, status, you), rim);
+      if (th.lbl.t) {
+        knock(th.lbl.t, th.lbl.x, th.lbl.y, TYPE.tag, th.lbl.ls, 'center', 'middle');
+        txt(th.lbl.t, th.lbl.x, th.lbl.y, TYPE.tag, C.team, 'center', 'cover', th.lbl.ls, 'middle');
+      }
+    }
+    // Nothing may cover a player mark, and every mark has a black edge that cuts what is under it. So the age tags (with
+    // their black boxes) come first, then you, then the marks; and as big enemy marks can overlap, the most important is
+    // drawn last, on top (the list runs shooter, open lanes, seen now, freshest): an older mark never cuts into a live one.
+    // Enemies go over teammates.
+    for (i = 0; i < nM + nE; i++) drawTag(MK[i]);
+    ctx.globalAlpha = 1;
+    if (tac && picker) {
+      c1x = sx(picker.list[picker.i].x, picker.list[picker.i].y); c1y = sy(picker.list[picker.i].x, picker.list[picker.i].y);
+      ctx.strokeStyle = C.team; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(c1x, c1y, 15, 0, TAU); ctx.stroke();
+    }
+    // you
+    if (tac) {
+      if (shot && shooter) {                                    // an arc on the side the shot comes from
+        var bear = Math.atan2(sx(shooter.x, shooter.y) - PX, -(sy(shooter.x, shooter.y) - PY));
+        ctx.strokeStyle = C.enemy; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(PX, PY, 34, bear - Math.PI / 2 - 0.38, bear - Math.PI / 2 + 0.38); ctx.stroke();
+      }
+      if (th.alarm) { ctx.strokeStyle = LANE_HOT; ctx.lineWidth = W_REG; ctx.beginPath(); ctx.arc(PX, PY, 25, 0, TAU); ctx.stroke(); }
+      chevron(PX, PY - 2, 0, 18, C.me, C.team);                 // heading-up: the arrow is you, facing up
+    } else {
+      // Full field: the field never turns, only your own marker does. With a compass it is an arrow pointing where your
+      // head points (their base is up; the flip needs nothing more: the lens shows your own left and right). With none
+      // (not yet, or silent for 10 s) it is an amber dashed ring round a dot: it claims no direction.
+      ctx.beginPath(); ctx.arc(mx, my, 17, 0, TAU); ctx.fillStyle = '#000'; ctx.fill();   // black is see-through: the field's lines stop short of your marker
+      if (!noCompass) chevron(mx, my, heading, 15, C.me, C.team);
+      else {
+        ctx.setLineDash(DASH_ME); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(mx, my, 13, 0, TAU); ctx.lineWidth = W_REG; ctx.strokeStyle = C.warn; ctx.stroke(); ctx.setLineDash(NODASH);
+        ctx.beginPath(); ctx.arc(mx, my, 5, 0, TAU); edge(5); ctx.fillStyle = C.me; ctx.fill();
+      }
+    }
+    pulseDbg.length = 0;
+    for (i = nM - 1; i >= 0; i--) drawMark(MK[i], t);
+    for (i = nM + nE - 1; i >= nM; i--) drawMark(MK[i], t);
+    ctx.globalAlpha = 1;
+    if (D) { for (i = 0; i < nM + nE; i++) recMark(MK[i], D); D.pulse = pulseDbg.slice(); }       // the shot pulse's rings: [radius, alpha]
+    ctx.restore(); fSize = 0; fLs = -1;
+
+    // ---- the two rows of words, all inside the 40 px margin; no captions (the colours say which is which) ----
+    var hasCount = cur.us >= 0, us = hasCount ? String(cur.us) : '–', them = hasCount ? String(cur.them) : '–', wU = textW(us, TYPE.num, 0), wV = textW('v', TYPE.row, 0);
+    txt(us, EDGE_L, ROW_T, TYPE.num, hasCount ? C.team : C.label, 'left', 'count');
+    txt('v', EDGE_L + wU + 7, ROW_T, TYPE.row, C.label, 'left', 'count');
+    txt(them, EDGE_L + wU + wV + 14, ROW_T, TYPE.num, hasCount ? C.enemy : C.label, 'left', 'count');
+    drawClock(left, clockOn ? C.text : C.label, D);
+    ctx.globalAlpha = row.a;
+    if (row.key) txt(row.text, 300, ROW_B, TYPE.row, row.color, 'center', 'msg', row.ls);
+    else {
+      txt(status, EDGE_L, ROW_B, TYPE.row, statusColor, 'left', 'status');
+      txt(you, EDGE_R, ROW_B, TYPE.row, C.text, 'right', 'you');
+    }
+    ctx.globalAlpha = 1;
+
+    if (D) {
+      D.view = view; D.noCompass = noCompass; D.spotter = cur.spotterOn; D.me = tac || !noCompass ? 'arrow' : 'nocompass'; D.meAt = [mx, my]; D.scale = T.s; D.meAngle = tac ? 0 : Math.round(heading * 10) / 10;
+      D.count = hasCount ? cur.us + 'v' + cur.them : null; D.time = left;
+      D.msg = row.key ? row.text : null; D.msgKey = row.key; D.rowAlpha = row.a; D.status = row.key ? null : status; D.you = you;
+      D.statusNow = status; D.at = nameOf(me).lens; D.mic = mic.state; D.micDown = down; D.anim = animNow; D.lanes = th.lanes.length; D.cover = th.cover ? th.cover.name : null;
+      if (rim) rim.forEach(function (lb) { (lb.show ? D.rim : D.hidden).push(!lb.n ? lb.t : lb.numFirst ? lb.n + ' ' + lb.t : lb.t + ' ' + lb.n); });
+    }
+    return animNow;
+  }
+  // The boxes of the two rows of words: side labels and the cover label keep off them.
+  function takenBoxes(left, mk, status, you) {
+    var out = [], us = cur.us >= 0 ? String(cur.us) : '–', them = cur.us >= 0 ? String(cur.them) : '–';
+    out.push([EDGE_L - 6, ROW_T - 34, EDGE_L + textW(us, TYPE.num, 0) + textW('v', TYPE.row, 0) + 14 + textW(them, TYPE.num, 0) + 6, ROW_T + 6]);
+    out.push([EDGE_R - clockWidth(left) - 6, ROW_T - 34, EDGE_R + 6, ROW_T + 6]);
+    if (row.key) out.push(inkBox(row.text, 300, ROW_B, TYPE.row, row.ls, 'center', 6));
+    else { out.push(inkBox(status, EDGE_L, ROW_B, TYPE.row, 0, 'left', 6)); if (you) out.push(inkBox(you, EDGE_R, ROW_B, TYPE.row, 0, 'right', 6)); }
+    return out;
+  }
+  // Ring view: the side labels ride the ring and turn with you. A label gives way to any other word.
+  function ringRim(sS, sD, taken, D) {
+    return RIMS.map(function (lb) {
+      var n = lb[0] === 'SNAKE' ? sS : lb[0] === 'DORITO' ? sD : 0, a = (lb[1] * FX - heading) * Math.PI / 180, w = textW(lb[0] + (n ? ' ' + n : ''), TYPE.tag, 1.5);
+      var x = CX + Math.min(RIM_X, 258 - w / 2) * Math.sin(a), y = CY - R * Math.cos(a);
+      var o = { t: lb[0], n: n, a: a, w: w, x: x, y: y, numFirst: x < CX - 1 };
+      o.box = [x - w / 2 - 7, y - 15.4, x + w / 2 + 7, y + 15.6];             // what it clears behind itself
+      var ink = [x - w / 2 - 6, y - 14, x + w / 2 + 6, y + 14];              // its own ink, plus air
+      o.show = !taken.some(function (bx) { return hits(ink, bx); });
+      return o;
+    });
+  }
+  // Where the COVER label sits: beside the ring, clear of every other word, every mark and your own marker.
+  function coverLabel(cover, mx, my, c1x, c1y, taken, rim) {
+    var boxes = taken.slice(), i, p, ux = c1x - mx, uy = c1y - my, ul = Math.hypot(ux, uy) || 1, cn, tries, cb;
+    if (rim) rim.forEach(function (lb) { if (lb.show) boxes.push(lb.box); });
+    else for (i = 0; i < layer.words.length; i++) { p = layer.words[i].box; boxes.push([p[0] - 6, p[1] - 6, p[2] + 6, p[3] + 6]); }
+    if (T.tac) boxes.push([PX - 44, PY - 46, PX + 44, PY + 42]);
+    cn = fitLine('COVER ' + lensText(cover.name, 24), 200, TYPE.tag, 1);
+    tries = [[c1x + ux / ul * 40, c1y + uy / ul * 34], [c1x, c1y - 34], [c1x, c1y + 34]];
+    for (i = 0; i < tries.length; i++) {
+      cb = boxOf(cn.t, tries[i][0], tries[i][1], TYPE.tag, cn.ls, 'center', 'middle');
+      if (!inLens(cb) || boxHit(cb[0], cb[1], cb[2], cb[3], -1) || boxes.some(function (bx) { return hits(cb, bx); })) continue;
+      return { t: cn.t, ls: cn.ls, x: tries[i][0], y: tries[i][1] };
+    }
+    return { t: '', ls: 0, x: 0, y: 0 };
+  }
+
+  // ---------- frame ----------
+  // Rule: nothing lit within 40 px of an edge. Every picture is drawn through this 520 x 520 window, so a letter that
+  // hangs below its line, a font on the glasses that measures differently from the one here, or a mistake cannot
+  // reach the margin. (The checks still measure where every word is, so a word that would be cut is still caught.)
+  function windowed(draw) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.save();
+    ctx.beginPath(); ctx.rect(40, 40, 520, 520); ctx.clip();
+    try { return draw(); } finally { ctx.restore(); }
+  }
+  function errorScreen() {
+    try { glyphError(300, 196); } catch (_) {}
+    txt('HUD ERROR', 300, 300, TYPE.title, C.warn, 'center', 'error', 3);
+    txt('WAIT OR RESTART', 300, 344, TYPE.row, C.label, 'center', 'error', 1.5);
+  }
+  function safePaint(t, wall) {
+    try { animating = windowed(function () { return paint(t, wall); }); errRun = 0; }
+    catch (err) {                                               // never leave a half-drawn map on the lens
+      paintErrors++; errRun++; animating = true; g = ctx; fSize = 0; fLs = -1; WORDS = null;
+      if (ctx.reset) ctx.reset(); else cv.width = 600;
+      blank();
+      dbg = { error: String(err), words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [] };
+      if (collect) WORDS = dbg.words;
+      try { windowed(errorScreen); } catch (_) {}
+      WORDS = null;
+      if (errRun === 30) jarvisSay('H U D error.', '', 0, 'huderror');
+    }
+  }
+  function frame(ts) {
+    raf = requestAnimationFrame(frame);
+    var p0 = performance.now(), wall = Date.now(), t = nowMs(), p1, p2, d, tick, want;
+    if (view === 'tac' || compass) {                            // full field: only your own marker turns
+      want = targetHeading();
+      if (isFinite(want) && Math.abs(wrap(want - heading)) > 0.02) { heading = wrap(heading + wrap(want - heading) * 0.35); dirty = true; }
+    }
+    step(t, wall, true);
+    p1 = performance.now();
+    perf.frames++; perf.stepMs += (p1 - p0 - perf.stepMs) * 0.05;
+    // Drawn at the display's own frame rate while anything moves; when nothing does, ten times a second is enough.
+    tick = Math.floor(ts / IDLE_PAINT_MS);
+    if (animating || dirty || tick !== lastTick || stVer !== paintedVer) {
+      dirty = false; lastTick = tick; paintedVer = stVer;
+      safePaint(t, wall);
+      p2 = performance.now(); d = p2 - p1;
+      perf.paints++; perf.paintMs += (d - perf.paintMs) * 0.05; if (d > pf.max) pf.max = d;
+    }
+    if (ts - pf.t >= 1000) { perf.fps = Math.round((perf.frames - pf.f) * 1000 / (ts - pf.t)); perf.pps = Math.round((perf.paints - pf.p) * 1000 / (ts - pf.t)); perf.paintMax = pf.max; pf.t = ts; pf.f = perf.frames; pf.p = perf.paints; pf.max = 0; }
+    if (barDirty) updateBar();
+  }
+
+  // ---------- bunker picker (ring view only; in the full-field view you say "I'm in …") ----------
+  function openPicker() {
+    var list = F.SPOTS.filter(function (s) { return s.side === 'us'; });
+    var me = cur.me, i0 = 0, bd = 1e9;
+    list.forEach(function (s, i) { var d = Math.hypot(s.x - me.x, s.y - me.y); if (d < bd) { bd = d; i0 = i; } });
+    if (!list.length) return;
+    picker = { list: list, i: i0 };
+  }
+  function confirmPicker() {
+    var s = picker.list[picker.i]; picker = null;
+    var me = { x: s.x, y: s.y, spot: s.name };
+    if (mode === 'demo') { demo.ov.me = me; demo.ovVer++; }
+    else { if (!state || typeof state !== 'object') state = {}; state.me = me; post({ me: me }); holdMe(me); }
+    touched(); flash('YOU · ' + s.name, C.team);
+  }
+
+  // ---------- input ----------
+  // The band sends keys: a swipe is an arrow key, a tap is Enter. press() is the one place that acts on them.
+  // HANDS-FREE: with the map up, no band gesture does anything (the band can misfire while he shoots). Everything
+  // in-game is by voice; the only way out of the map is the system Back action.
+  var startBtns = [];
+  function press(key) {
+    var i, id;
+    if (screen !== 'hud') {                                     // start screen: up and down move the focus, a tap picks,
+      i = startBtns.indexOf(document.activeElement);            // left and right say which side the snake is on
+      if (key === 'ArrowDown') i = Math.min(startBtns.length - 1, i + 1);
+      else if (key === 'ArrowUp') i = Math.max(0, i - 1);
+      else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        if (i < 0) { defaultBtn().focus(); i = startBtns.indexOf(document.activeElement); }
+        id = i >= 0 && startBtns[i].dataset ? startBtns[i].dataset.field : '';
+        if (!id || !FL.by[id]) return false;                    // DEMO: a scripted game, it has no side to set here
+        sideKeep(id, key === 'ArrowRight'); showSide(id); startNote();
+        return true;
+      }
+      else if ((key === 'Enter' || key === ' ') && i < 0) { defaultBtn().click(); return true; }
+      else return false;
+      startBtns[i].focus(); return true;
+    }
+    if (view !== 'tac') {
+      // Full field: between points a swipe left or right says which side the snake is on. During a point (or with no
+      // signal, when nobody knows) no gesture does anything at all.
+      if ((key === 'ArrowLeft' || key === 'ArrowRight') && FLIP_BY_SWIPE_ON_MAP && betweenPoints()) { sideSwipe(key === 'ArrowRight'); return true; }
+      if ((key === 'Enter' || key === ' ') && !compassQuiet() && betweenPoints()) {     // "I face their base now": your marker's arrow points up
+        align(true); dirty = true; jarvisSay('Aligned. Their base is up.', 'HEADING ALIGNED', 1, 'align' + (++sideN), C.team); return true;
+      }
+      return false;
+    }
+    // The parked ring view keeps its v0.3 keys: it cannot be aligned without them.
+    if (picker) {
+      if (key === 'ArrowLeft') picker.i = (picker.i - 1 + picker.list.length) % picker.list.length;
+      else if (key === 'ArrowRight') picker.i = (picker.i + 1) % picker.list.length;
+      else if (key === 'Enter' || key === ' ') confirmPicker();
+      else if (key === 'ArrowUp' || key === 'ArrowDown') picker = null;
+      else return false;
+      dirty = true; return true;
+    }
+    if (key === 'Enter' || key === ' ') calTap();
+    else if (key === 'ArrowDown') openPicker();
+    else if (key === 'ArrowLeft') nudge -= 15;
+    else if (key === 'ArrowRight') nudge += 15;
+    else return false;
+    dirty = true; return true;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.target && e.target.closest && e.target.closest('#bar')) return;    // typing in the phone bar
+    if (press(e.key) || (screen === 'hud' && SWALLOW[e.key])) e.preventDefault();
+  });
+  // No touch gestures on the lens either: a phone gets its controls from the bar under the lens.
+
+  // ---------- the page: the lens, and on a tall screen the phone bar under it ----------
+  // A screen smaller than the lens (a phone): the whole lens is shrunk to fit. On the glasses (600 x 600) nothing changes.
+  // A screen at least 150 px taller than the lens: the lens sits at the top and the phone bar goes under it.
+  var barOn = false, barDirty = true, lastW = 0;
+  function layoutPage() {
+    var W = window.innerWidth, H = window.innerHeight, k = Math.min(1, W / 600, H / 600), lens = 600 * k, st = $('root').style, bar = $('bar');
+    if (barOn && W === lastW && document.activeElement === $('say')) return;   // the phone's keyboard opened: nothing moves
+    lastW = W; barOn = H - lens >= 150;
+    if (k >= 1 && !barOn) { st.position = st.left = st.top = st.transformOrigin = st.transform = ''; }
+    else {
+      st.position = 'fixed'; st.left = st.top = '0'; st.transformOrigin = '0 0';
+      st.transform = 'translate(' + (W - lens) / 2 + 'px,' + (barOn ? 0 : (H - lens) / 2) + 'px) scale(' + k + ')';
+    }
+    bar.classList.toggle('hidden', !barOn);
+    if (barOn) { bar.style.left = (W - lens) / 2 + 'px'; bar.style.top = lens + 'px'; bar.style.width = lens + 'px'; barDirty = true; updateBar(); }
+  }
+  window.addEventListener('resize', layoutPage);
+  function setText(el, s) { if (el.textContent !== s) el.textContent = s; }
+  function updateBar() {
+    var b = $('micBtn'), inMap = screen === 'hud', label, cls = '';
+    barDirty = false;
+    if (!barOn) return;
+    if (!SR) label = 'No mic'; else if (!CALL) label = 'No voice';
+    else if (inMap && lead.deaf) label = 'Other HUD';          // the other lens in this room listens (and talks) for both
+    else if (mic.state === 'denied') { label = 'Mic blocked'; cls = 'bad'; }
+    else if (!inMap || !mic.want) label = 'Mic off';
+    else if (mic.state === 'on') { label = 'Mic on'; cls = 'on'; }
+    else { label = 'Mic …'; cls = 'bad'; }
+    if (!micCan()) cls = 'bad';
+    setText(b, label); b.className = cls; b.disabled = !inMap || !micCan();
+    b.setAttribute('aria-pressed', String(inMap && mic.want && mic.state === 'on'));
+    $('say').disabled = !inMap || !CALL; $('send').disabled = !inMap || !CALL;
+    setText($('heard'), !inMap ? 'Pick a field first' : !CALL ? 'Callouts did not load' : lastHeard ? lastHeard + (lastHeardOk ? '' : '  (no action)') : '–');
+    $('heard').className = !inMap || !lastHeard || !lastHeardOk ? 'dim' : '';
+    setText($('said'), lastSaid || '–'); $('said').className = lastSaid ? '' : 'dim';
+  }
+  $('sayForm').addEventListener('submit', function (e) {
+    var el = $('say');
+    e.preventDefault();
+    if (el.value.trim()) hear(el.value, true);
+    el.value = ''; updateBar();
+  });
+  $('micBtn').addEventListener('click', function () {
+    if (screen !== 'hud') return;
+    if (mic.want && mic.state !== 'denied') micStop(false); else { mic.fails = 0; micStart(); }
+    updateBar();
+  });
+
+  // ---------- screens ----------
+  function titleCase(s) { s = String(s).toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function enterHud(m, fid) {
+    mode = m; screen = 'hud'; picker = null; field = m === 'live' && fid ? FL.by[fid] : null;
+    ROOM = ROOM_URL || (field ? cleanRoom(field.id) : 'main');
+    flip = sideSaved(sideId()); FX = flip ? -1 : 1;             // which end he starts from: remembered for each field
+    clearInterval(hiddenTimer); hiddenTimer = 0; if (myMe) { clearTimeout(myMe.timer); myMe = null; }
+    mem = { shotAt: 0, shotId: null, uav: false, alarm: false, them: -1, leftUntil: 0, leftN: 0, offline: false, lostSaid: false };
+    trails = {}; nTrails = 0; lastPos = {}; nPos = 0; born.clear(); losCache.at = 0;
+    fixes = []; fixVer++; hideCallsBefore = 0; undoStack = []; track = null; countKeptAt = 0; prevSt = null; wakeAt = 0;
+    nReply.text = nVoice.text = ''; nReply.until = nVoice.until = 0; row.key = ''; row.a = 1; row.phase = 0; noteUntil = 0; flashMsg = null;
+    lastHeard = ''; lastHeardOk = true; lastSaid = ''; echoLog = []; speakingAt = 0;
+    demo.ov = newOverlay(); demo.undo = []; demo.ovVer++; demo.c0 = -1; demo.base = null; localIds = [];
+    probeStop();
+    if (m === 'demo') { demo.t0 = Date.now(); layoutFrom = 'template'; useLayout(null); noteArmed = false; leadStop(); }
+    else { state = null; stVer++; lastMsgAt = 0; spotterAt = 0; useLayout(null); layoutFrom = ''; noteArmed = true; connect(); leadStart(); }
+    compass = false; axes = null; axisIdx = null; nudge = 0; heading = 0; calStep = null;
+    clearTimeout(compassTimer); compassTimer = 0;               // a check left over from the last Start must not fire into this one
+    if (view !== 'tac') startSensors();                         // full field: no step at all; the first reading is "their base is up"
+    else {
+      calStep = 'base'; startSensors();
+      compassTimer = setTimeout(function () {
+        compassTimer = 0;
+        if (screen === 'hud' && !compass && calStep) { calStep = null; flash('NO COMPASS · SWIPE', C.warn); jarvisSay('No compass. Swipe to turn the map.', '', 1, 'nocompass'); }
+      }, 2500);
+    }
+    keepAwake();
+    voiceInit(); lastSpoken = V ? V.last : null;
+    mic.downAt = 0; mic.fails = 0;
+    micStart();                                                 // from the tap that picked the field: the browser asks for the microphone once
+    jarvisSay('Jarvis online. ' + (field ? titleCase(field.name) + '.' : 'Demo.') + (micCan() ? '' : ' No microphone. I cannot hear you.'), '', 1, 'hello');
+    if (V) { try { V.tick(); } catch (e) { modFail('voice', e); } }           // still inside the tap, so a phone lets the voice start
+    // Live: the first words wait for the talker's name (see speechGate()), so a silent, empty line is spoken now, inside
+    // the tap: a phone that only lets a page speak from a tap is then unlocked for the words that follow.
+    if (mode === 'live') { try { var ul = new SpeechSynthesisUtterance(''); ul.volume = 0; speechSynthesis.speak(ul); } catch (_) {} }
+    if (view === 'tac') jarvisSay('Face their base and tap.', '', 1, 'cal');
+    $('start').classList.add('hidden'); cv.classList.remove('hidden'); cv.focus();
+    history.pushState({ s: 'hud' }, '');
+    dirty = true; animating = false; layoutPage(); updateBar();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  }
+  function hush() {
+    try { if (V && typeof V.stop === 'function') V.stop(); } catch (_) {}
+    try { speechSynthesis.cancel(); } catch (_) {}
+    pendingSay = null;
+  }
+  function exitHud() {
+    screen = 'start'; cancelAnimationFrame(raf); raf = 0; disconnect(); probeStop(); leadStop(); stopSensors(); calStep = null; micStop(false); hush();
+    clearTimeout(compassTimer); compassTimer = 0; clearInterval(hiddenTimer); hiddenTimer = 0; if (myMe) { clearTimeout(myMe.timer); myMe = null; }
+    if (wake) { try { wake.release(); } catch (_) {} wake = null; }
+    blank();
+    FL.list.forEach(showSide);
+    cv.classList.add('hidden'); $('start').classList.remove('hidden'); defaultBtn().focus(); startNote(); updateBar();
+  }
+  window.addEventListener('popstate', function () { if (screen === 'hud') exitHud(); });   // the system Back action: the only way out of the map
+  // Page hidden (on the glasses perhaps the display turned off; never tried there): the picture stops and is wiped, so
+  // nothing old is on the lens when it comes back. The link, Jarvis and the talker's "I am here" do NOT stop: four times
+  // a second the game is still followed and every line still decided and spoken. The microphone stops (HIDDEN_MIC).
+  function hiddenStep() {
+    if (screen !== 'hud' || !document.hidden) { clearInterval(hiddenTimer); hiddenTimer = 0; return; }
+    hiddenStepAt = Date.now();
+    try { step(nowMs(), hiddenStepAt, true); } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (screen !== 'hud') return;
+    clearInterval(hiddenTimer); hiddenTimer = 0;
+    if (document.hidden) {
+      cancelAnimationFrame(raf); raf = 0; stopSensors(); if (!HIDDEN_MIC) micStop(true); blank();
+      hiddenStepAt = Date.now(); hiddenTimer = setInterval(hiddenStep, HIDDEN_STEP_MS);
+    } else {
+      // A browser that froze the hidden page (no step for a while) may have dropped the link too: it is opened afresh,
+      // and the time it takes to come back is "waiting for the link", not a lost link.
+      if (mode === 'live' && Date.now() - hiddenStepAt > 2000 && (!lastMsgAt || Date.now() - lastMsgAt > LINK_LOST_MS)) { lastMsgAt = 0; connect(); }
+      startSensors(); keepAwake();
+      if (mic.want && !lead.deaf) { mic.fails = 0; micStart(); }
+      dirty = true; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+    }
+  });
+
+  // ---------- start screen: pick the field (the last one used is ready, so one tap starts) ----------
+  var saved = {}, serverOk = null;
+  function lastField() { var id = ''; try { id = localStorage.getItem('shud.field') || ''; } catch (_) {} return FL.by[id] ? id : FL.list[0]; }
+  function defaultBtn() { return $('go-' + lastField()) || startBtns[0]; }
+  function pick(id) { try { localStorage.setItem('shud.field', id); } catch (_) {} enterHud('live', id); }
+  function startNote() {
+    var el = document.activeElement, id = el && el.dataset ? el.dataset.field : '', f = id ? FL.by[id] : null, lines = [], warn = false;
+    if (!micCan()) { lines.push(SR ? 'Voice commands did not load.' : 'No microphone in this browser: Jarvis cannot hear you.'); warn = true; }
+    if (f && serverOk === false) { lines.push('No team server on this link. Demo works anywhere.'); warn = true; }
+    else if (f && !f.mapped && !saved[id]) { lines.push(f.name + ': ' + f.note); warn = true; }
+    else if (el && el.id === 'goDemo') lines.push('A scripted game, to see how it works.');
+    $('note').textContent = lines.join(' '); $('note').className = warn ? 'note warn' : 'note';
+  }
+  // Each field shows which side the snake is on from where he starts, as the map's top row will: SNAKE on the left and
+  // DORITO on the right, or the other way round from the other end. A swipe left or right moves them.
+  function showSide(id) {
+    var b = $('go-' + id), r = sideSaved(id), l = b && b.querySelector('.sd.l'), rr = b && b.querySelector('.sd.r');
+    if (!l || !rr) return;
+    l.textContent = r ? 'DORITO' : 'SNAKE'; rr.textContent = r ? 'SNAKE' : 'DORITO';
+    b.dataset.side = r ? 'right' : 'left';
+  }
+  FL.list.forEach(function (id) {
+    var f = FL.by[id], b = document.createElement('button'), s = document.createElement('span');
+    b.type = 'button'; b.className = 'btn field'; b.id = 'go-' + id; b.dataset.field = id;
+    s.className = 'nm'; s.textContent = f.name; b.appendChild(s);
+    if (f.title) { s = document.createElement('span'); s.className = 'tt'; s.textContent = f.title; b.appendChild(s); }
+    s = document.createElement('span'); s.className = 'sd l'; b.appendChild(s);
+    s = document.createElement('span'); s.className = 'sd r'; b.appendChild(s);
+    b.addEventListener('click', function () { pick(id); });
+    $('fields').appendChild(b); startBtns.push(b); showSide(id);
+    fetch('layout?room=' + (ROOM_URL || cleanRoom(id)), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (m) { serverOk = true; saved[id] = !!(m && m.layout && !m.layout.builtin); if (screen === 'start') startNote(); })
+      .catch(function () { if (serverOk === null) serverOk = false; if (screen === 'start') startNote(); });
+  });
+  startBtns.push($('goDemo'));
+  $('goDemo').addEventListener('click', function () { enterHud('demo'); });
+  $('start').addEventListener('focusin', startNote);
+  defaultBtn().focus(); startNote(); layoutPage();
+
+  // ---------- hooks for the automated checks ----------
+  // What a frame costs: the time inside step() and inside paint() (running averages, in milliseconds), the frames the
+  // display asked for and the paints that were needed.
+  function perfNow() {
+    return { fps: perf.fps, paintsPerSec: perf.pps, paintMs: Math.round(perf.paintMs * 1000) / 1000, paintMaxMs: Math.round(perf.paintMax * 1000) / 1000,
+      stepMs: Math.round(perf.stepMs * 1000) / 1000, frames: perf.frames, paints: perf.paints };
+  }
+  // __hud(): the lens is painted once more, noting every word and mark, and that note is handed back.
+  window.__hud = function () {
+    if (screen === 'hud' && !document.hidden) { collect = true; try { step(nowMs(), Date.now(), true); safePaint(nowMs(), Date.now()); } finally { collect = false; WORDS = null; } }
+    return { heading: heading, sign: cal.sign, calStep: calStep, scale: scaleCur, compass: compass, view: view, dbg: dbg, paintErrors: paintErrors,
+      screen: screen, mode: mode, room: ROOM, field: field ? field.id : null, layoutFrom: layoutFrom, layout: F.NAME,
+      perf: perfNow(),
+      mic: { state: mic.state, want: mic.want, starts: mic.starts, err: mic.err, can: micCan() }, voice: { engine: !!V, mode: voiceMode },
+      said: saidLog.slice(), heard: lastHeard, net: { posts: net.posts, refused: net.refused }, modErrors: modErrors, modLast: modLast,
+      track: track, bar: barOn, undo: mode === 'demo' ? demo.undo.length : undoStack.length,
+      side: flip ? 'right' : 'left', between: betweenPoints(), hidden: !!hiddenTimer, rtt: rtt, slow: cur.slow,
+      lead: { me: lead.me, id: lead.id, mic: lead.mic, other: lead.other, deaf: lead.deaf, beating: !!lead.timer } };
+  };
+  // Set the heading, the demo clock or the game state, repaint at once, hand back what was drawn. Animations are
+  // jumped to their end unless anim is asked for; Jarvis stays out of it unless voice is asked for.
+  window.__hud.paintAt = function (o) {
+    o = o || {};
+    if (o.heading != null) { nudge = o.heading; heading = wrap(targetHeading()); }
+    if (o.demoAt != null) demo.t0 = Date.now() - o.demoAt;
+    if (o.state !== undefined) { state = o.state; stVer++; lastMsgAt = Date.now(); if (o.spotter !== false) spotterAt = nowMs(); }
+    losCache.at = 0; collect = true; settle = !o.anim;
+    try { step(nowMs(), Date.now(), !!o.voice); safePaint(nowMs(), Date.now()); } finally { collect = false; settle = false; WORDS = null; }
+    dirty = true;
+    return dbg;
+  };
+  window.__hud.perf = perfNow;                                  // the numbers alone, without painting anything
+  window.__hud.now = nowMs;                                     // the clock the lens goes by (the server's, in live mode)
+  // Exactly the path a final transcript from the microphone takes.
+  window.__hud.hear = function (text) { return hear(text, false); };
+  // Is Jarvis silent, and is nothing he said still on its way back through the microphone?
+  // (A line handed to the voice in the last 0.6 s may not have started yet: that is not quiet either.)
+  window.__hud.quiet = function () { var w = Date.now(), i; echoWatch(w); if (w - queuedAt < 600 || (lead.held && lead.held.length)) return false; for (i = 0; i < echoLog.length; i++) if (w <= echoLog[i].until) return false; return !voiceHeld(w); };
+
+  if (qs.get('auto') === 'demo') enterHud('demo');
+})();
+</script>
+</body>
+</html>

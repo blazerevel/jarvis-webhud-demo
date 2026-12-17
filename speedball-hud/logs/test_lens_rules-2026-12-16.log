@@ -1,0 +1,115 @@
+PASS  code: no text size under 20  [20, 22, 24, 30, 38, 44]
+PASS  code: one place sets the font, always bold (700)  ["'700 ' + size + 'px ' + FONT"]
+PASS  code: the only arrows are your own marker  2
+PASS  code: no gradient cone, no facing field
+PASS  demo, heading-up, 13 moments x 120 headings: nothing lit in the 40 px margin (1560 paints)
+PASS  demo, heading-up, 13 moments x 120 headings: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  demo, heading-up, 13 moments x 120 headings: words inside the margin
+PASS  demo, heading-up, 13 moments x 120 headings: no word on top of another
+PASS  demo, heading-up, 13 moments x 120 headings: no filled areas (largest solid block 14 px, limit 20; 6.7% of the lens lit)
+PASS  demo, heading-up, 13 moments x 120 headings: at most 4 enemies and 4 teammates  (4, 4)
+PASS  demo: every kind of message came up  ['OPEN LANE · THEIR S#', 'INCOMING · THEIR S#', 'OPEN LANE · THEIR S##', 'UAV #:## · # SPOTTED', '# LEFT']
+PASS  demo, quiet moment: all four side labels are on the ring at 360 of 360 headings (a label gives way only to another word)
+PASS  full field view opens
+PASS  full field view: nothing lit in the 40 px margin (28 paints)
+PASS  full field view: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  full field view: words inside the margin
+PASS  full field view: no word on top of another
+PASS  full field view: no filled areas (largest solid block 14 px, limit 20; 6.1% of the lens lit)
+PASS  full field view: at most 4 enemies and 4 teammates  (4, 4)
+PASS  bunker picker, heading-up: nothing lit in the 40 px margin (3 paints)
+PASS  bunker picker, heading-up: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  bunker picker, heading-up: words inside the margin
+PASS  bunker picker, heading-up: no word on top of another
+PASS  bunker picker, heading-up: no filled areas (largest solid block 14 px, limit 20; 5.6% of the lens lit)
+PASS  bunker picker, heading-up: at most 4 enemies and 4 teammates  (4, 4)
+PASS  bunker picker, heading-up: names the bunker and how to set it  14
+PASS  bunker picker, heading-up: confirms with YOU · name  YOU · D3
+PASS  bunker picker, full field: nothing lit in the 40 px margin (3 paints)
+PASS  bunker picker, full field: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  bunker picker, full field: words inside the margin
+PASS  bunker picker, full field: no word on top of another
+PASS  bunker picker, full field: no filled areas (largest solid block 14 px, limit 20; 5.7% of the lens lit)
+PASS  bunker picker, full field: at most 4 enemies and 4 teammates  (4, 4)
+PASS  bunker picker, full field: names the bunker and how to set it  14
+PASS  bunker picker, full field: confirms with YOU · name  YOU · D3
+PASS  drawn text as the browser saw it: all bold, all 20 px or larger  [(20, 'bold'), (22, 'bold'), (24, 'bold'), (38, 'bold')]
+PASS  start screen: every line bold and 20 px or larger  []
+PASS  start screen: inside the 40 px margin  []
+PASS  phone (390 px wide): the whole lens is shrunk to fit the screen, centred  [0, 227, 390, 390, 390, 844]
+PASS  phone turned sideways: still the whole lens, centred  [227, 0, 390, 390, 844, 390]
+PASS  phone: a tap on the lens is the band tap (it answers FACE THEIR BASE · TAP)  ('base', None, 'HEADING ALIGNED')
+PASS  phone: swipe up opens the full field, swipe up again closes it  ('full', 'tac')
+PASS  phone: swipe down picks a bunker, swipe sideways changes it, tap sets it  ('‹ D2 › · TAP TO SET', '‹ D3 › · TAP TO SET', 'YOU · D3')
+PASS  phone: swipe left turns the map 15 degrees  -15.0
+PASS  phone, lens drawn at full size inside: nothing lit in the 40 px margin (12 paints)
+PASS  phone, lens drawn at full size inside: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  phone, lens drawn at full size inside: words inside the margin
+PASS  phone, lens drawn at full size inside: no word on top of another
+PASS  phone, lens drawn at full size inside: no filled areas (largest solid block 14 px, limit 20; 6.5% of the lens lit)
+PASS  phone, lens drawn at full size inside: at most 4 enemies and 4 teammates  (4, 4)
+PASS  lens-size screen (600 x 600): nothing is scaled
+PASS  a mouse or pen on the lens does nothing (only touch counts), so a band tap cannot count twice  ('tac', 'OPEN LANE · THEIR S2')
+PASS  live, 7 enemies and 8 teammates sent: 4 and 4 drawn  (['e7', 'e1', 'e2', 'e3'], ['t5', 't4', 't2', 't3'])
+PASS  live: the shooter is always one of the four, then the freshest  ['e7', 'e1', 'e2', 'e3']
+PASS  live: a teammate who is out never pushes out one who is in  ['t5', 't4', 't2', 't3']
+PASS  live, crowded field, 72 headings: nothing lit in the 40 px margin (72 paints)
+PASS  live, crowded field, 72 headings: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  live, crowded field, 72 headings: words inside the margin
+PASS  live, crowded field, 72 headings: no word on top of another
+PASS  live, crowded field, 72 headings: no filled areas (largest solid block 14 px, limit 20; 5.9% of the lens lit)
+PASS  live, crowded field, 72 headings: at most 4 enemies and 4 teammates  (4, 4)
+PASS  marks: seen now = solid, last seen = hollow with its age  ([['now', 'now'], ['last', 'last'], ['xnew', 'x']], ['4s', '3s'])
+PASS  marks: older than 10 s is not drawn  ([['now', 'now'], ['last', 'last'], ['xnew', 'x']], [['mlast', 'last'], ['mnow', 'now']])
+PASS  marks: an X shows for 10 s after the elimination, and never without a time  [['now', 'now'], ['last', 'last'], ['xnew', 'x']]
+PASS  marks: teammates follow the same rule  ([['mlast', 'last'], ['mnow', 'now']], ['4s', '3s'])
+PASS  marks: the side label counts only enemies known now (DORITO 1; the 11 s old one on the snake side is not counted)  (['ENEMY', 'DORITO 1', 'HOME', 'SNAKE'], [])
+PASS  marks: 9 s later the 3 s old sighting and the X have both gone  [['now', 'now']]
+PASS  teammates carry no facing: two games that differ only in which way teammates face draw the same picture  83790
+PASS  glasses clock -7 s off the server: the shot draws, ages are right, nothing breaks  (0, [], 'INCOMING · THEIR S2', [['e1', 'now'], ['e2', 'last']], ['5s'])
+PASS  glasses clock +7 s off the server: the shot draws, ages are right, nothing breaks  (0, [], 'INCOMING · THEIR S2', [['e1', 'now'], ['e2', 'last']], ['5s'])
+PASS  heading-up, 600 random and malformed game states: every one paints, no junk text
+PASS  heading-up, ...and still: nothing in the margin, words 20 px+, at most 4 and 4  (0, 20, 4, 4)
+PASS  full field, 600 random and malformed game states: every one paints, no junk text
+PASS  full field, ...and still: nothing in the margin, words 20 px+, at most 4 and 4  (0, 20, 4, 4)
+PASS  a fault in the middle of a frame: the lens shows HUD ERROR alone, never a half-drawn map  ({'err': 'Error: planted fault', 'roles': ['error', 'error'], 'n': 18}, 0)
+PASS  fault gone: the whole map is back on the next frame  (None, 6635)
+PASS  no spotter yet: no head count; the lens asks you to set your bunker  {'noSignal': False, 'count': None, 'status': None, 'msg': 'SWIPE DOWN · SET BUNKER', 'you': None, 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'SNAKE'], 'hidden': ['HOME'], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'count
+PASS  spotter sends the game: LIVE, head count 3v2  {'noSignal': False, 'count': '3v2', 'status': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'rim', 'count', 
+PASS  spotter silent for 7 s: NO SPOTTER, head count hidden (the map stays)  {'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'rim', 'cou
+PASS  one "still here" from the spotter: LIVE and the head count are back  {'noSignal': False, 'count': '3v2', 'status': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'rim', 'count', 
+PASS  link up: map with the enemy on it  {'noSignal': False, 'count': '3v2', 'status': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1', 'now']], 'm': [], 'rim': ['ENEMY', 'DORITO 1', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', '
+PASS  link cut: still the map at 2.0 s, NO SIGNAL by 4.2 s  (False, True)
+PASS  NO SIGNAL shows no map at all: only its two lines of words  (['nosignal', 'nosignal'], 0)
+PASS  link back: the map returns by itself  {'noSignal': False, 'count': None, 'status': None, 'msg': 'SWIPE DOWN · SET BUNKER', 'you': None, 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'SNAKE'], 'hidden': ['HOME'], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'count
+PASS  yesterday's game is still on the server (5v1 saved to disk)
+PASS  ...but a fresh HUD does not show it as live: no head count, no old enemy, NO SPOTTER  {'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'rim', 'cou
+PASS  spotter page open: the HUD says LIVE  {'noSignal': False, 'count': None, 'status': None, 'msg': 'SWIPE DOWN · SET BUNKER', 'you': None, 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'SNAKE'], 'hidden': ['HOME'], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'count
+PASS  spotter taps an enemy: solid on the HUD  {'noSignal': False, 'count': '5v5', 'status': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1-56526', 'now']], 'm': [], 'rim': ['ENEMY', 'DORITO 1', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'r
+PASS  3 s later: hollow with its age  {'noSignal': False, 'count': '5v5', 'status': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1-56526', 'last']], 'm': [], 'rim': ['ENEMY', 'DORITO 1', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', '
+PASS  spotter presses UAV: solid again, UAV countdown on the lens  {'noSignal': False, 'count': '5v5', 'status': None, 'msg': 'UAV 0:08 · 1 SPOTTED', 'you': None, 'e': [['e1-56526', 'now']], 'm': [], 'rim': ['ENEMY', 'DORITO 1', 'SNAKE'], 'hidden': ['HOME'], 'noCompass': False, 'roles': ['rim', '
+PASS  2.8 s into the UAV: hollow again (a UAV does not make an old sighting look live)  {'noSignal': False, 'count': '5v5', 'status': None, 'msg': 'UAV 0:06 · 1 SPOTTED', 'you': None, 'e': [['e1-56526', 'last']], 'm': [], 'rim': ['ENEMY', 'DORITO 1', 'SNAKE'], 'hidden': ['HOME'], 'noCompass': False, 'roles': ['rim', 
+PASS  spotter marks him out: X on the HUD  {'noSignal': False, 'count': '5v4', 'status': None, 'msg': '4 LEFT', 'you': None, 'e': [['e1-56526', 'x']], 'm': [], 'rim': ['ENEMY', 'DORITO', 'SNAKE'], 'hidden': ['HOME'], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'coun
+PASS  spotter page still open 13 s on: still LIVE (it says "still here" every 2 s)  {'noSignal': False, 'count': '5v4', 'status': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1-56526', 'x']], 'm': [], 'rim': ['ENEMY', 'DORITO', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim',
+PASS  10 s after the elimination the X has gone  {'noSignal': False, 'count': '5v4', 'status': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'rim', 'count', 
+PASS  spotter page closed: NO SPOTTER within 7.5 s  {'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['ENEMY', 'DORITO', 'HOME', 'SNAKE'], 'hidden': [], 'noCompass': False, 'roles': ['rim', 'rim', 'rim', 'rim', 'cou
+PASS  compass working: normal ring
+PASS  compass goes quiet (head held still): the map holds its heading, it does not snap back  (30.0, 30.0, 30.0)
+PASS  quiet for more than 10 s: the ring turns amber and dashed  2046
+PASS  compass back: normal ring again
+PASS  junk from the compass sensor is ignored: heading unchanged, map still drawn  (29.999999999999886, 0, 6050)
+PASS  no compass at all: amber dashed ring, swipes turn the map  {'noSignal': False, 'count': '4v3', 'status': 'DEMO', 'msg': None, 'you': 'YOU · D2', 'e': [['e1', 'last'], ['e3', 'now'], ['e5', 'x'], ['e4', 'x']], 'm': [['t3', 'now'], ['t2', 'now'], ['t1', 'now'], ['t4', 'x']], 'rim': ['ENEMY'
+PASS  no compass, 4 moments x 24 headings: nothing lit in the 40 px margin (96 paints)
+PASS  no compass, 4 moments x 24 headings: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  no compass, 4 moments x 24 headings: words inside the margin
+PASS  no compass, 4 moments x 24 headings: no word on top of another
+PASS  no compass, 4 moments x 24 headings: no filled areas (largest solid block 14 px, limit 20; 6.2% of the lens lit)
+PASS  no compass, 4 moments x 24 headings: at most 4 enemies and 4 teammates  (4, 4)
+PASS  no compass, full field: nothing lit in the 40 px margin (2 paints)
+PASS  no compass, full field: every word 20 px or larger  sizes [20, 22, 24, 38]
+PASS  no compass, full field: words inside the margin
+PASS  no compass, full field: no word on top of another
+PASS  no compass, full field: no filled areas (largest solid block 15 px, limit 20; 5.6% of the lens lit)
+PASS  no compass, full field: at most 4 enemies and 4 teammates  (4, 4)
+PASS  no page errors
+TOTAL 114 / 114

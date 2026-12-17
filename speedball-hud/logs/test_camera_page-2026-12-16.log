@@ -1,0 +1,20 @@
+PASS  starts ready, Start 720 focused
+PASS  fits 600 x 600 with no scrolling
+PASS  camera runs  {'state': 'running', 'width': 720, 'height': 1280, 'settings': {'aspectRatio': 0.5625, 'deviceId': '07a729de2777036f0d642e4c9ed693a67e9eb17e29bb5ed629060a7187946f58', 'exposureMode': 'manual', 'exposureTime': 50, 'focusDistance': 50, 'focusMode': 'manual', 'frameRate': 20, 'groupId': 'de8d36e6aacb655740074c236de2e49fd1032c7b3b8435866a522e616ce05458', 'height': 1280, 'resizeMode': 'crop-and-scale', 'width': 720}, 'fpsNow': 20.001000050002496, 'fpsAvg': 20.086526576019775, 'frames': 79, 'seconds': 4.000700000000069, 'worstGapMs': 66.80000000000018}
+PASS  reported size = real decoded size  [720, 1280]
+PASS  fps measured (fake camera 5-60)  (20.1, 20.0)
+PASS  headline says CAMERA WORKS with size and fps  CAMERA WORKS · 720 × 1280 · 20.1 FPS
+PASS  fps agrees with the browser frame counter (within 15%)  (20.0, 20.0)
+PASS  no page errors (camera run)  []
+PASS  page cannot make network requests (fetch blocked)  blocked
+PASS  WebSocket blocked  blocked
+PASS  image beacon blocked  blocked
+PASS  nothing but the page itself was ever fetched  ['http://localhost:3124/camtest.html']
+PASS  480 x 640 @ 15 request restarts and runs  ASKED 480 × 640 @ 15 | PICTURE 480 × 640 | TRACK SAYS 480 × 640 @ 15 | FPS NOW 14.9 · AVG 14.9 | FRAMES 29 in 2 s | WORST GAP 100 ms
+PASS  Stop releases the camera
+PASS  hiding the page stops capture
+PASS  no script errors at all  ['console.error Connecting to \'http://localhost:3124/camtest.html\' violates the following Content Security Policy directive: "connect-src \'none\'". The action has been blocked.', "console.error Fetch API cannot load http://localhost:3124/camtest.html. Refused to connect because it violates the document's Content Security Policy.", 'console.error Connecting to \'ws://localhost:3124/\' violates the following Content Security Policy directive: "connect-src \'none\'". The action has been blocked.', 'console.error Loading the image \'http://localhost:3124/camtest.html?x=1797487431437\' violates the following Content Security Policy directive: "img-src data:". The action has been blocked.']
+PASS  denied -> CAMERA BLOCKED with what to check  ({'state': 'error', 'error': 'NotAllowedError', 'message': 'Permission denied'}, 'CAMERA BLOCKED')
+PASS  no camera -> NO CAMERA FOR THIS PAGE  ({'state': 'error', 'error': 'NotFoundError', 'message': 'Requested device not found'}, 'NO CAMERA FOR THIS PAGE')
+PASS  no API -> NO CAMERA API
+TOTAL 19 / 19

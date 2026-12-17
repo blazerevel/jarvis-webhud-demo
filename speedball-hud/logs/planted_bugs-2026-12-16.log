@@ -1,0 +1,45 @@
+CAUGHT   1. an age tag at 18 px  [demo]
+          demo, heading-up, 13 moments x 120 headings: every word 20 px or larger  sizes [18, 20, 22, 24, 38]
+CAUGHT   2. the bottom row of words 30 px lower, into the margin  [demo]
+          demo, heading-up, 13 moments x 120 headings: nothing lit in the 40 px margin (1560 paints)  2780640
+CAUGHT   3. the ring 22 px bigger, into the margin  [demo]
+          demo, heading-up, 13 moments x 120 headings: nothing lit in the 40 px margin (1560 paints)  1698680
+CAUGHT   4. six enemies allowed on the lens  [caps]
+          live, 7 enemies and 8 teammates sent: 4 and 4 drawn  (['e7', 'e1', 'e2', 'e3', 'e4', 'e5'], ['t5', 't4', 't2', 't3'])
+CAUGHT   5. five teammates allowed on the lens  [caps]
+          live, 7 enemies and 8 teammates sent: 4 and 4 drawn  (['e7', 'e1', 'e2', 'e3'], ['t5', 't4', 't2', 't3', 't1'])
+CAUGHT   6. a filled view cone is back  [demo]
+          demo, heading-up, 13 moments x 120 headings: no filled areas (largest solid block 106 px, limit 20; 12.1% of the lens lit)
+CAUGHT   7. a dead link is tolerated for 60 s  [signal]
+          link cut: still the map at 2.0 s, NO SIGNAL by 4.2 s  (False, False)
+CAUGHT   8. NO SIGNAL is written over the old map  [signal]
+          NO SIGNAL shows no map at all: only its two lines of words  (['nosignal', 'nosignal', 'rim', 'rim', 'rim', 'rim', 'rim', 'count', 'count', 'coun
+CAUGHT   9. marks are kept for 20 s  [marks]
+          marks: older than 10 s is not drawn  ([['now', 'now'], ['last', 'last'], ['old', 'last'], ['xnew', 'x']], [['mlast', 'last'], ['mnow', 'now'], [
+CAUGHT  10. an X never goes away  [marks]
+          marks: an X shows for 10 s after the elimination, and never without a time  [['now', 'now'], ['last', 'last'], ['xnew', 'x'], ['xnotime', 'x']]
+CAUGHT  11. a UAV makes every old sighting look live  [spotterpage]
+          2.8 s into the UAV: hollow again (a UAV does not make an old sighting look live)  {'noSignal': False, 'count': '5v5', 'status': None, 'msg': 'UA
+CAUGHT  12. the head count shows with no spotter  [spotter restart]
+          spotter silent for 7 s: NO SPOTTER, head count hidden (the map stays)  {'noSignal': False, 'count': '3v2', 'status': 'LIVE', 'msg': None, 'you':
+CAUGHT  13. teammates are arrows again  [facing]
+          teammates carry no facing: two games that differ only in which way teammates face draw the same picture  83970
+CAUGHT  14. a quiet compass snaps the map back after 3 s  [compass]
+          compass goes quiet (head held still): the map holds its heading, it does not snap back  (30.0, 0.0, 0.0)
+CAUGHT  15. the shot pulse uses the glasses' own clock (crashes when clocks differ)  [skew]
+          glasses clock -7 s off the server: the shot draws, ages are right, nothing breaks  (16, [], None, [], [])
+CAUGHT  16. words are not bold  [fonts]
+          drawn text as the browser saw it: all bold, all 20 px or larger  [(20, '500'), (22, '500'), (24, '500'), (38, '500')]
+CAUGHT  17. junk head counts are drawn as they come  [fuzz]
+          heading-up, 600 random and malformed game states: every one paints, no junk text  [[12, 'bad text -Infinity'], [12, 'bad text -Infinity LEFT'], 
+CAUGHT  18. full-field marks may leave the safe area  [fuzz]
+          full field, ...and still: nothing in the margin, words 20 px+, at most 4 and 4  (532785, 20, 4, 4)
+CAUGHT  19. a fault in the middle of a frame is not caught (half-drawn map)  [errorscreen]
+          a fault in the middle of a frame: the lens shows HUD ERROR alone, never a half-drawn map  ({'err': None, 'roles': [], 'n': 0}, 5534)
+CAUGHT  20. a mouse click on the lens counts as a tap  [phone]
+          a mouse or pen on the lens does nothing (only touch counts), so a band tap cannot count twice  ('full', 'YOU · D2')
+CAUGHT  21. the lens is not shrunk on a phone  [phone]
+          phone (390 px wide): the whole lens is shrunk to fit the screen, centred  [0, 122, 600, 600, 390, 844]
+CAUGHT  22. the start screen hint at 16 px  [start]
+          start screen: every line bold and 20 px or larger  [('Tap re-align · Up full f', 16, 700)]
+PLANTED BUGS CAUGHT: 22 of 22

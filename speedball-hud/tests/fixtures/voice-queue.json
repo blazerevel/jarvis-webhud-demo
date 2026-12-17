@@ -1,0 +1,3409 @@
+{
+ "about": {
+  "what": "Cases for the speaking queue of public/voice.js (VOICE.create, say, update, tick, repeat, stop, mode). Each case starts a new voice, feeds it timed steps on a fake clock and lists what the speaker was asked to say and when, what was cut, what say() refused and what was accepted but never spoken. A port of voice.js passes when it gives every case's \"expect\" exactly.",
+  "made": "node tests/test_voice.js --write-queue (inputs from tests/voice_queue_cases.js, outputs from public/voice.js). Checked by: node tests/test_voice.js fixture.",
+  "voice": "VOICE.create({ now: () => clock, random: () => case.random, speak, cancel }); then v.mode = case.mode. Defaults: random 0, mode \"full\", start 0.",
+  "replay": [
+   "clock = case.start. Run the steps whose \"at\" equals the clock, in their order.",
+   "Then, until the clock reaches case.until: clock += 10; (1) if the speaker is talking and clock >= its line's start + duration, it stops talking (end = clock) and, if speaker.ends is \"onend\", calls the onend function it was given; (2) v.tick(); (3) run the steps whose \"at\" equals the clock, in their order.",
+   "The speaker: speak(text, opts) throws if text is in speaker.throwsOn; otherwise it starts talking (it is an overlap if it was still talking), takes duration = text.length * speaker.msPerChar + speaker.msExtra, and returns that duration if speaker.ends is \"returns\" (else nothing). cancel() counts a cancel and, if it is talking, stops (end = clock, cut = true).",
+   "speaker.ends: \"onend\" (calls opts.onend when done), \"never\" (just goes quiet), \"returns\" (goes quiet; speak() returned its length). Defaults: msPerChar 60, msExtra 300, ends \"onend\", throwsOn [].",
+   "With \"never\", the voice gives up on a line at start + estMs * 2 + 1500 and cancels it; estMs(text, 0.95) = round((length * 65 + stops * 280 + commas * 140) / 0.95 + 250), stops = count of . ! ?, commas = count of ,."
+  ],
+  "steps": {
+   "say": "v.say(step.say) or, when step.pri is given, v.say(step.say, step.pri). Its result goes to expect.accepted.",
+   "update": "lines = v.update(prev, step.update.cur, ctx), prev = the cur of the update step before in this case (null for the first), ctx = step.update.ctx plus F (field.js with its template field) and now = clock. The lines go to expect.updates as \"id: text\"; then the first step.update.queue of them (all if not given) are passed to v.say(line), each result to expect.accepted.",
+   "mode": "v.mode = step.mode",
+   "stop": "v.stop()",
+   "reset": "v.reset()",
+   "wake": "v.wake()",
+   "repeat": "v.repeat(); its result goes to expect.accepted.",
+   "probe": "expect.probes gets { at, speaking: v.speaking, last: v.last ? v.last.text : null, show: v.last ? v.last.show : null }."
+  },
+  "expect": {
+   "spoken": "Every speak() call, in order: { at, text, pri, end (when the speaker stopped; null if still talking at the end), cut (true if cancel() stopped it) }.",
+   "accepted": "What every say() and repeat() returned, in order (update steps included).",
+   "dropped": "The text of every accepted line that never started. Each start answers the latest line accepted at or before it, not answered yet, with the same key (a start with no key: the same text). So a newer wording that replaced an older one in the queue answers the start, and the older one is dropped; a line merged into another (\"Two enemies seen, ...\") counts as dropped.",
+   "cancels": "How many times cancel() was called.",
+   "overlaps": "How many times speak() was called while the speaker was still talking (always 0).",
+   "updates": "The lines each update step returned, \"id: text\".",
+   "probes": "See steps.probe."
+  }
+ },
+ "rules": {
+  "RATE": 0.95,
+  "GAP_MS": 350,
+  "SAME_KEY_MS": 8000,
+  "TTL_BY_PRIORITY": [
+   7000,
+   6000,
+   6000,
+   8000
+  ]
+ },
+ "cases": [
+  {
+   "name": "five lines in a row",
+   "why": "Lines queued at once are said one at a time, in the order they came, with at least 350 ms of silence between them. The first one does not wait.",
+   "steps": [
+    {
+     "at": 0,
+     "say": "One."
+    },
+    {
+     "at": 0,
+     "say": "Two."
+    },
+    {
+     "at": 0,
+     "say": "Three."
+    },
+    {
+     "at": 0,
+     "say": "Four."
+    },
+    {
+     "at": 0,
+     "say": "Five."
+    }
+   ],
+   "until": 8000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "One.",
+      "pri": 1,
+      "end": 550,
+      "cut": false
+     },
+     {
+      "at": 900,
+      "text": "Two.",
+      "pri": 1,
+      "end": 1440,
+      "cut": false
+     },
+     {
+      "at": 1790,
+      "text": "Three.",
+      "pri": 1,
+      "end": 2450,
+      "cut": false
+     },
+     {
+      "at": 2800,
+      "text": "Four.",
+      "pri": 1,
+      "end": 3400,
+      "cut": false
+     },
+     {
+      "at": 3750,
+      "text": "Five.",
+      "pri": 1,
+      "end": 4350,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "priority order",
+   "why": "Danger first, then IGL, then events in the order they came, then hype. The hype line is dropped: an IGL line was said after it was queued.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "key": "h",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "key": "e",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Their home, enemy seen.",
+      "pri": 2,
+      "key": "e2",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Lane closed. No known lane on you.",
+      "pri": 1,
+      "key": "i",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "key": "d",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 20000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 3550,
+      "cut": false
+     },
+     {
+      "at": 3900,
+      "text": "Lane closed. No known lane on you.",
+      "pri": 1,
+      "end": 6240,
+      "cut": false
+     },
+     {
+      "at": 6590,
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "end": 9650,
+      "cut": false
+     },
+     {
+      "at": 10000,
+      "text": "Their home, enemy seen.",
+      "pri": 2,
+      "end": 11680,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Good hit. Keep the pressure on."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "danger cuts into an event",
+   "why": "A danger line cuts into an event line being spoken; the event line is said again, whole, afterwards. The gap is kept on both sides of the cut.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "key": "e",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "key": "d",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 12000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "end": 610,
+      "cut": true
+     },
+     {
+      "at": 960,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 4500,
+      "cut": false
+     },
+     {
+      "at": 4850,
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "end": 7910,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 1,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "danger cuts into hype",
+   "why": "A danger line cuts into hype, and hype that was cut does not come back.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "key": "h",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "Move to dorito one.",
+      "pri": 0,
+      "key": "d",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 8000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "end": 610,
+      "cut": true
+     },
+     {
+      "at": 960,
+      "text": "Move to dorito one.",
+      "pri": 0,
+      "end": 2400,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 1,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "IGL cuts into hype",
+   "why": "An IGL line cuts into hype too.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "key": "h",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "Lane closed. No known lane on you.",
+      "pri": 1,
+      "key": "i",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 8000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "end": 610,
+      "cut": true
+     },
+     {
+      "at": 960,
+      "text": "Lane closed. No known lane on you.",
+      "pri": 1,
+      "end": 3300,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 1,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "IGL waits for an event",
+   "why": "An IGL line does not cut into an event line: it waits its turn.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "key": "e",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "Lane closed. No known lane on you.",
+      "pri": 1,
+      "key": "i",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 10000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "end": 3070,
+      "cut": false
+     },
+     {
+      "at": 3420,
+      "text": "Lane closed. No known lane on you.",
+      "pri": 1,
+      "end": 5760,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "danger waits for danger",
+   "why": "A danger line does not cut into another danger line.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake two, shooting at you.",
+      "pri": 0,
+      "key": "d1",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "Their dorito one, open lane on you. Stay tight.",
+      "pri": 0,
+      "key": "d2",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 10000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake two, shooting at you.",
+      "pri": 0,
+      "end": 2290,
+      "cut": false
+     },
+     {
+      "at": 2640,
+      "text": "Their dorito one, open lane on you. Stay tight.",
+      "pri": 0,
+      "end": 5760,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "stale lines are dropped",
+   "why": "A line that is older than its life (ttlMs) when its turn comes is dropped: 1 s of life behind a 3.5 s line. A line with 8 s is said.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "key": "d",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Their home, enemy seen.",
+      "pri": 2,
+      "key": "e",
+      "ttlMs": 1000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "They lost one. That leaves two.",
+      "pri": 2,
+      "key": "e2",
+      "ttlMs": 8000
+     }
+    }
+   ],
+   "until": 12000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 3550,
+      "cut": false
+     },
+     {
+      "at": 3900,
+      "text": "They lost one. That leaves two.",
+      "pri": 2,
+      "end": 6060,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Their home, enemy seen."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "default life by priority",
+   "why": "Plain text, and a line without ttlMs, get the life of their priority (7, 6, 6, 8 s for priority 0 to 3; plain text is priority 1). A line with 0.5 s of life behind a long one is dropped.",
+   "steps": [
+    {
+     "at": 0,
+     "say": "Their snake two, open lane on you. Move to dorito one."
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Old news.",
+      "pri": 2,
+      "ttlMs": 500
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "An answer."
+     }
+    }
+   ],
+   "until": 10000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 1,
+      "end": 3550,
+      "cut": false
+     },
+     {
+      "at": 3900,
+      "text": "An answer.",
+      "pri": 1,
+      "end": 4800,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Old news."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "the same key within 8 s",
+   "why": "A line whose key was said less than 8 s ago is refused; after 8 s it is taken again.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "key": "seen:x",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 3000,
+     "say": {
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "key": "seen:x",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 7900,
+     "say": {
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "key": "seen:x",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 8100,
+     "say": {
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "key": "seen:x",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 14000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "end": 1990,
+      "cut": false
+     },
+     {
+      "at": 8110,
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "end": 10090,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     false,
+     false,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "the same key waiting twice",
+   "why": "Two lines with the same key waiting: the newer wording takes the place of the older one in the queue.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Long first line, said while the others wait.",
+      "pri": 2,
+      "key": "a",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "First wording.",
+      "pri": 2,
+      "key": "k",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Other news.",
+      "pri": 2,
+      "key": "o",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Second wording.",
+      "pri": 2,
+      "key": "k",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 12000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Long first line, said while the others wait.",
+      "pri": 2,
+      "end": 2950,
+      "cut": false
+     },
+     {
+      "at": 3300,
+      "text": "Second wording.",
+      "pri": 2,
+      "end": 4500,
+      "cut": false
+     },
+     {
+      "at": 4850,
+      "text": "Other news.",
+      "pri": 2,
+      "end": 5810,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "First wording."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "the key being spoken",
+   "why": "A line with the key of the line being spoken is refused.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Long line that is being spoken right now.",
+      "pri": 2,
+      "key": "k",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 300,
+     "say": {
+      "text": "Again.",
+      "pri": 2,
+      "key": "k",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Long line that is being spoken right now.",
+      "pri": 2,
+      "end": 2770,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     false
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "plain text has no key",
+   "why": "Plain text has no key: a callout heard twice is confirmed twice.",
+   "steps": [
+    {
+     "at": 0,
+     "say": "Their snake one. Enemy."
+    },
+    {
+     "at": 0,
+     "say": "Their snake one. Enemy."
+    }
+   ],
+   "until": 8000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake one. Enemy.",
+      "pri": 1,
+      "end": 1690,
+      "cut": false
+     },
+     {
+      "at": 2040,
+      "text": "Their snake one. Enemy.",
+      "pri": 1,
+      "end": 3720,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "text is made safe",
+   "why": "Digits become words, other characters become pauses; lens text is upper case, cut to 28 characters, with only A-Z 0-9 space - ? + · … : '. Empty input is refused.",
+   "steps": [
+    {
+     "at": 0,
+     "say": "3 left"
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "their S50 · 2 v 3",
+      "show": "this lens text is far too long to fit in!"
+     }
+    },
+    {
+     "at": 0,
+     "say": ""
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": " · "
+     }
+    },
+    {
+     "at": 4000,
+     "probe": true
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Three left",
+      "pri": 1,
+      "end": 910,
+      "cut": false
+     },
+     {
+      "at": 1260,
+      "text": "Their S fifty two v three",
+      "pri": 1,
+      "end": 3060,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     false,
+     false
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": [
+     {
+      "at": 4000,
+      "speaking": false,
+      "last": "Their S fifty two v three",
+      "show": "THIS LENS TEXT IS FAR TOO L…"
+     }
+    ]
+   }
+  },
+  {
+   "name": "an engine that never says it has finished",
+   "why": "The speaker never calls onend. The voice gives each line estMs(text) * 2 + 1500 ms, then cancels it and says the next line.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "This one never ends.",
+      "pri": 2,
+      "key": "a",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Next line.",
+      "pri": 2,
+      "key": "b",
+      "ttlMs": 60000
+     }
+    }
+   ],
+   "until": 12000,
+   "speaker": {
+    "ends": "never"
+   },
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "This one never ends.",
+      "pri": 2,
+      "end": 1510,
+      "cut": false
+     },
+     {
+      "at": 5690,
+      "text": "Next line.",
+      "pri": 2,
+      "end": 6590,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 2,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "speak() throws",
+   "why": "A line the speaker throws on is dropped and the queue goes on.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "This one throws.",
+      "pri": 2,
+      "key": "a",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "This one is fine.",
+      "pri": 2,
+      "key": "b",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 5000,
+   "speaker": {
+    "throwsOn": [
+     "This one throws."
+    ]
+   },
+   "expect": {
+    "spoken": [
+     {
+      "at": 360,
+      "text": "This one is fine.",
+      "pri": 2,
+      "end": 1680,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [
+     "This one throws."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "speak() returns its length",
+   "why": "A speaker that returns how long the line takes and never calls onend is believed.",
+   "steps": [
+    {
+     "at": 0,
+     "say": "One."
+    },
+    {
+     "at": 0,
+     "say": "Two."
+    }
+   ],
+   "until": 5000,
+   "speaker": {
+    "ends": "returns"
+   },
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "One.",
+      "pri": 1,
+      "end": 550,
+      "cut": false
+     },
+     {
+      "at": 900,
+      "text": "Two.",
+      "pri": 1,
+      "end": 1440,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "Jarvis, repeat",
+   "why": "v.repeat() says the last line again although 8 s have not passed.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "key": "lane:s2",
+      "ttlMs": 5000,
+      "show": "OPEN LANE · THEIR S2"
+     }
+    },
+    {
+     "at": 5000,
+     "probe": true
+    },
+    {
+     "at": 6000,
+     "repeat": true
+    },
+    {
+     "at": 12000,
+     "repeat": true
+    }
+   ],
+   "until": 18000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 3550,
+      "cut": false
+     },
+     {
+      "at": 6010,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 9550,
+      "cut": false
+     },
+     {
+      "at": 12010,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 15550,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": [
+     {
+      "at": 5000,
+      "speaking": false,
+      "last": "Their snake two, open lane on you. Move to dorito one.",
+      "show": "OPEN LANE · THEIR S2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Jarvis, tactical",
+   "why": "In tactical mode a waiting hype line is dropped and a new one is refused; an event line is still said.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "key": "e",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "key": "h",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 500,
+     "mode": "tactical"
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "key": "h2",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "They lost one. That leaves one.",
+      "pri": 2,
+      "key": "e2",
+      "ttlMs": 20000
+     }
+    }
+   ],
+   "until": 12000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "end": 3070,
+      "cut": false
+     },
+     {
+      "at": 3420,
+      "text": "They lost one. That leaves one.",
+      "pri": 2,
+      "end": 5580,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     false,
+     true
+    ],
+    "dropped": [
+     "Good hit. Keep the pressure on."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "Jarvis, tactical, during hype",
+   "why": "Hype that is being spoken when tactical mode starts is cut.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "key": "h",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 500,
+     "mode": "tactical"
+    }
+   ],
+   "until": 5000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "end": 510,
+      "cut": true
+     }
+    ],
+    "accepted": [
+     true
+    ],
+    "dropped": [],
+    "cancels": 1,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "Jarvis, quiet",
+   "why": "Silent mode: what Jarvis was saying by himself stops, what waited is dropped, but an answer to a question is still spoken.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "key": "e",
+      "ttlMs": 8000,
+      "auto": true
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Their home, enemy seen.",
+      "pri": 2,
+      "key": "e2",
+      "ttlMs": 8000,
+      "auto": true
+     }
+    },
+    {
+     "at": 500,
+     "mode": "silent"
+    },
+    {
+     "at": 500,
+     "say": "Two of them. Their snake one, eight seconds ago."
+    },
+    {
+     "at": 600,
+     "say": {
+      "text": "One enemy down. That leaves one.",
+      "pri": 2,
+      "key": "x",
+      "ttlMs": 8000,
+      "auto": true
+     }
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "end": 510,
+      "cut": true
+     },
+     {
+      "at": 860,
+      "text": "Two of them. Their snake one, eight seconds ago.",
+      "pri": 1,
+      "end": 4040,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "dropped": [
+     "Their home, enemy seen."
+    ],
+    "cancels": 1,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "stop",
+   "why": "v.stop() cuts the line being spoken and empties the queue.",
+   "steps": [
+    {
+     "at": 0,
+     "say": "One."
+    },
+    {
+     "at": 0,
+     "say": "Two."
+    },
+    {
+     "at": 0,
+     "say": "Three."
+    },
+    {
+     "at": 300,
+     "stop": true
+    },
+    {
+     "at": 400,
+     "probe": true
+    }
+   ],
+   "until": 6000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "One.",
+      "pri": 1,
+      "end": 300,
+      "cut": true
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Two.",
+     "Three."
+    ],
+    "cancels": 1,
+    "overlaps": 0,
+    "updates": [],
+    "probes": [
+     {
+      "at": 400,
+      "speaking": false,
+      "last": "One.",
+      "show": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a held line does not hold up the next",
+   "why": "News about a bunker waits 400 ms (a danger line about that bunker may be on its way); the line behind it is not held up.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "key": "a",
+      "ttlMs": 8000,
+      "auto": true,
+      "place": "their S1",
+      "holdMs": 400
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Sweep. One seen, one snake side.",
+      "pri": 2,
+      "key": "b",
+      "ttlMs": 8000,
+      "auto": true
+     }
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Sweep. One seen, one snake side.",
+      "pri": 2,
+      "end": 2230,
+      "cut": false
+     },
+     {
+      "at": 2580,
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "end": 4560,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "a held line on its own",
+   "why": "On its own, a held line starts once its 400 ms are over.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "key": "a",
+      "ttlMs": 8000,
+      "auto": true,
+      "place": "their S1",
+      "holdMs": 400
+     }
+    },
+    {
+     "at": 390,
+     "probe": true
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 400,
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "end": 2380,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": [
+     {
+      "at": 390,
+      "speaking": false,
+      "last": null,
+      "show": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "danger replaces news about its bunker",
+   "why": "A danger line that names a bunker replaces the news about that bunker that is still waiting; news about another bunker stays.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "They took the snake fifty.",
+      "pri": 2,
+      "key": "m",
+      "ttlMs": 8000,
+      "auto": true,
+      "place": "their S50",
+      "holdMs": 400
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Their dorito one, enemy seen.",
+      "pri": 2,
+      "key": "s",
+      "ttlMs": 8000,
+      "auto": true,
+      "place": "their D1",
+      "holdMs": 400
+     }
+    },
+    {
+     "at": 250,
+     "say": {
+      "text": "Their snake fifty, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "key": "lane",
+      "ttlMs": 5000,
+      "auto": true,
+      "place": "their S50"
+     }
+    }
+   ],
+   "until": 12000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 260,
+      "text": "Their snake fifty, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 3920,
+      "cut": false
+     },
+     {
+      "at": 4270,
+      "text": "Their dorito one, enemy seen.",
+      "pri": 2,
+      "end": 6310,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "They took the snake fifty."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "danger cuts the news about its bunker for good",
+   "why": "News about a bunker that is being spoken when a danger line about the same bunker comes is cut and does not come back.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "They took the snake fifty.",
+      "pri": 2,
+      "key": "m",
+      "ttlMs": 8000,
+      "auto": true,
+      "place": "their S50"
+     }
+    },
+    {
+     "at": 300,
+     "say": {
+      "text": "Their snake fifty, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "key": "lane",
+      "ttlMs": 5000,
+      "auto": true,
+      "place": "their S50"
+     }
+    }
+   ],
+   "until": 10000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "They took the snake fifty.",
+      "pri": 2,
+      "end": 310,
+      "cut": true
+     },
+     {
+      "at": 660,
+      "text": "Their snake fifty, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 4320,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 1,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "hype after a tactical line",
+   "why": "Hype is dropped when a tactical line (here a callout confirmation, priority 1) was said between its event and its turn.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "key": "e",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 0,
+     "say": {
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "key": "h",
+      "ttlMs": 8000
+     }
+    },
+    {
+     "at": 300,
+     "say": "Their snake one. Enemy."
+    }
+   ],
+   "until": 12000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Enemy down on the snake side. That leaves two.",
+      "pri": 2,
+      "end": 3070,
+      "cut": false
+     },
+     {
+      "at": 3420,
+      "text": "Their snake one. Enemy.",
+      "pri": 1,
+      "end": 5100,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Good hit. Keep the pressure on."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "enemies seen while others wait",
+   "why": "Two \"enemy seen\" lines waiting behind a long line are said together, by side.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "key": "d",
+      "ttlMs": 20000
+     }
+    },
+    {
+     "at": 100,
+     "say": {
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "key": "seen:their S1",
+      "ttlMs": 6000,
+      "auto": true,
+      "place": "their S1",
+      "holdMs": 400,
+      "sides": {
+       "SNAKE": 1,
+       "MID": 0,
+       "DORITO": 0
+      }
+     }
+    },
+    {
+     "at": 200,
+     "say": {
+      "text": "Their dorito one, enemy spotted.",
+      "pri": 2,
+      "key": "seen:their D1",
+      "ttlMs": 6000,
+      "auto": true,
+      "place": "their D1",
+      "holdMs": 400,
+      "sides": {
+       "SNAKE": 0,
+       "MID": 0,
+       "DORITO": 1
+      }
+     }
+    }
+   ],
+   "until": 10000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Their snake two, open lane on you. Move to dorito one.",
+      "pri": 0,
+      "end": 3550,
+      "cut": false
+     },
+     {
+      "at": 3900,
+      "text": "Two enemies seen, one snake side, one dorito side.",
+      "pri": 2,
+      "end": 7200,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Their snake one, enemy seen.",
+     "Their dorito one, enemy spotted."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "a storm",
+   "why": "60 lines with random priorities, keys and lives, at random moments: never two at once, the gap always kept, the same key never said to the end twice within 8 s.",
+   "steps": [
+    {
+     "at": 0,
+     "say": {
+      "text": "Line number one of the storm.",
+      "pri": 0,
+      "key": "k3",
+      "ttlMs": 4810
+     }
+    },
+    {
+     "at": 110,
+     "say": {
+      "text": "Line number two of the storm.",
+      "pri": 2,
+      "key": "k10",
+      "ttlMs": 2681
+     }
+    },
+    {
+     "at": 1180,
+     "say": {
+      "text": "Line number three of the storm.",
+      "pri": 0,
+      "key": "k2",
+      "ttlMs": 8301
+     }
+    },
+    {
+     "at": 1580,
+     "say": {
+      "text": "Line number four of the storm.",
+      "pri": 1,
+      "key": "k4",
+      "ttlMs": 6146
+     }
+    },
+    {
+     "at": 2540,
+     "say": {
+      "text": "Line number five of the storm.",
+      "pri": 1,
+      "key": "k5",
+      "ttlMs": 7347
+     }
+    },
+    {
+     "at": 3130,
+     "say": {
+      "text": "Line number six of the storm.",
+      "pri": 0,
+      "key": "k8",
+      "ttlMs": 8182
+     }
+    },
+    {
+     "at": 3180,
+     "say": {
+      "text": "Line number seven of the storm.",
+      "pri": 1,
+      "key": "k1",
+      "ttlMs": 6609
+     }
+    },
+    {
+     "at": 3250,
+     "say": {
+      "text": "Line number eight of the storm.",
+      "pri": 1,
+      "key": "k11",
+      "ttlMs": 8453
+     }
+    },
+    {
+     "at": 4340,
+     "say": {
+      "text": "Line number nine of the storm.",
+      "pri": 3,
+      "key": "k0",
+      "ttlMs": 4898
+     }
+    },
+    {
+     "at": 5500,
+     "say": {
+      "text": "Line number ten of the storm.",
+      "pri": 0,
+      "key": "k2",
+      "ttlMs": 8876
+     }
+    },
+    {
+     "at": 5760,
+     "say": {
+      "text": "Line number one of the storm.",
+      "pri": 1,
+      "key": "k10",
+      "ttlMs": 8006
+     }
+    },
+    {
+     "at": 7160,
+     "say": {
+      "text": "Line number two of the storm.",
+      "pri": 2,
+      "key": "k1",
+      "ttlMs": 5696
+     }
+    },
+    {
+     "at": 8050,
+     "say": {
+      "text": "Line number three of the storm.",
+      "pri": 2,
+      "key": "k4",
+      "ttlMs": 4030
+     }
+    },
+    {
+     "at": 8970,
+     "say": {
+      "text": "Line number four of the storm.",
+      "pri": 1,
+      "key": "k0",
+      "ttlMs": 8071
+     }
+    },
+    {
+     "at": 9170,
+     "say": {
+      "text": "Line number five of the storm.",
+      "pri": 0,
+      "key": "k8",
+      "ttlMs": 5204
+     }
+    },
+    {
+     "at": 10040,
+     "say": {
+      "text": "Line number six of the storm.",
+      "pri": 1,
+      "key": "k11",
+      "ttlMs": 3143
+     }
+    },
+    {
+     "at": 10280,
+     "say": {
+      "text": "Line number seven of the storm.",
+      "pri": 0,
+      "key": "k6",
+      "ttlMs": 4225
+     }
+    },
+    {
+     "at": 10760,
+     "say": {
+      "text": "Line number eight of the storm.",
+      "pri": 2,
+      "key": "k6",
+      "ttlMs": 3619
+     }
+    },
+    {
+     "at": 11570,
+     "say": {
+      "text": "Line number nine of the storm.",
+      "pri": 0,
+      "key": "k7",
+      "ttlMs": 5079
+     }
+    },
+    {
+     "at": 11790,
+     "say": {
+      "text": "Line number ten of the storm.",
+      "pri": 0,
+      "key": "k8",
+      "ttlMs": 9851
+     }
+    },
+    {
+     "at": 11830,
+     "say": {
+      "text": "Line number one of the storm.",
+      "pri": 1,
+      "key": "k4",
+      "ttlMs": 8376
+     }
+    },
+    {
+     "at": 12340,
+     "say": {
+      "text": "Line number two of the storm.",
+      "pri": 1,
+      "key": "k11",
+      "ttlMs": 6409
+     }
+    },
+    {
+     "at": 13390,
+     "say": {
+      "text": "Line number three of the storm.",
+      "pri": 3,
+      "key": "k0",
+      "ttlMs": 7171
+     }
+    },
+    {
+     "at": 13960,
+     "say": {
+      "text": "Line number four of the storm.",
+      "pri": 0,
+      "key": "k4",
+      "ttlMs": 9166
+     }
+    },
+    {
+     "at": 14680,
+     "say": {
+      "text": "Line number five of the storm.",
+      "pri": 3,
+      "key": "k7",
+      "ttlMs": 9294
+     }
+    },
+    {
+     "at": 15020,
+     "say": {
+      "text": "Line number six of the storm.",
+      "pri": 2,
+      "key": "k5",
+      "ttlMs": 2870
+     }
+    },
+    {
+     "at": 16040,
+     "say": {
+      "text": "Line number seven of the storm.",
+      "pri": 1,
+      "key": "k2",
+      "ttlMs": 6182
+     }
+    },
+    {
+     "at": 17030,
+     "say": {
+      "text": "Line number eight of the storm.",
+      "pri": 1,
+      "key": "k7",
+      "ttlMs": 9224
+     }
+    },
+    {
+     "at": 17970,
+     "say": {
+      "text": "Line number nine of the storm.",
+      "pri": 2,
+      "key": "k1",
+      "ttlMs": 8202
+     }
+    },
+    {
+     "at": 19030,
+     "say": {
+      "text": "Line number ten of the storm.",
+      "pri": 2,
+      "key": "k2",
+      "ttlMs": 5468
+     }
+    },
+    {
+     "at": 19570,
+     "say": {
+      "text": "Line number one of the storm.",
+      "pri": 0,
+      "key": "k0",
+      "ttlMs": 2482
+     }
+    },
+    {
+     "at": 19700,
+     "say": {
+      "text": "Line number two of the storm.",
+      "pri": 2,
+      "key": "k11",
+      "ttlMs": 5449
+     }
+    },
+    {
+     "at": 20270,
+     "say": {
+      "text": "Line number three of the storm.",
+      "pri": 3,
+      "key": "k5",
+      "ttlMs": 9237
+     }
+    },
+    {
+     "at": 21410,
+     "say": {
+      "text": "Line number four of the storm.",
+      "pri": 1,
+      "key": "k1",
+      "ttlMs": 7210
+     }
+    },
+    {
+     "at": 22130,
+     "say": {
+      "text": "Line number five of the storm.",
+      "pri": 1,
+      "key": "k1",
+      "ttlMs": 4601
+     }
+    },
+    {
+     "at": 22900,
+     "say": {
+      "text": "Line number six of the storm.",
+      "pri": 2,
+      "key": "k4",
+      "ttlMs": 7056
+     }
+    },
+    {
+     "at": 23790,
+     "say": {
+      "text": "Line number seven of the storm.",
+      "pri": 1,
+      "key": "k5",
+      "ttlMs": 5951
+     }
+    },
+    {
+     "at": 24740,
+     "say": {
+      "text": "Line number eight of the storm.",
+      "pri": 2,
+      "key": "k8",
+      "ttlMs": 8141
+     }
+    },
+    {
+     "at": 25860,
+     "say": {
+      "text": "Line number nine of the storm.",
+      "pri": 1,
+      "key": "k1",
+      "ttlMs": 7736
+     }
+    },
+    {
+     "at": 26790,
+     "say": {
+      "text": "Line number ten of the storm.",
+      "pri": 2,
+      "key": "k3",
+      "ttlMs": 7545
+     }
+    },
+    {
+     "at": 26890,
+     "say": {
+      "text": "Line number one of the storm.",
+      "pri": 3,
+      "key": "k1",
+      "ttlMs": 7808
+     }
+    },
+    {
+     "at": 28330,
+     "say": {
+      "text": "Line number two of the storm.",
+      "pri": 3,
+      "key": "k1",
+      "ttlMs": 9847
+     }
+    },
+    {
+     "at": 29600,
+     "say": {
+      "text": "Line number three of the storm.",
+      "pri": 0,
+      "key": "k4",
+      "ttlMs": 4247
+     }
+    },
+    {
+     "at": 31080,
+     "say": {
+      "text": "Line number four of the storm.",
+      "pri": 0,
+      "key": "k6",
+      "ttlMs": 3209
+     }
+    },
+    {
+     "at": 32050,
+     "say": {
+      "text": "Line number five of the storm.",
+      "pri": 3,
+      "key": "k7",
+      "ttlMs": 2689
+     }
+    },
+    {
+     "at": 33230,
+     "say": {
+      "text": "Line number six of the storm.",
+      "pri": 0,
+      "key": "k0",
+      "ttlMs": 9951
+     }
+    },
+    {
+     "at": 34030,
+     "say": {
+      "text": "Line number seven of the storm.",
+      "pri": 0,
+      "key": "k5",
+      "ttlMs": 2158
+     }
+    },
+    {
+     "at": 34250,
+     "say": {
+      "text": "Line number eight of the storm.",
+      "pri": 2,
+      "key": "k1",
+      "ttlMs": 3629
+     }
+    },
+    {
+     "at": 34660,
+     "say": {
+      "text": "Line number nine of the storm.",
+      "pri": 1,
+      "key": "k1",
+      "ttlMs": 7387
+     }
+    },
+    {
+     "at": 35610,
+     "say": {
+      "text": "Line number ten of the storm.",
+      "pri": 1,
+      "key": "k2",
+      "ttlMs": 4615
+     }
+    },
+    {
+     "at": 36640,
+     "say": {
+      "text": "Line number one of the storm.",
+      "pri": 3,
+      "key": "k8",
+      "ttlMs": 3656
+     }
+    },
+    {
+     "at": 37610,
+     "say": {
+      "text": "Line number two of the storm.",
+      "pri": 3,
+      "key": "k2",
+      "ttlMs": 2174
+     }
+    },
+    {
+     "at": 37650,
+     "say": {
+      "text": "Line number three of the storm.",
+      "pri": 2,
+      "key": "k6",
+      "ttlMs": 6110
+     }
+    },
+    {
+     "at": 38550,
+     "say": {
+      "text": "Line number four of the storm.",
+      "pri": 3,
+      "key": "k10",
+      "ttlMs": 7042
+     }
+    },
+    {
+     "at": 39120,
+     "say": {
+      "text": "Line number five of the storm.",
+      "pri": 2,
+      "key": "k9",
+      "ttlMs": 7594
+     }
+    },
+    {
+     "at": 39290,
+     "say": {
+      "text": "Line number six of the storm.",
+      "pri": 2,
+      "key": "k11",
+      "ttlMs": 2504
+     }
+    },
+    {
+     "at": 39630,
+     "say": {
+      "text": "Line number seven of the storm.",
+      "pri": 2,
+      "key": "k10",
+      "ttlMs": 8979
+     }
+    },
+    {
+     "at": 40160,
+     "say": {
+      "text": "Line number eight of the storm.",
+      "pri": 0,
+      "key": "k8",
+      "ttlMs": 9972
+     }
+    },
+    {
+     "at": 41570,
+     "say": {
+      "text": "Line number nine of the storm.",
+      "pri": 3,
+      "key": "k5",
+      "ttlMs": 3989
+     }
+    },
+    {
+     "at": 42050,
+     "say": {
+      "text": "Line number ten of the storm.",
+      "pri": 1,
+      "key": "k7",
+      "ttlMs": 5065
+     }
+    }
+   ],
+   "until": 62750,
+   "expect": {
+    "spoken": [
+     {
+      "at": 10,
+      "text": "Line number one of the storm.",
+      "pri": 0,
+      "end": 2050,
+      "cut": false
+     },
+     {
+      "at": 2400,
+      "text": "Line number three of the storm.",
+      "pri": 0,
+      "end": 4560,
+      "cut": false
+     },
+     {
+      "at": 4910,
+      "text": "Line number six of the storm.",
+      "pri": 0,
+      "end": 6950,
+      "cut": false
+     },
+     {
+      "at": 7300,
+      "text": "Line number four of the storm.",
+      "pri": 1,
+      "end": 9400,
+      "cut": false
+     },
+     {
+      "at": 9750,
+      "text": "Line number five of the storm.",
+      "pri": 1,
+      "end": 10290,
+      "cut": true
+     },
+     {
+      "at": 10640,
+      "text": "Line number seven of the storm.",
+      "pri": 0,
+      "end": 12800,
+      "cut": false
+     },
+     {
+      "at": 13150,
+      "text": "Line number nine of the storm.",
+      "pri": 0,
+      "end": 15250,
+      "cut": false
+     },
+     {
+      "at": 15600,
+      "text": "Line number two of the storm.",
+      "pri": 1,
+      "end": 17640,
+      "cut": false
+     },
+     {
+      "at": 17990,
+      "text": "Line number seven of the storm.",
+      "pri": 1,
+      "end": 19580,
+      "cut": true
+     },
+     {
+      "at": 19930,
+      "text": "Line number one of the storm.",
+      "pri": 0,
+      "end": 21970,
+      "cut": false
+     },
+     {
+      "at": 22320,
+      "text": "Line number five of the storm.",
+      "pri": 1,
+      "end": 24420,
+      "cut": false
+     },
+     {
+      "at": 24770,
+      "text": "Line number seven of the storm.",
+      "pri": 1,
+      "end": 26930,
+      "cut": false
+     },
+     {
+      "at": 27280,
+      "text": "Line number six of the storm.",
+      "pri": 2,
+      "end": 29320,
+      "cut": false
+     },
+     {
+      "at": 29670,
+      "text": "Line number eight of the storm.",
+      "pri": 2,
+      "end": 31090,
+      "cut": true
+     },
+     {
+      "at": 31440,
+      "text": "Line number four of the storm.",
+      "pri": 0,
+      "end": 33540,
+      "cut": false
+     },
+     {
+      "at": 33890,
+      "text": "Line number six of the storm.",
+      "pri": 0,
+      "end": 35930,
+      "cut": false
+     },
+     {
+      "at": 36280,
+      "text": "Line number nine of the storm.",
+      "pri": 1,
+      "end": 38380,
+      "cut": false
+     },
+     {
+      "at": 38730,
+      "text": "Line number two of the storm.",
+      "pri": 3,
+      "end": 40170,
+      "cut": true
+     },
+     {
+      "at": 40520,
+      "text": "Line number eight of the storm.",
+      "pri": 0,
+      "end": 42680,
+      "cut": false
+     },
+     {
+      "at": 43030,
+      "text": "Line number ten of the storm.",
+      "pri": 1,
+      "end": 45070,
+      "cut": false
+     },
+     {
+      "at": 45420,
+      "text": "Line number seven of the storm.",
+      "pri": 2,
+      "end": 47580,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     false,
+     true,
+     true,
+     false,
+     true,
+     false,
+     true,
+     true,
+     false,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     false,
+     true,
+     true,
+     false,
+     true,
+     false,
+     true,
+     false,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     false,
+     true,
+     false,
+     false,
+     false,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     false,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Line number two of the storm.",
+     "Line number seven of the storm.",
+     "Line number eight of the storm.",
+     "Line number nine of the storm.",
+     "Line number one of the storm.",
+     "Line number two of the storm.",
+     "Line number four of the storm.",
+     "Line number six of the storm.",
+     "Line number three of the storm.",
+     "Line number six of the storm.",
+     "Line number nine of the storm.",
+     "Line number three of the storm.",
+     "Line number four of the storm.",
+     "Line number ten of the storm.",
+     "Line number five of the storm.",
+     "Line number seven of the storm.",
+     "Line number eight of the storm.",
+     "Line number ten of the storm.",
+     "Line number one of the storm.",
+     "Line number four of the storm.",
+     "Line number five of the storm.",
+     "Line number six of the storm.",
+     "Line number nine of the storm."
+    ],
+    "cancels": 4,
+    "overlaps": 0,
+    "updates": [],
+    "probes": []
+   }
+  },
+  {
+   "name": "update: an elimination, its hype, then a move",
+   "why": "update() is called with each new state (prev is the state of the update step before). The elimination call carries the count; its hype follows; the move line waits its turn.",
+   "steps": [
+    {
+     "at": 100000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 100000
+        },
+        {
+         "id": "e2",
+         "team": "them",
+         "x": 40,
+         "y": -55.5,
+         "spot": "their D1",
+         "seenAt": 100000
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 101000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 4
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 100000
+        },
+        {
+         "id": "e2",
+         "team": "them",
+         "x": 40,
+         "y": -55.5,
+         "spot": "their D1",
+         "seenAt": 100000,
+         "out": true,
+         "outAt": 101000
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 102500,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 4
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -15,
+         "spot": "their S2",
+         "seenAt": 102500
+        },
+        {
+         "id": "e2",
+         "team": "them",
+         "x": 40,
+         "y": -55.5,
+         "spot": "their D1",
+         "seenAt": 100000,
+         "out": true,
+         "outAt": 101000
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    }
+   ],
+   "until": 115000,
+   "start": 100000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 101010,
+      "text": "Enemy down on the dorito side. You are up, five on four.",
+      "pri": 2,
+      "end": 104670,
+      "cut": false
+     },
+     {
+      "at": 105020,
+      "text": "Their snake two, enemy moved up.",
+      "pri": 2,
+      "end": 107240,
+      "cut": false
+     },
+     {
+      "at": 107590,
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "end": 109750,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [
+     [],
+     [
+      "enemy_down: Enemy down on the dorito side. You are up, five on four.",
+      "hype_kill: Good hit. Keep the pressure on."
+     ],
+     [
+      "enemy_up: Their snake two, enemy moved up."
+     ]
+    ],
+    "probes": []
+   }
+  },
+  {
+   "name": "update: five enemies marked a second apart",
+   "why": "Faster than they can be said: the first is named, those that had to wait are said together by side, nobody is left out.",
+   "steps": [
+    {
+     "at": 100000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": null,
+       "players": [],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 100100,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e0",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 100100
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 101100,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e0",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 100100
+        },
+        {
+         "id": "e1",
+         "team": "them",
+         "x": 40,
+         "y": -55.5,
+         "spot": "their D1",
+         "seenAt": 101100
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 102100,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e0",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 100100
+        },
+        {
+         "id": "e1",
+         "team": "them",
+         "x": 40,
+         "y": -55.5,
+         "spot": "their D1",
+         "seenAt": 101100
+        },
+        {
+         "id": "e2",
+         "team": "them",
+         "x": 46,
+         "y": -35.5,
+         "spot": "their D2",
+         "seenAt": 102100
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 103100,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e0",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 100100
+        },
+        {
+         "id": "e1",
+         "team": "them",
+         "x": 40,
+         "y": -55.5,
+         "spot": "their D1",
+         "seenAt": 101100
+        },
+        {
+         "id": "e2",
+         "team": "them",
+         "x": 46,
+         "y": -35.5,
+         "spot": "their D2",
+         "seenAt": 102100
+        },
+        {
+         "id": "e3",
+         "team": "them",
+         "x": 0,
+         "y": -62.5,
+         "spot": "their HOME",
+         "seenAt": 103100
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 104100,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e0",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 100100
+        },
+        {
+         "id": "e1",
+         "team": "them",
+         "x": 40,
+         "y": -55.5,
+         "spot": "their D1",
+         "seenAt": 101100
+        },
+        {
+         "id": "e2",
+         "team": "them",
+         "x": 46,
+         "y": -35.5,
+         "spot": "their D2",
+         "seenAt": 102100
+        },
+        {
+         "id": "e3",
+         "team": "them",
+         "x": 0,
+         "y": -62.5,
+         "spot": "their HOME",
+         "seenAt": 103100
+        },
+        {
+         "id": "e4",
+         "team": "them",
+         "x": -36,
+         "y": -57,
+         "spot": "their SC",
+         "seenAt": 104100
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    }
+   ],
+   "until": 116000,
+   "start": 100000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 100500,
+      "text": "Their snake one, enemy seen.",
+      "pri": 2,
+      "end": 102480,
+      "cut": false
+     },
+     {
+      "at": 102830,
+      "text": "Two enemies seen, two dorito side.",
+      "pri": 2,
+      "end": 105170,
+      "cut": false
+     },
+     {
+      "at": 105520,
+      "text": "Two enemies spotted, one snake side, one center.",
+      "pri": 2,
+      "end": 108700,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "dropped": [
+     "Their dorito one, enemy spotted.",
+     "Their dorito two, enemy seen.",
+     "Their home, enemy spotted.",
+     "Their snake corner, enemy seen."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [
+     [],
+     [
+      "enemy_seen: Their snake one, enemy seen."
+     ],
+     [
+      "enemy_seen: Their dorito one, enemy spotted."
+     ],
+     [
+      "enemy_seen: Their dorito two, enemy seen."
+     ],
+     [
+      "enemy_seen: Their home, enemy spotted."
+     ],
+     [
+      "enemy_seen: Their snake corner, enemy seen."
+     ]
+    ],
+    "probes": []
+   }
+  },
+  {
+   "name": "update: a \"no eyes\" line taken back",
+   "why": "A \"no eyes\" line still waiting (an answer is being spoken) when that enemy is seen again is taken back, not said late.",
+   "steps": [
+    {
+     "at": 100000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 4,
+        "them": 3
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 80050
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 100000,
+     "say": {
+      "text": "A long answer that keeps the speaker busy for a few seconds.",
+      "pri": 1,
+      "key": null,
+      "ttlMs": 9000
+     }
+    },
+    {
+     "at": 100300,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 4,
+        "them": 3
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 80050
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    },
+    {
+     "at": 101300,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 4,
+        "them": 3
+       },
+       "point": null,
+       "me": null,
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -25,
+         "spot": "their S1",
+         "seenAt": 101300
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true
+      }
+     }
+    }
+   ],
+   "until": 112000,
+   "start": 100000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 100010,
+      "text": "A long answer that keeps the speaker busy for a few seconds.",
+      "pri": 1,
+      "end": 103910,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true
+    ],
+    "dropped": [
+     "No eyes on their snake one. Twenty seconds. Assume still there."
+    ],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [
+     [],
+     [
+      "enemy_lost: No eyes on their snake one. Twenty seconds. Assume still there."
+     ],
+     []
+    ],
+    "probes": []
+   }
+  },
+  {
+   "name": "update: an open lane on a map never measured",
+   "why": "ctx.mapped false: the open lane and the bunker to take are said as what the map says. The first update() after opening says nothing; the next one calls the lane.",
+   "steps": [
+    {
+     "at": 100000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": {
+        "x": 46,
+        "y": 35.5,
+        "spot": "D2"
+       },
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -15,
+         "spot": "their S2",
+         "seenAt": 100000
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true,
+       "threat": {
+        "lanes": [
+         {
+          "spot": "their S2",
+          "fresh": true,
+          "ageSec": 0
+         }
+        ],
+        "alarm": "their S2",
+        "cover": "D1"
+       },
+       "mapped": false
+      }
+     }
+    },
+    {
+     "at": 100100,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 5,
+        "them": 5
+       },
+       "point": null,
+       "me": {
+        "x": 46,
+        "y": 35.5,
+        "spot": "D2"
+       },
+       "players": [
+        {
+         "id": "e1",
+         "team": "them",
+         "x": -51.4,
+         "y": -15,
+         "spot": "their S2",
+         "seenAt": 100000
+        }
+       ],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "ctx": {
+       "spotterOn": true,
+       "threat": {
+        "lanes": [
+         {
+          "spot": "their S2",
+          "fresh": true,
+          "ageSec": 0
+         }
+        ],
+        "alarm": "their S2",
+        "cover": "D1"
+       },
+       "mapped": false
+      }
+     }
+    }
+   ],
+   "until": 108000,
+   "start": 100000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 100110,
+      "text": "Their snake two, map shows a lane on you. Try dorito one.",
+      "pri": 0,
+      "end": 103830,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [
+     [],
+     [
+      "lane_cover_map: Their snake two, map shows a lane on you. Try dorito one."
+     ]
+    ],
+    "probes": []
+   }
+  },
+  {
+   "name": "update: the wording follows what was heard",
+   "why": "Three eliminations 30 s apart. The hype of the second is never queued (queue: 1 lines). The hype he hears third is not the wording he heard first, because the wording picked for the dropped one does not count.",
+   "steps": [
+    {
+     "at": 100000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 9,
+        "them": 9
+       },
+       "point": null,
+       "me": null,
+       "players": [],
+       "shot": null,
+       "uavUntil": 0
+      }
+     }
+    },
+    {
+     "at": 130000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 9,
+        "them": 8
+       },
+       "point": null,
+       "me": null,
+       "players": [],
+       "shot": null,
+       "uavUntil": 0
+      }
+     }
+    },
+    {
+     "at": 160000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 9,
+        "them": 7
+       },
+       "point": null,
+       "me": null,
+       "players": [],
+       "shot": null,
+       "uavUntil": 0
+      },
+      "queue": 1
+     }
+    },
+    {
+     "at": 190000,
+     "update": {
+      "cur": {
+       "alive": {
+        "us": 9,
+        "them": 6
+       },
+       "point": null,
+       "me": null,
+       "players": [],
+       "shot": null,
+       "uavUntil": 0
+      }
+     }
+    }
+   ],
+   "until": 220000,
+   "start": 100000,
+   "expect": {
+    "spoken": [
+     {
+      "at": 130010,
+      "text": "They lost one. You are up, nine on eight.",
+      "pri": 2,
+      "end": 132770,
+      "cut": false
+     },
+     {
+      "at": 133120,
+      "text": "Good hit. Keep the pressure on.",
+      "pri": 3,
+      "end": 135280,
+      "cut": false
+     },
+     {
+      "at": 160010,
+      "text": "One enemy down. That leaves seven.",
+      "pri": 2,
+      "end": 162350,
+      "cut": false
+     },
+     {
+      "at": 190010,
+      "text": "They lost one. That leaves six.",
+      "pri": 2,
+      "end": 192170,
+      "cut": false
+     },
+     {
+      "at": 192520,
+      "text": "That's how it's done. Stay on them.",
+      "pri": 3,
+      "end": 194920,
+      "cut": false
+     }
+    ],
+    "accepted": [
+     true,
+     true,
+     true,
+     true,
+     true
+    ],
+    "dropped": [],
+    "cancels": 0,
+    "overlaps": 0,
+    "updates": [
+     [],
+     [
+      "enemy_counted: They lost one. You are up, nine on eight.",
+      "hype_kill: Good hit. Keep the pressure on."
+     ],
+     [
+      "enemy_counted: One enemy down. That leaves seven.",
+      "hype_kill: That's how it's done. Stay on them."
+     ],
+     [
+      "enemy_counted: They lost one. That leaves six.",
+      "hype_kill: Good hit. Keep the pressure on."
+     ]
+    ],
+    "probes": []
+   }
+  }
+ ]
+}

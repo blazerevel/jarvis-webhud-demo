@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="data:,">
+<title>Walk the field</title>
+<style>
+/* A page for bright sun and one thumb: white ground, black ink, one loud colour (survey yellow) that only ever means
+   "your thumb goes here". Nothing is said by colour alone: every state also has words and a shape. */
+:root{--paper:#fff;--ink:#000;--go:#FFD400;--you:#0A4FD6;--stop:#D40F2C;--rule:3px solid #000}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--paper);color:var(--ink);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;
+  font-family:ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN","Arial Rounded MT Bold",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-variant-numeric:tabular-nums;font-size:17px;line-height:1.35}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+h1,h2,p,ol{margin:0}
+[hidden]{display:none!important}
+#app{height:100%;height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+
+/* status strip */
+#bar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border-bottom:var(--rule);min-height:46px}
+#fieldBtn{background:var(--ink);color:var(--paper);font-weight:800;letter-spacing:.04em;border-radius:8px;padding:5px 12px;min-height:34px}
+#gps{display:flex;align-items:center;gap:8px;font-weight:800}
+#gps svg{width:18px;height:18px;flex:none}
+#gps[data-l=poor]{color:var(--stop)}
+#gpsFt{font-weight:600}
+
+/* screens */
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+.pad{padding:16px 16px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;gap:16px}
+.pad>*{flex:none}
+.big{font-size:34px;line-height:1.05;font-weight:900;letter-spacing:-.01em}
+.lead{font-size:21px;line-height:1.3}
+.note{border:var(--rule);border-radius:14px;padding:12px 14px;font-weight:700}
+.fine{font-size:15px}
+.steps{padding-left:26px;display:flex;flex-direction:column;gap:6px}
+.steps li::marker{font-weight:900}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick button{border:var(--rule);border-radius:14px;min-height:64px;font-size:27px;font-weight:900;letter-spacing:.03em}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.go{display:block;width:100%;background:var(--go);border:var(--rule);border-radius:16px;min-height:68px;padding:10px 14px;font-size:24px;font-weight:900;text-align:center;color:var(--ink);text-decoration:none}
+.go.ink{background:var(--ink);color:var(--paper)}
+.plain{display:block;width:100%;border:var(--rule);border-radius:14px;min-height:56px;padding:8px 12px;font-size:18px;font-weight:800;text-align:center;color:var(--ink);text-decoration:none;background:var(--paper)}
+.link{font-weight:800;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 4px}
+
+/* walking */
+#step{flex:none;display:flex;gap:12px;padding:10px 12px 8px;align-items:flex-start}
+#stepNo{flex:none;min-width:52px;height:52px;padding:0 8px;border-radius:12px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:900}
+#stepTitle{font-size:25px;line-height:1.1;font-weight:900}
+#stepText{margin-top:3px;font-size:16px;line-height:1.3}
+#mapWrap{flex:1;min-height:120px;position:relative;margin:0 12px}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+#warn{position:absolute;left:0;right:0;top:0;background:var(--stop);color:#fff;font-weight:800;font-size:17px;line-height:1.25;padding:9px 12px;border-radius:10px}
+#draft{flex:none;padding:4px 12px 6px;font-size:14px;font-weight:800;text-align:center}
+#act{flex:none;background:var(--go);border-top:var(--rule);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+#types{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.type{background:var(--paper);border:2.5px solid var(--ink);border-radius:12px;min-height:72px;padding:5px 2px 4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:14px;line-height:1.05;font-weight:800}
+.type svg{width:34px;height:26px;flex:none}
+.type:active{background:var(--ink);color:var(--paper)}
+.type:active svg *{fill:var(--paper);stroke:var(--paper)}
+#mark{background:var(--ink);color:var(--paper);border-radius:16px;min-height:72px;font-size:26px;font-weight:900}
+#mark:disabled{opacity:.45}
+#row{display:flex;flex-wrap:wrap;gap:8px}
+#row button{flex:1 1 30%;background:var(--paper);border:2.5px solid var(--ink);border-radius:12px;min-height:48px;padding:4px 6px;font-size:15px;line-height:1.1;font-weight:800}
+#row button:disabled{opacity:.4}
+#voiceBtn[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+
+/* holding still: the whole screen is the button */
+#hold{background:var(--go);padding:24px 20px calc(20px + env(safe-area-inset-bottom));justify-content:center;gap:18px;text-align:center}
+#holdWhat{font-size:27px;font-weight:800}
+#hold h1{font-size:60px;line-height:1;font-weight:900;letter-spacing:-.02em}
+#track{height:34px;border:var(--rule);border-radius:10px;background:var(--paper);overflow:hidden}
+#fill{height:100%;width:0;background:var(--ink)}
+#holdWhy{font-size:21px;font-weight:800;min-height:28px}
+#holdCancel{align-self:center;margin-top:10px}
+
+/* report */
+#grade{border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:14px;border:var(--rule)}
+#grade[data-g=GOOD]{background:var(--ink);color:var(--paper)}
+#grade[data-g=CHECK]{background:var(--go)}
+#grade[data-g=POOR]{background:var(--stop);color:var(--paper);border-color:var(--stop)}
+#grade svg{width:44px;height:44px;flex:none}
+#gradeWord{font-size:48px;line-height:1;font-weight:900;letter-spacing:.01em}
+#reason{font-size:21px;line-height:1.3;font-weight:700}
+#repMap{position:relative;height:300px}
+#repMap canvas{position:absolute;inset:0;width:100%;height:100%}
+.facts{border-top:var(--rule)}
+.facts div{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1.5px solid var(--ink)}
+.facts span:last-child{font-weight:800;text-align:right}
+#list{display:flex;flex-direction:column}
+#list button{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1.5px solid var(--ink);text-align:left;padding:4px 0}
+#list b{flex:none;width:34px;height:34px;border-radius:8px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center}
+#list span{flex:1}
+#list em{font-style:normal;font-weight:800;white-space:nowrap}
+#list i{font-style:normal;font-weight:800;color:var(--stop)}
+h2{font-size:21px;font-weight:900}
+#afterSave{display:flex;flex-direction:column;gap:16px}
+
+/* bunker sheet and toast */
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+#sheetIn{background:var(--paper);width:100%;max-width:520px;border-top:var(--rule);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-height:92%;overflow-y:auto}
+#sheetTypes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#toast{position:fixed;left:12px;right:12px;bottom:16px;max-width:496px;margin:0 auto;background:var(--ink);color:var(--paper);border:2.5px solid var(--paper);border-radius:12px;padding:10px 14px;font-weight:800;text-align:center;z-index:6;pointer-events:none}
+@media (max-height:640px){#stepText{font-size:15px}.type{min-height:62px}#mark{min-height:60px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="fieldBtn" aria-label="Field. Tap to go back to the first screen.">FIELD</button>
+    <div id="gps" role="status" data-l="none"><svg viewBox="0 0 18 18" aria-hidden="true"><g id="gpsMark"></g></svg><span id="gpsWord">No GPS</span><span id="gpsFt"></span></div>
+  </header>
+
+  <main id="start" class="screen pad">
+    <h1 class="big">Walk the field</h1>
+    <p class="lead">Stand at each bunker with this phone and it draws the map. Your half is enough: the other half is its mirror.</p>
+    <div class="pick" id="pick" role="group" aria-label="Which field"></div>
+    <p class="note">This makes a GPS draft. A phone's GPS is good to a few feet at best, so check the map against the real field before you trust it.</p>
+    <ol class="steps">
+      <li>Stand on your base.</li>
+      <li>Walk to their base.</li>
+      <li>Step to the snake-side edge of the field.</li>
+      <li>Stand behind each bunker on the 50 and tap what it is.</li>
+      <li>Do the same for every bunker on your half.</li>
+      <li>Walk back to your base. Then walk it all once more: that is how it knows if GPS was steady.</li>
+    </ol>
+    <button class="go" id="begin">Start walking</button>
+    <button class="plain" id="resume" hidden>Carry on with the walk you started</button>
+    <p class="fine" id="tips">Hold the phone at your chest, the same way at every stop, and keep this page on screen. About 6 minutes a pass.</p>
+    <p class="fine">Your location stays on this phone. Only the finished map, in feet, is saved to the team server.</p>
+    <p class="fine" id="awake"></p>
+  </main>
+
+  <section id="walk" class="screen" hidden>
+    <div id="step"><b id="stepNo">1</b><div><h1 id="stepTitle"></h1><p id="stepText"></p></div></div>
+    <div id="mapWrap"><canvas id="map" tabindex="0" aria-label="Map of the field so far. Your half is at the bottom. Tap a bunker to change it."></canvas><p id="warn" hidden role="alert"></p></div>
+    <p id="draft">GPS draft. Check it against the real field before you trust it.</p>
+    <div id="act">
+      <div id="types" role="group" aria-label="What is this bunker?"></div>
+      <button id="mark">Mark this spot</button>
+      <div id="row">
+        <button id="undo">Undo</button>
+        <button id="voiceBtn" aria-pressed="false" hidden>Voice off</button>
+        <button id="next"></button>
+        <button id="endPass" hidden>End this pass</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="hold" class="screen" hidden role="alert">
+    <p id="holdWhat"></p>
+    <h1>Hold still</h1>
+    <div id="track"><div id="fill"></div></div>
+    <p id="holdWhy"></p>
+    <button class="link" id="holdCancel">Cancel</button>
+  </section>
+
+  <section id="report" class="screen pad" hidden>
+    <div id="grade" data-g="CHECK"><svg viewBox="0 0 44 44" aria-hidden="true"><g id="gradeMark"></g></svg><span id="gradeWord">CHECK</span></div>
+    <p id="reason"></p>
+    <p class="note">GPS draft. Check it against the real field before you trust it.</p>
+    <div id="repMap"><canvas id="map2" tabindex="0" aria-label="The map. Rings show how far off each bunker could be. Tap a bunker to change it."></canvas></div>
+    <p class="fine">Yellow: where you stood. Dashed: the mirror copy. Blue ring: how far off that bunker could be.</p>
+    <div class="facts" id="facts"></div>
+    <div id="notes" class="fine"></div>
+    <button class="go" id="again">Walk it again</button>
+    <button class="go" id="save">Save</button>
+    <div id="afterSave" hidden>
+      <a class="plain" id="toEditor" href="editor">Fix it by eye in the editor</a>
+      <a class="plain" id="toHud" href="hud">Open the HUD</a>
+      <button class="plain" id="restore" hidden>Put the old map back</button>
+    </div>
+    <button class="plain" id="addMore">Add a bunker you missed</button>
+    <button class="plain" id="flip">Flip left and right</button>
+    <h2>Field marks and bunkers</h2>
+    <div id="list"></div>
+    <button class="plain" id="undo2">Undo</button>
+    <button class="link" id="startOver">Throw this walk away and start over</button>
+  </section>
+</div>
+
+<div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div id="sheetIn">
+    <h2 id="sheetTitle"></h2>
+    <p class="fine" id="sheetInfo"></p>
+    <button class="go" id="shRewalk">Walk to it and mark it again</button>
+    <div id="sheetTypes" role="group" aria-label="Change what it is"></div>
+    <button class="plain" id="shMid"></button>
+    <button class="plain" id="shTurn">Turn it a quarter</button>
+    <button class="plain" id="shDel">Delete it</button>
+    <button class="plain" id="shClose">Close</button>
+  </div>
+</div>
+<div id="toast" hidden role="status"></div>
+
+<script src="field.js"></script>
+<script src="walkmap.js"></script>
+<script>
+(function () {
+  'use strict';
+  var F = window.FIELD, W = window.WALKMAP, $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search);
+  function clean(v) { return String(v || '').replace(/[^\w-]/g, '').slice(0, 32); }
+  var FIELDS = [['MAUI', 'maui'], ['SUNOL', 'sunol']];
+  if (clean(qs.get('room'))) FIELDS = [[clean(qs.get('room')).toUpperCase().slice(0, 12), clean(qs.get('room'))]];      // ?room= overrides the two fields
+  var HOLD = Math.max(300, Math.min(15000, (Number(qs.get('hold')) || W.CFG.holdMs / 1000) * 1000));                      // ?hold=6 for longer holds
+  var SETTLE = qs.get('settle') === null ? W.CFG.settleMs : Math.max(0, Math.min(3000, Number(qs.get('settle')) || 0));
+  var ORDER = ['snake', 'dorito', 'can', 'temple', 'brick', 'mdorito', 'cake', 'tree', 'gbrick', 'maya'];
+  var SHORT = { snake: 'Snake', dorito: 'Dorito', can: 'Can', temple: 'Temple', brick: 'Brick', mdorito: 'Big dorito', cake: 'Cake', tree: 'Tree', gbrick: 'Big brick', maya: 'Maya' };
+  var SAY = { snake: 'snake beam', dorito: 'dorito', can: 'can', temple: 'temple', brick: 'brick', mdorito: 'big dorito', cake: 'cake', tree: 'tree', gbrick: 'big brick', maya: 'maya' };
+
+  var S = { view: 'start', field: null, room: null, walk: null, res: null, fixes: [], fix: null, hold: null, rewalk: null, sel: null,
+    voice: false, wake: null, saved: false, existing: null, before: null, geo: '', mute: 0, gpsAt: 0 };
+  function key() { return 'shud.walk.' + S.room; }
+  function layoutKey() { return 'shud.layout.' + S.room; }
+
+  // ---------- small UI helpers ----------
+  var toastT = null;
+  function toast(text, ms) {                               // sits just above the yellow band: it never covers a button or the step
+    var t = $('toast'); t.textContent = text; t.hidden = false;
+    t.style.bottom = (S.view === 'walk' ? $('act').offsetHeight + $('draft').offsetHeight + 8 : 16) + 'px';
+    clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, ms || 3200);
+  }
+  var audio = null;
+  function beep(freq, at, len) {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      var o = audio.createOscillator(), g = audio.createGain(), t0 = audio.currentTime + (at || 0);
+      o.frequency.value = freq; g.gain.setValueAtTime(0.25, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + (len || 0.12));
+      o.connect(g); g.connect(audio.destination); o.start(t0); o.stop(t0 + (len || 0.12) + 0.02);
+    } catch (_) {}
+  }
+  function say(text) {                                     // spoken back only while voice is on, so he need not look down
+    if (!S.voice || !window.speechSynthesis) return;
+    try { var u = new SpeechSynthesisUtterance(text); u.rate = 0.95; S.mute = Date.now() + 2500; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch (_) {}
+  }
+  function glyph(type) {                                   // the piece's real footprint, all to one scale
+    var fp = F.footprint({ type: type, x: 0, y: 0, rot: 0 }, false), k = 2.5, cx = 17, cy = 13;
+    if (fp.shape === 'circle') return '<svg viewBox="0 0 34 26" aria-hidden="true"><circle cx="17" cy="13" r="' + (fp.r * k) + '" fill="#000"/></svg>';
+    return '<svg viewBox="0 0 34 26" aria-hidden="true"><polygon fill="#000" points="' + fp.pts.map(function (q) { return (cx + q[0] * k).toFixed(1) + ',' + (cy + q[1] * k).toFixed(1); }).join(' ') + '"/></svg>';
+  }
+  function typeButtons(el, fn) {
+    ORDER.forEach(function (t) {
+      if (!F.TYPES[t]) return;
+      var b = document.createElement('button'); b.className = 'type'; b.dataset.type = t; b.innerHTML = glyph(t) + '<span>' + SHORT[t] + '</span>';
+      b.setAttribute('aria-label', F.TYPES[t].name); b.addEventListener('click', function () { fn(t); }); el.appendChild(b);
+    });
+  }
+
+  // ---------- GPS ----------
+  var MARKS = { good: '<circle cx="9" cy="9" r="7" fill="currentColor"/>', weak: '<path d="M9 1.5 17 16H1z" fill="currentColor"/>',
+    poor: '<rect x="1.5" y="1.5" width="15" height="15" fill="currentColor"/><path d="M5 5l8 8M13 5l-8 8" stroke="#fff" stroke-width="2.4"/>',
+    none: '<circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="2.5"/>' };
+  function gpsBadge() {
+    var a = W.accuracyWord(S.fix ? S.fix.acc : null, S.fix ? Date.now() - S.fix.t : 0), words = a.text;
+    if (a.level === 'none' && S.geo) words = S.geo;
+    if ($('gps').dataset.l !== a.level || $('gpsWord').textContent !== words) { $('gps').dataset.l = a.level; $('gpsMark').innerHTML = MARKS[a.level]; $('gpsWord').textContent = words; }
+    $('gpsFt').textContent = a.ft === null ? '' : '±' + a.ft + ' ft';
+    // too poor to trust: say so in plain words, right where he is looking
+    var warn = a.level === 'poor' ? 'GPS is too weak to trust right now (±' + a.ft + ' ft). Stand in the open and wait before you mark anything.'
+      : a.level === 'weak' ? 'GPS is weak (±' + a.ft + ' ft). Anything you mark now will be rough.'
+      : a.level === 'none' && S.walk && Date.now() - S.gpsAt > 8000 ? (S.geo === 'Location is blocked' ? 'This page is not allowed to use your location. Allow Location for this site, then reload.' : 'No GPS. Check that Location is on for this page.') : '';
+    if ($('warn').textContent !== warn) $('warn').textContent = warn;
+    $('warn').hidden = !warn;
+    return a;
+  }
+  function onFix(pos) {
+    var c = pos && pos.coords; if (!c || !isFinite(c.latitude) || !isFinite(c.longitude)) return;
+    var f = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: Date.now() }, last = S.fixes[S.fixes.length - 1];
+    if (last && f.t - last.t < 150 && last.lat === f.lat && last.lon === f.lon) return;               // the watch and the poll both delivered it
+    S.fix = f; S.geo = ''; S.fixes.push(f);
+    while (S.fixes.length && f.t - S.fixes[0].t > 90000) S.fixes.shift();
+    if (S.walk && !S.walk.origin) S.walk.origin = { lat: f.lat, lon: f.lon };
+    gpsBadge();
+    if (S.view === 'walk' && !S.hold) { $('mark').disabled = false; draw(); }
+  }
+  function onGeoErr(e) {
+    S.geo = e && e.code === 1 ? 'Location is blocked' : 'No GPS';
+    if (e && e.code === 1) S.gpsAt = 0;
+    gpsBadge();
+  }
+  var watchId = null, GEO = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
+  function startGps() {
+    if (!navigator.geolocation) { S.geo = 'No GPS on this device'; gpsBadge(); return; }
+    if (watchId === null) { S.gpsAt = Date.now(); watchId = navigator.geolocation.watchPosition(onFix, onGeoErr, GEO); }
+  }
+  function wakeUp() {                                      // keep the screen on while he walks
+    if (!navigator.wakeLock || S.wake) return;
+    navigator.wakeLock.request('screen').then(function (w) { S.wake = w; w.addEventListener('release', function () { S.wake = null; }); }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && S.view !== 'start') wakeUp(); });
+  setInterval(function () { if (S.view !== 'start') gpsBadge(); }, 1000);
+
+  // ---------- the walk ----------
+  function persist() { try { localStorage.setItem(key(), JSON.stringify(S.walk)); } catch (_) {} }
+  function layoutName() { var d = new Date(S.walk.createdAt || Date.now()); return S.field + ' · GPS draft ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+  function solve() {
+    S.res = W.solve(S.walk, { F: F, name: layoutName(), width: S.existing ? S.existing.width : undefined });
+    F.load(S.res.ok ? S.res.layout : { name: S.field, width: S.existing ? S.existing.width : 120, length: S.existing ? S.existing.length : 150, pieces: [] });
+  }
+  function changed(w) {
+    if (w === S.walk) return false;
+    S.walk = w; S.saved = false; persist(); solve();
+    S.view = S.rewalk ? 'walk' : (w.stage === 'review' ? 'report' : 'walk');
+    render(); return true;
+  }
+  function nums() { var m = {}; W.liveBunkers(S.walk).forEach(function (b, i) { m[b.id] = i + 1; }); return m; }
+  function nameOf(pt) {
+    if (pt === 'us') return 'your base'; if (pt === 'them') return 'their base'; if (pt === 'side') return 'the snake-side edge';
+    var b = W.bunkerOf(S.walk, pt); return b ? 'bunker ' + nums()[pt] + ', the ' + SAY[b.type] : 'the next point';
+  }
+  function ui() {                                          // what this step asks of him
+    var w = S.walk, st = w.stage, n = W.liveBunkers(w).length;
+    if (S.rewalk) return { no: '↻', title: 'Walk to ' + nameOf(S.rewalk), text: 'Stand where you stood before: an arm’s length behind it, in the middle. Then mark it.', mode: 'mark', next: 'Cancel' };
+    if (st === 'us') return { no: '1', title: 'Stand on your base', text: 'Middle of your start box, facing their base. Phone at your chest.', mode: 'mark' };
+    if (st === 'them') return { no: '2', title: 'Walk to their base', text: 'Stand in the middle of their start box.', mode: 'mark' };
+    if (st === 'side') return { no: '3', title: 'Step to the snake-side edge', text: 'Stand on the boundary on the snake side, anywhere along it. This sets the width and which side is which.', mode: 'mark', next: 'Skip the edge' };
+    if (st === 'mid') return { no: '4', title: 'Bunkers on the 50', text: 'Only the ones that sit on the centre line. Stand an arm’s length behind each, in the middle, on your side. Tap what it is.', mode: 'types', next: 'No more on the 50' };
+    if (st === 'half') return { no: '5', title: 'Bunkers on your half', text: 'Every bunker between the 50 and your base. Arm’s length behind each, in the middle. Snake beam: beside its middle, on the sideline side.', mode: 'types', next: n ? 'That’s every bunker' : 'There are none' };
+    if (st === 'close' || st === 'close2') return { no: '6', title: 'Walk back to your base', text: 'The same spot as step 1. This shows how far GPS wandered while you walked.', mode: 'mark', next: 'Skip' };
+    if (st === 'pass2') return { no: '2×', title: 'Again: ' + nameOf(w.queue[0]), text: 'Second pass, same order, ' + w.queue.length + ' to go. ' + (w.queue[0] === 'side' ? 'Anywhere along the edge will do.' : 'Stand exactly where you stood the first time.'), mode: 'mark', next: 'Skip this one', end: true };
+    return { no: '✓', title: 'Done', text: '', mode: 'none' };
+  }
+  function target() { return S.rewalk || (S.walk && S.walk.stage === 'pass2' ? S.walk.queue[0] : null); }
+
+  // ---------- holding still ----------
+  var holdT = null, pollT = null;
+  function startHold(info) {
+    if (S.hold || !S.walk) return;
+    if (S.rewalk) info = { rewalk: S.rewalk };
+    var u = ui(), what = info.type ? F.TYPES[info.type].name : u.title;
+    S.hold = { start: Date.now(), info: info, what: what }; S.view = 'hold';
+    $('holdWhat').textContent = what; $('fill').style.width = '0%'; $('holdWhy').textContent = '';
+    beep(660, 0, 0.09); say((info.type ? SAY[info.type] + '. ' : '') + 'Hold still.');
+    render();
+    holdT = setInterval(tick, 100);
+    pollT = setInterval(function () { if (navigator.geolocation) navigator.geolocation.getCurrentPosition(onFix, function () {}, GEO); }, 1000);     // some phones stop reporting when nothing moves
+  }
+  function endHold() { clearInterval(holdT); clearInterval(pollT); holdT = pollT = null; var h = S.hold; S.hold = null; return h; }
+  function tick() {
+    var h = S.hold; if (!h) return;
+    var now = Date.now(), el = now - h.start;
+    if (!S.walk.origin) {                                  // no fix has ever arrived
+      $('holdWhy').textContent = 'No GPS fix yet';
+      if (el > W.CFG.maxHoldMs) { endHold(); S.view = 'walk'; render(); toast('No GPS here. Check that Location is on for this page, then mark it again.', 6000); }
+      return;
+    }
+    var st = W.holdStatus(S.fixes, h.start, now, { origin: S.walk.origin, holdMs: HOLD, settleMs: SETTLE, sigma: S.res && S.res.ok ? S.res.report.fixScatterFt * W.FT : undefined });
+    $('fill').style.width = Math.round(st.progress * 100) + '%';
+    $('holdWhy').textContent = st.done ? '' : (st.extending ? st.why + ': keep still' : Math.max(1, Math.ceil((HOLD - el) / 1000)) + ' s');
+    if (!st.done) return;
+    endHold();
+    if (!st.ok || !st.stop.ok) { S.view = 'walk'; render(); beep(220, 0, 0.3); toast(st.stop && st.stop.why === 'poor' ? 'GPS is too weak here to mark this spot. Wait for it to settle, then try again.' : 'No GPS fix here. Check that Location is on for this page, then mark it again.', 6000); return; }
+    var was = S.rewalk, label = was ? nameOf(was) : (h.info.type ? SAY[h.info.type] : nameOf(target() || (S.walk.stage === 'them' ? 'them' : S.walk.stage === 'side' ? 'side' : 'us')));
+    S.rewalk = null;
+    var w = W.record(S.walk, st.stop, h.info);
+    if (w === S.walk) { S.view = 'walk'; render(); toast('That could not be added (40 bunkers is the limit).'); return; }
+    changed(w); beep(880, 0, 0.08); beep(1175, 0.11, 0.12); say('Got it.');
+    toast('Marked: ' + label + (st.stop.split ? '. GPS jumped about, so this one is shaky.' : ''));
+    askMid(w);
+  }
+  // A bunker filed under "your half" that came out touching the centre line is probably on the 50: ask once.
+  function askMid(w) {
+    var last = w.stops[w.stops.length - 1]; if (!last || !last.made || !S.res.ok) return;
+    var b = W.bunkerOf(w, last.pt), r = S.res.report.bunkers.filter(function (q) { return q.id === last.pt; })[0];
+    if (!b || b.mid || !r) return;
+    if (r.near50 && confirm('That one came out right on the centre line. Is it ON the 50?\n\nOK = yes, on the 50.  Cancel = no, it is on my half.')) changed(W.setMid(w, b.id, true));
+  }
+
+  // ---------- voice (off until he turns it on) ----------
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
+  function heard(text) {
+    if (S.hold || Date.now() < S.mute || S.view !== 'walk') return;
+    var v = W.parseVoice(text), u = ui();
+    if (!v) { toast('Heard “' + String(text).trim().slice(0, 24) + '”: not a bunker I know'); return; }
+    if (v.cmd === 'undo') doUndo();
+    else if (v.cmd === 'mark' && u.mode === 'mark') startHold({});
+    else if (v.type && u.mode === 'types') startHold({ type: v.type });
+  }
+  function voice(on) {
+    if (!SR) return;
+    if (on && !S.voice && !confirm('Voice uses the phone’s speech recognition. The browser may send what it hears to Apple or Google to recognise it. Turn voice on?')) return;
+    S.voice = on;
+    try {
+      if (on) {
+        rec = new SR(); rec.continuous = true; rec.interimResults = false; rec.lang = 'en-US';
+        rec.onresult = function (e) { var r = e.results[e.results.length - 1]; if (r && r.isFinal !== false && r[0]) heard(r[0].transcript); };
+        rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { S.voice = false; render(); toast('The microphone is blocked for this page.'); } };
+        rec.onend = function () { if (S.voice) try { rec.start(); } catch (_) {} };
+        rec.start(); toast('Voice on. Say “dorito”, “can”, “snake”… at a bunker, or “undo”.', 5000);
+      } else if (rec) { rec.onend = null; rec.stop(); rec = null; }
+    } catch (_) { S.voice = false; }
+    render();
+  }
+
+  // ---------- drawing ----------
+  function draw() {
+    var cv = S.view === 'report' ? $('map2') : $('map'); if (!cv.clientWidth || !cv.clientHeight) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 3), cw = cv.clientWidth, ch = cv.clientHeight, ctx = cv.getContext('2d'), M = 16;
+    if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+    var sc = Math.min((cw - 2 * M) / F.WIDTH, (ch - 2 * M) / F.LENGTH), ox = cw / 2, oy = ch / 2, Wd = F.WIDTH, Ln = F.LENGTH;
+    cv._v = { sc: sc, ox: ox, oy: oy };
+    function px(x, y) { return [ox + x * sc, oy + y * sc]; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+    var ok = S.res && S.res.ok, i, p, a;
+    // their half: light hatching says "this half is a copy"
+    ctx.save(); ctx.beginPath(); ctx.rect(ox - Wd / 2 * sc, oy - Ln / 2 * sc, Wd * sc, Ln / 2 * sc); ctx.clip();
+    ctx.strokeStyle = 'rgba(0,0,0,0.13)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (i = -ch; i < cw + ch; i += 9) { ctx.moveTo(i, 0); ctx.lineTo(i + ch, ch); }
+    ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.strokeRect(ox - Wd / 2 * sc, oy - Ln / 2 * sc, Wd * sc, Ln * sc);
+    ctx.lineWidth = 1.5; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.moveTo(ox - Wd / 2 * sc, oy); ctx.lineTo(ox + Wd / 2 * sc, oy); ctx.stroke(); ctx.setLineDash([]);
+    // bases
+    ctx.lineWidth = 3; var bw = Math.max(F.BASE.w * sc, 16), bd = Math.max(F.BASE.d * sc, 8);
+    ctx.strokeStyle = '#D40F2C'; ctx.strokeRect(ox - bw / 2, oy - Ln / 2 * sc - bd / 2, bw, bd);
+    ctx.strokeStyle = '#0A4FD6'; ctx.strokeRect(ox - bw / 2, oy + Ln / 2 * sc - bd / 2, bw, bd);
+    ctx.font = '800 12px ui-rounded, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#000';
+    ctx.fillText('their base', ox, oy - Ln / 2 * sc + bd / 2 + 9); ctx.fillText('your base', ox, oy + Ln / 2 * sc - bd / 2 - 9);
+    if (!ok) { ctx.font = '800 15px ui-rounded, system-ui, sans-serif'; ctx.fillText('The map appears once', ox, oy - 12); ctx.fillText('both bases are marked.', ox, oy + 8); }
+    // bunkers: footprints and mirroring come from field.js
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(sc, sc); ctx.lineJoin = 'round';
+    F.BUNKERS.forEach(function (b) {
+      F.path(ctx, b);
+      if (b.side === 'them') { ctx.fillStyle = '#fff'; ctx.fill(); ctx.setLineDash([3.2 / sc, 2.6 / sc]); ctx.lineWidth = 1.6 / sc; }
+      else { ctx.fillStyle = '#FFD400'; ctx.fill(); ctx.setLineDash([]); ctx.lineWidth = 2.2 / sc; }
+      ctx.strokeStyle = '#000'; ctx.stroke(); ctx.setLineDash([]);
+    });
+    ctx.restore();
+    if (ok) {
+      var rep = S.res.report, tg = target(), frame = S.res.frame;
+      rep.bunkers.forEach(function (b, k) {
+        p = px(b.x, b.y);
+        if (S.view === 'report') { ctx.strokeStyle = '#0A4FD6'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(3, b.r90 * sc), 0, 7); ctx.stroke(); }
+        if (b.id === tg || b.id === S.sel) { ctx.strokeStyle = '#0A4FD6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p[0], p[1], 15, 0, 7); ctx.stroke(); }
+        var lx = p[0] + (b.x < 0 ? 11 : -11), ly = p[1] + 11;
+        ctx.font = '900 12px ui-rounded, system-ui, sans-serif'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; ctx.strokeText(String(k + 1), lx, ly); ctx.fillStyle = '#000'; ctx.fillText(String(k + 1), lx, ly);
+      });
+      if (tg === 'them' || tg === 'side') { p = tg === 'them' ? px(0, -Ln / 2) : px(-Wd / 2, 0); ctx.strokeStyle = '#0A4FD6'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p[0], p[1], 15, 0, 7); ctx.stroke(); }
+      // where the phone thinks he is right now, with the phone's own ± as a ring
+      if (S.fix && S.walk.origin && Date.now() - S.fix.t < 6000) {
+        a = W.project(S.walk.origin, S.fix.lat, S.fix.lon); a = W.toField(frame, a.e, a.n); p = px(a.x, a.y);
+        if (p[0] > -20 && p[0] < cw + 20 && p[1] > -20 && p[1] < ch + 20) {
+          ctx.strokeStyle = '#0A4FD6'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(p[0], p[1], Math.min(S.fix.acc / W.FT * sc, 400), 0, 7); ctx.stroke();
+          ctx.fillStyle = '#0A4FD6'; ctx.beginPath(); ctx.arc(p[0], p[1], 6.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+      }
+    }
+  }
+  function pick(ev) {                                      // tap a bunker on the map
+    var cv = ev.currentTarget, v = cv._v, r = cv.getBoundingClientRect(); if (!v || !S.res || !S.res.ok || S.rewalk) return;
+    var x = ev.clientX - r.left, y = ev.clientY - r.top, best = null, bd = 26;
+    S.res.report.bunkers.forEach(function (b) { var d = Math.hypot(v.ox + b.x * v.sc - x, v.oy + b.y * v.sc - y); if (d < bd) { bd = d; best = b.id; } });
+    if (best) openSheet(best);
+  }
+
+  // ---------- render ----------
+  var GRADE = { GOOD: '<path d="M8 23l10 10L37 11" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>',
+    CHECK: '<path d="M22 6v20" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><circle cx="22" cy="36" r="4.2" fill="currentColor"/>',
+    POOR: '<path d="M9 9l26 26M35 9L9 35" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>' };
+  function fact(label, value) { return '<div><span>' + label + '</span><span>' + value + '</span></div>'; }
+  function render() {
+    ['start', 'walk', 'hold', 'report'].forEach(function (v) { $(v).hidden = S.view !== v; });
+    $('fieldBtn').textContent = S.field || FIELDS[0][0];
+    gpsBadge();
+    if (S.view === 'start') {
+      document.querySelectorAll('#pick button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.room === S.room)); });
+      var saved = null; try { saved = JSON.parse(localStorage.getItem(key()) || 'null'); } catch (_) {}
+      var has = saved && saved.v === 1 && saved.stops && saved.stops.length;
+      $('resume').hidden = !has; $('begin').textContent = has ? 'Start a new walk' : 'Start walking';
+      if (has) $('resume').textContent = 'Carry on with the walk you started (' + saved.stops.filter(function (s) { return !s.dead; }).length + ' stops)';
+      return;
+    }
+    if (S.view === 'walk') {
+      var u = ui();
+      $('stepNo').textContent = u.no; $('stepTitle').textContent = u.title; $('stepText').textContent = u.text;
+      $('types').hidden = u.mode !== 'types'; $('mark').hidden = u.mode !== 'mark'; $('mark').disabled = !S.fix;
+      $('next').hidden = !u.next; $('next').textContent = u.next || ''; $('endPass').hidden = !u.end;
+      var la = W.lastAction(S.walk); $('undo').disabled = !la || !!S.rewalk; $('undo').textContent = la ? 'Undo ' + (SAY[la] || la) : 'Undo';
+      $('voiceBtn').hidden = !SR; $('voiceBtn').setAttribute('aria-pressed', String(S.voice)); $('voiceBtn').textContent = S.voice ? 'Voice on' : 'Voice off';
+      draw(); return;
+    }
+    if (S.view === 'report') {
+      var r = S.res.ok ? S.res.report : null;
+      if (!r) { S.view = 'walk'; return render(); }
+      $('grade').dataset.g = r.grade; $('gradeWord').textContent = r.grade; $('gradeMark').innerHTML = GRADE[r.grade]; $('reason').textContent = r.reason;
+      var f = fact('Field', r.length + ' × ' + r.width + ' ft' + (r.widthRaw === null ? ' (width not measured)' : ''));
+      f += fact('Bunkers on your half', String(r.bunkers.length));
+      f += fact('A typical bunker is within', r.medianFt + ' ft');
+      f += fact('The least certain one is within', r.worstFt + ' ft');
+      if (r.closureFt !== null) f += fact('GPS wander, back at your base', r.closureFt + ' ft');
+      if (r.spreadMedFt !== null) f += fact('Two visits to one bunker landed', 'typically ' + r.spreadMedFt + ' ft apart, worst ' + r.spreadFt + ' ft');
+      f += fact('The phone rated its GPS at', '±' + r.accFt + ' ft');
+      f += fact('Snake side, seen from your base', r.sideKnown ? r.snakeSide : 'not known');
+      $('facts').innerHTML = f;
+      var notes = r.notes.slice();
+      r.pairs.forEach(function (p) { if (!p.sameType) notes.push('Bunkers ' + p.a + ' (' + SAY[p.ta] + ') and ' + p.b + ' (' + SAY[p.tb] + ') are ' + p.dist + ' ft apart, and GPS can only tell them apart to about ' + Math.round(2 * p.sigma) + ' ft: their order could be wrong.'); });
+      $('notes').textContent = notes.join(' ');
+      var good = r.grade === 'GOOD';
+      $('again').textContent = S.walk.pass > 1 ? 'Walk it once more' : 'Walk it again (about 6 minutes)'; $('again').className = good ? 'plain' : 'go';
+      $('save').textContent = S.saved ? 'Saved to ' + S.field : 'Save to ' + S.field; $('save').className = good ? 'go' : 'go ink'; $('save').disabled = S.saved;
+      $('afterSave').hidden = !S.saved; $('restore').hidden = !S.before;
+      $('toEditor').href = 'editor?room=' + encodeURIComponent(S.room); $('toHud').href = 'hud?room=' + encodeURIComponent(S.room);
+      $('undo2').textContent = W.lastAction(S.walk) ? 'Undo ' + (SAY[W.lastAction(S.walk)] || W.lastAction(S.walk)) : 'Undo';
+      var list = $('list'); list.innerHTML = '';
+      [['us', 'Your base'], ['them', 'Their base'], ['side', 'Snake-side edge']].forEach(function (m) {
+        var cnt = S.walk.stops.filter(function (q) { return q.pt === m[0] && !q.dead; }).length; if (!cnt && m[0] !== 'side') return;
+        var row = document.createElement('button'); row.dataset.pt = m[0];
+        row.innerHTML = '<b>' + (m[0] === 'us' ? 'U' : m[0] === 'them' ? 'T' : 'E') + '</b><span>' + m[1] + '</span><em>' + (cnt ? 'mark again' : 'not marked') + '</em>';
+        row.addEventListener('click', function () {
+          if (!cnt) { toast('The edge was skipped. Undo back to step 3 to mark it.'); return; }
+          S.rewalk = m[0]; S.view = 'walk'; render();
+        });
+        list.appendChild(row);
+      });
+      r.bunkers.forEach(function (b, k) {
+        var row = document.createElement('button'), flag = b.spread !== null && b.spread > 8 ? 'walk it again' : (b.shaky ? 'shaky' : '');
+        row.innerHTML = '<b>' + (k + 1) + '</b><span>' + F.TYPES[b.type].name + (b.mid ? ', on the 50' : '') + (flag ? ' <i>' + flag + '</i>' : '') + '</span><em>± ' + Math.round(b.r90) + ' ft</em>';
+        row.setAttribute('aria-label', 'Bunker ' + (k + 1) + ', ' + F.TYPES[b.type].name + ', within ' + Math.round(b.r90) + ' feet. Change it.');
+        row.addEventListener('click', function () { openSheet(b.id); }); list.appendChild(row);
+      });
+      draw();
+    }
+  }
+
+  // ---------- bunker sheet ----------
+  function openSheet(id) {
+    var b = W.bunkerOf(S.walk, id), r = S.res.report.bunkers.filter(function (q) { return q.id === id; })[0]; if (!b || !r) return;
+    S.sel = id;
+    $('sheetTitle').textContent = 'Bunker ' + nums()[id] + ': ' + F.TYPES[b.type].name;
+    $('sheetInfo').textContent = 'Within about ' + Math.round(r.r90) + ' ft. Marked ' + (r.stops === 1 ? 'once' : r.stops + ' times') + (r.spread !== null ? ', ' + r.spread + ' ft apart' : '') + (r.moved > 0.7 ? '. Moved ' + r.moved + ' ft so it does not overlap' : '') + '.';
+    $('shMid').textContent = b.mid ? 'It is on the 50: move it to your half' : 'It is on your half: put it on the 50';
+    document.querySelectorAll('#sheetTypes .type').forEach(function (el) { el.style.background = el.dataset.type === b.type ? '#000' : ''; el.style.color = el.dataset.type === b.type ? '#fff' : ''; el.querySelectorAll('svg *').forEach(function (g) { g.setAttribute('fill', el.dataset.type === b.type ? '#fff' : '#000'); }); });
+    $('sheet').hidden = false; draw();
+  }
+  function closeSheet() { $('sheet').hidden = true; S.sel = null; draw(); }
+  function doUndo() { if (S.rewalk || S.hold) return; var w = W.undo(S.walk); if (changed(w)) toast('Undone'); }
+
+  // ---------- wiring ----------
+  FIELDS.forEach(function (f) {
+    var b = document.createElement('button'); b.textContent = f[0]; b.dataset.room = f[1];
+    b.addEventListener('click', function () { choose(f); }); $('pick').appendChild(b);
+  });
+  function choose(f) {
+    S.field = f[0]; S.room = f[1]; S.existing = null; S.before = null;
+    try { localStorage.setItem('shud.walk.field', f[1]); } catch (_) {}
+    fetch('layout?room=' + S.room, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (m) { if (m && m.layout && S.room === f[1]) S.existing = F.validate(m.layout); }).catch(function () {});
+    render();
+  }
+  function begin(walk) {
+    S.walk = walk; S.rewalk = null; S.saved = false;
+    if (S.fix && !S.walk.origin) S.walk.origin = { lat: S.fix.lat, lon: S.fix.lon };
+    solve(); S.view = S.walk.stage === 'review' ? 'report' : 'walk';
+    startGps(); wakeUp(); beep(660, 0, 0.05); render();
+  }
+  $('begin').addEventListener('click', function () {
+    var has = !$('resume').hidden;
+    if (has && !confirm('Throw away the walk you started and begin again?')) return;
+    begin(W.newWalk(S.field, S.room, Date.now())); persist();
+  });
+  $('resume').addEventListener('click', function () { try { begin(JSON.parse(localStorage.getItem(key()))); } catch (_) { toast('That walk could not be read.'); } });
+  $('fieldBtn').addEventListener('click', function () { if (S.hold) return; S.view = 'start'; S.rewalk = null; render(); });
+  typeButtons($('types'), function (t) { startHold({ type: t }); });
+  typeButtons($('sheetTypes'), function (t) { var id = S.sel; closeSheet(); changed(W.setType(S.walk, id, t)); });
+  $('mark').addEventListener('click', function () { startHold({}); });
+  $('holdCancel').addEventListener('click', function () { endHold(); S.view = 'walk'; render(); });
+  $('undo').addEventListener('click', doUndo); $('undo2').addEventListener('click', doUndo);
+  $('next').addEventListener('click', function () {
+    if (S.rewalk) { S.rewalk = null; S.view = S.walk.stage === 'review' ? 'report' : 'walk'; render(); return; }
+    changed(W.advance(S.walk));
+  });
+  $('endPass').addEventListener('click', function () { var w = S.walk; while (w.stage === 'pass2') w = W.advance(w); changed(w); });
+  $('voiceBtn').addEventListener('click', function () { voice(!S.voice); });
+  $('map').addEventListener('click', pick); $('map2').addEventListener('click', pick);
+  $('again').addEventListener('click', function () { if (changed(W.startPass2(S.walk))) toast('Second pass: same order as before, starting at their base.', 5000); });
+  $('addMore').addEventListener('click', function () { changed(W.reopen(S.walk)); });
+  $('flip').addEventListener('click', function () { changed(W.setFlip(S.walk, !S.walk.flip)); toast('Flipped left and right'); });
+  $('startOver').addEventListener('click', function () { if (!confirm('Throw this walk away?')) return; try { localStorage.removeItem(key()); } catch (_) {} S.walk = null; S.res = null; S.view = 'start'; render(); });
+  $('shClose').addEventListener('click', closeSheet);
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeSheet(); });
+  $('shRewalk').addEventListener('click', function () { S.rewalk = S.sel; $('sheet').hidden = true; S.sel = null; S.view = 'walk'; render(); });
+  $('shMid').addEventListener('click', function () { var id = S.sel, b = W.bunkerOf(S.walk, id); closeSheet(); changed(W.setMid(S.walk, id, !b.mid)); });
+  $('shTurn').addEventListener('click', function () { var id = S.sel; closeSheet(); changed(W.turn(S.walk, id)); });
+  $('shDel').addEventListener('click', function () { var id = S.sel; closeSheet(); if (changed(W.removeBunker(S.walk, id))) toast('Deleted. Undo brings it back.'); });
+  function post(layout, done) {                            // exactly what the editor does when it saves
+    fetch('layout?room=' + S.room, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: layout }) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); try { localStorage.setItem(layoutKey(), JSON.stringify(layout)); localStorage.removeItem(layoutKey() + '.draft'); } catch (_) {} done(); })
+      .catch(function () { toast('Save failed. Check your connection, then save again.', 6000); });
+  }
+  $('save').addEventListener('click', function () {
+    if (!S.res || !S.res.ok) return;
+    var r = S.res.report, L = F.load(S.res.layout), old = S.existing;
+    var ask = (old ? S.field + ' already has a map (“' + old.name + '”, ' + old.pieces.length + (old.pieces.length === 1 ? ' bunker' : ' bunkers') + '). Replace it with this GPS draft?' : 'Save this GPS draft as the ' + S.field + ' map?') +
+      (r.grade === 'GOOD' ? '' : '\n\nThe app graded it ' + r.grade + ': ' + r.reason);
+    if (!confirm(ask)) return;
+    post(L, function () { if (old && !S.before) S.before = old; S.existing = L; S.saved = true; render(); toast('Saved to ' + S.field + '. Check it against the real field.', 5000); });
+  });
+  $('restore').addEventListener('click', function () {
+    var old = S.before; if (!old || !confirm('Put “' + old.name + '” back as the ' + S.field + ' map?')) return;
+    post(old, function () { S.existing = old; S.before = null; S.saved = false; solve(); render(); toast('The old map is back.'); });
+  });
+  window.addEventListener('resize', function () { if (S.view === 'walk' || S.view === 'report') draw(); });
+  // for the checks: what the page is doing right now
+  window.__walk = function () {
+    return { view: S.view, field: S.field, room: S.room, stage: S.walk ? S.walk.stage : null, stops: S.walk ? S.walk.stops.filter(function (s) { return !s.dead; }).length : 0,
+      bunkers: S.walk ? W.liveBunkers(S.walk).length : 0, holding: !!S.hold, rewalk: S.rewalk, grade: S.res && S.res.ok ? S.res.report.grade : null,
+      report: S.res && S.res.ok ? S.res.report : null, layout: S.res && S.res.ok ? S.res.layout : null, gps: $('gps').dataset.l, saved: S.saved, voice: S.voice, wake: !!S.wake, holdMs: HOLD };
+  };
+
+  if (!navigator.wakeLock) $('awake').textContent = 'This browser cannot keep the screen on by itself: set Auto-Lock to Never while you walk.';
+  var first = FIELDS[0];
+  try { var lf = localStorage.getItem('shud.walk.field'); FIELDS.forEach(function (f) { if (f[1] === lf) first = f; }); } catch (_) {}
+  choose(first);
+})();
+</script>
+</body>
+</html>

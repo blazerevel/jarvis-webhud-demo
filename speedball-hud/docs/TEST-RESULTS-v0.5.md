@@ -16,7 +16,7 @@ All runs on one machine: desktop Chrome (headless), a fake microphone and compas
 | Fields (Maui, Sunol) | `node tests/test_fields.js` | 77 / 77 |
 | One-off pieces (`solo`) | `node tests/test_field_solo.js` | 16 / 16 |
 | Field model repro | `node tests/repro_09_field_model.js` | 7 / 7 |
-| How-to page | `node tests/test_guide.js` | 42 / 42 |
+| How-to page (every listed phrase, and "two on D2" makes two marks) | `node tests/test_guide.js` | 45 / 45 |
 | Glasses check page | `python3 tests/test_check_page.py` | 66 / 66 |
 | Map editor with both fields | `python3 tests/test_editor_fields.py` | 15 / 15 |
 | Walk-the-field page | `python3 tests/test_walk_page.py` | 77 / 77 |

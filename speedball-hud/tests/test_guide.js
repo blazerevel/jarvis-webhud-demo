@@ -31,5 +31,12 @@ for (const id of FIELDS.list) {
     check(id + ': "' + it.say + '" -> ' + it.want, keyOf(r) === it.want, err || keyOf(r));
   }
 }
+// v0.5: a doubled-up callout makes one mark per player, and the page says so
+for (const id of FIELDS.list) {
+  F.load(FIELDS[id].layout);
+  const r = C.parse('two on D2', { F, state, now, mates: ['tyler'] }), ev = (r && r.events) || [];
+  check(id + ': "two on D2" is two enemies at their D2 (one mark each)', ev.length === 2 && ev.every(e => e.t === 'enemy' && /D2$/.test(e.spot || '')), JSON.stringify(ev.map(e => [e.t, e.spot])));
+}
+check('the page says a doubled-up callout makes two marks (not "one, not two")', /two enemies doubled up at their dorito two/.test(html) && !/marks one, not two/.test(html));
 console.log('TOTAL ' + pass + ' / ' + total);
 process.exit(pass === total ? 0 : 1);

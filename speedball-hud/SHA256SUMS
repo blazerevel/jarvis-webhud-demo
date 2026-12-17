@@ -8,7 +8,7 @@ f4eec37a6eac968c3ddc7b9c5529ef4a4d8fd585e3b5389d8f776f0dad4691bc  ./docs/REVIEW-
 5a4ea0ac98cf539b6a92a87cb17c494e28ea2e2ca22ca5a7f9019833b2b533e5  ./docs/REVIEW-BRIEF-v0.5.md
 e157a1fabdbaef82cc7b9da3ff6b2bbe378864c8601b484ffeb48022e95001c1  ./docs/REVIEW-BRIEF.md
 ab813020a3cc210fd7400da549a8ddb917325d3d245c0a3b1ab5be84a5cef6e6  ./docs/TEST-RESULTS-v0.4.md
-50cf1c71fdba89a7c1b18254a152173ece49e3262463b0332a1ecdafe3aa2d97  ./docs/TEST-RESULTS-v0.5.md
+09a3a7011cd07df26b5f7e6a93fe89e520405ddad0273310e81a96cc0d357afd  ./docs/TEST-RESULTS-v0.5.md
 f2919e87164c67fb9cc85120d5cea734b39d179b953f8dc4eb965dfb6c3488c2  ./docs/WALK-MAPPING.md
 d84a41626cc125180a911f6b392ef78a52bc9092ef96262797920af1d2e4a6be  ./docs/before-and-now.png
 a064378ee1f513ce5a2fc3a4d7fb22e8f0d0b1f8ec120d9dfadb8d9298d120b2  ./docs/v0.2-to-v0.3.diff
@@ -23,7 +23,7 @@ c852dd33bd6e655c8a6e74ac96262ffa7b5b4e15a4c83f1989db8f2dded351d6  ./package.json
 f4964498ca484e7fee83192e9117cd457566de1b80d0a20d4edfc00522fa574f  ./public/check.html
 35f75dd578298f9ccbadddfa0cae176695ce56bb33d683e89fdc4f44cfccc582  ./public/field.js
 655bcd592e55331c5a18d5b663baa954466dc46b24fb1f39f7b55afd00606751  ./public/fields.js
-bcd16db5bbe9e820db46b125a44f86e308a0f8fb89470c2cbbece88c5a2f8650  ./public/guide.html
+f9e717cd2abb49ce73381aef66f53932bd3842bee19099d3ccd4cc67bb18bdc8  ./public/guide.html
 3b07ed800fc196a2b4a73ebdc0318bd845a78e8a9ae6afe94ccd684e2f7da107  ./public/hud.html
 9fe4161e308b7c6e5f718aa9e12140be4079de6c63dceedab1e940361f6ba9b0  ./public/index.html
 e1fc014c39355f44950da6197a57ab064b3a81845b338a3d1a60e9c52393f59d  ./public/layout.html
@@ -86,7 +86,7 @@ d5aff5e50f521af9e87ff4bc5a4666d41ec20bce352fd22bf9c45e337b4a8c93  ./tests/test_c
 f8bad1cc683652b3748f391cc79f61620691493adce71f136abc8d104686c05a  ./tests/test_editor_fields.py
 846d82d68357d994795451df7a60ad896ce1c9b8194f636fd9429629edf7ffa6  ./tests/test_field_solo.js
 498eeef1cd3fb1d189b6deb83c47b9d4b7103db437f76c05cd59bda630b69dc5  ./tests/test_fields.js
-7f31eec7660f8016cced9a66bcff5913e74d403758576163b64ee8ddca259c38  ./tests/test_guide.js
+dac88361d5c687c78831ddb975f7fd05b358d620ae698af8ef1360cc7eec88a6  ./tests/test_guide.js
 2542ccd46e7569e7b950664f6b264e8c02e5c9bdddabe12aa98b51cfb9c4a554  ./tests/test_lens_rules.py
 dd6ec0d4088c476486717845ebcb0c595962984670a6248e6abf8952043dcb51  ./tests/test_regression.py
 59547de8b8d2c880751ae8cc82966889b2ba3d9e0f5308da5fdaa7016089316d  ./tests/test_voice.js

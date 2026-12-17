@@ -148,7 +148,10 @@ none). Some lines from callouts.js and voice.js are longer; see "Known limits".
   events: [you on BASE]}}`.
 - `GET /layout?room=R` → `{layout}`; `POST /layout?room=R {layout}` (the field's own map, marked `builtin: '<field>'`) and
   `{layout, restore: true}` (the map kept on the glasses, when the server has none or an older one; newest by
-  `layout.savedAt`).
+  `layout.savedAt`). The v0.4 server answers 200 `{savedAt}` (409 when a restore loses); the page reads only the status.
+- The v0.4 server marks a callout itself (its own callouts.js) and sends it back under its own id: the lens's own
+  mark gives way to it and is forgotten (one enemy, not two). A spotter page's picture carries `updatedAt` (the state it
+  was drawn from); the server puts the glasses' later changes (callouts, "I'm in …") back on top of it.
 
 ## Checks
 
@@ -163,12 +166,12 @@ python3 tests/test_lens_rules.py [section ...]   # the lens rules, "nothing old 
 python3 tests/test_regression.py                 # field model, compass, editor, spotter, the two fields, the landing page
 python3 tests/test_camera_page.py                # the camera test page
 python3 tests/planted_bugs.py                    # plants each of 102 bugs in a copy of the page; the suite must catch each
-python3 tests/repro_04_link_never_comes_back.py  # ... repro_02, 05, 10 to 17: the REVIEW's scripts, on this page. 02 and 12 show
-                                                 #   bugs of the v0.3 spotter page and server in this folder; they pass with v0.4's
+python3 tests/repro_04_link_never_comes_back.py  # ... repro_02, 05, 10 to 17: the REVIEW's scripts, brought to this page
 python3 tests/shots.py <folder>                  # pictures of the lens in its main states, with CAPTIONS.txt
 ```
 The lens suite runs the three v0.4 modules as stand-ins (`tests/doubles`), so every check means the same whatever the
-real callouts.js, voice.js and fields.js say; its `modules` section also runs whatever modules `public/` holds.
+real callouts.js, voice.js and fields.js say; its `modules` section also runs whatever modules `public/` holds. The
+server, field.js and spotter page are the real v0.4 ones in this folder.
 
 ## Known limits
 

@@ -809,11 +809,17 @@ async def main():
                   and set(posts[0]['body']['call'].keys()) == {'at', 'events'} and isinstance(posts[0]['body']['call']['at'], (int, float)) and 0 <= posts[0]['body']['call']['at'] - heardAt < 300, (posts, heardAt))
             await pg.wait_for_function("__tts.spoken.includes('Enemy, their snake fifty.')", timeout=6000)
             check('hear, an event: the confirmation is spoken', True)
-            # the server's own copy of the callout comes back under another id: still one mark, one enemy in Jarvis' memory
-            echo = await pg.evaluate("""(st) => { const t = Date.now(); st = JSON.parse(JSON.stringify(st)); st.players.push({ id: 'c77-server', team: 'them', x: -51.4, y: -5, spot: 'their S50', seenAt: t, src: 'call' }); return st; }""", st)
-            await pg.evaluate(POST, dict(room='t4voice', body=dict(state=echo))); await pg.wait_for_timeout(500)
+            # the server marks the callout itself and sends its copy back under its own id: still one mark, one enemy in Jarvis' memory
+            local_id = c[0]['id'] if c else None; sid = None; echo = None
+            for _ in range(40):
+                echo = await pg.evaluate("(window.__fetch || fetch)('state?room=t4voice').then(r => r.json()).then(j => j.state)")
+                ids = [p_['id'] for p_ in ((echo or {}).get('players') or []) if p_.get('spot') == 'their S50']
+                if ids: sid = ids[0]; break
+                await pg.wait_for_timeout(100)
+            await pg.wait_for_timeout(500)
             d = await pg.evaluate(DBG); c = [m for m in d['marks'] if m['kind'] == 'call']
-            check('the server\'s copy of the callout arrives under another id: still one mark, and it does not ease in again', len(c) == 1 and c[0]['id'] == 'c77-server' and c[0]['a'] == 1 and len(d['e']) == 3, c)
+            check('the server\'s copy of the callout arrives under its own id: the lens\'s own mark gives way to it, still one mark, and it does not ease in again',
+                  sid is not None and sid != local_id and len(c) == 1 and c[0]['id'] == sid and c[0]['a'] == 1 and len(d['e']) == 3, (local_id, sid, c))
             # a question
             await hush(pg)
             n0 = await pg.evaluate("[__posts.length, __hud().dbg.marks.length]")
@@ -1029,7 +1035,7 @@ async def main():
             pg = await hud_page(b, url('t4seed'), errors); await start(pg, '#go-sunol'); await pg.wait_for_timeout(900)
             h = await pg.evaluate("(() => { const h = __hud(); return [h.layoutFrom, h.layout, FIELD.WIDTH]; })()"); d = await pg.evaluate(DBG)
             got = await pg.evaluate("(window.__fetch || fetch)('layout?room=t4seed').then(r => r.json()).then(m => [m.layout.name, m.layout.width, m.layout.builtin])")
-            check('a room that only holds an older built-in map gets the current one (it still counts as the field\'s own, estimate note and all)', old == 204 and h == ['field', 'Sunol (stand-in)', 100] and got == ['Sunol (stand-in)', 100, 'sunol'] and d['msg'] == 'MAP NOT MEASURED', (old, h, got, d['msg']))
+            check('a room that only holds an older built-in map gets the current one (it still counts as the field\'s own, estimate note and all)', old in (200, 204) and h == ['field', 'Sunol (stand-in)', 100] and got == ['Sunol (stand-in)', 100, 'sunol'] and d['msg'] == 'MAP NOT MEASURED', (old, h, got, d['msg']))
             await pg.context.close()
             pg = await hud_page(b, PAGE, errors); await start(pg, '#go-maui'); await pg.wait_for_timeout(700)
             h = await pg.evaluate("(() => { const h = __hud(); return [h.room, h.field, h.layoutFrom, h.layout]; })()"); d = await pg.evaluate(DBG)
@@ -1043,7 +1049,7 @@ async def main():
             note = await pg.evaluate("(() => { document.getElementById('go-sunol').focus(); return document.getElementById('note').textContent; })()")
             await start(pg, '#go-sunol'); await pg.wait_for_timeout(800)
             h = await pg.evaluate("(() => { const h = __hud(); return [h.room, h.field, h.layoutFrom, h.layout, FIELD.WIDTH]; })()"); d = await pg.evaluate(DBG)
-            check('a layout saved in the room wins over the field\'s own, and the "estimate" note is not shown for it', lay == 204 and h == ['t4lay', 'sunol', 'room', 'Fixed on site', 110] and d['msg'] is None and note == '', (lay, h, d['msg'], note))
+            check('a layout saved in the room wins over the field\'s own, and the "estimate" note is not shown for it', lay in (200, 204) and h == ['t4lay', 'sunol', 'room', 'Fixed on site', 110] and d['msg'] is None and note == '', (lay, h, d['msg'], note))
             mp_room = await pg.evaluate(MAPPED); await pg.go_back(); await pg.wait_for_timeout(200); await pg.click('#goDemo'); await pg.wait_for_timeout(400); mp_demo = await pg.evaluate(MAPPED)
             check('VOICE is told whether the map is measured (ctx.mapped): SUNOL false, MAUI true, a map saved in the room true, the demo not known (undefined)',
                   [mp_sunol, mp_maui, mp_room, mp_demo] == [False, True, True, 'undefined'], [mp_sunol, mp_maui, mp_room, mp_demo])
@@ -1059,7 +1065,8 @@ async def main():
                 btn = await pg.evaluate("[...document.querySelectorAll('#root button')].filter(e => e.getClientRects().length).map(e => e.id)")
                 px = await shot_pixels(pg); note = await pg.evaluate("document.getElementById('note').textContent")
                 await start(pg, '#go-maui'); await pg.wait_for_timeout(500); first = await pg.evaluate(DBG)
-                st = await pg.evaluate(STILL); d = await pg.evaluate("(st) => { const d = __hud.paintAt({ state: st }); return { status: d.statusNow, msg: d.msg, e: d.enemies.length, you: d.you }; }", st); o = await pg.evaluate(ONE)
+                st = await pg.evaluate(STILL); await pg.evaluate(POST, dict(room='t4mod' + ''.join(x[0] for x in gone), body=dict(state=st))); await pg.wait_for_timeout(500)   # the game is on the server
+                d = await pg.evaluate("(st) => { const d = __hud.paintAt({ state: st }); return { status: d.statusNow, msg: d.msg, e: d.enemies.length, you: d.you }; }", st); o = await pg.evaluate(ONE)
                 h = await pg.evaluate("(() => { const h = __hud(); return { layout: h.layout, voice: h.voice.engine, mod: h.modErrors, mic: h.mic.can }; })()")
                 await pg.wait_for_function(QUIET, timeout=12000); r = await pg.evaluate("__hud.hear('snake fifty')"); await pg.wait_for_timeout(300); d2 = await pg.evaluate(DBG)
                 if 'callouts' not in gone: await pg.wait_for_function("__tts.spoken.includes('Enemy, their snake fifty.')", timeout=8000)
@@ -1233,7 +1240,7 @@ async def main():
             await pg.click('#go-maui'); await pg.wait_for_timeout(600); m1 = await pg.evaluate(FLIP); await pg.go_back(); await pg.wait_for_timeout(300)
             await pg.click('#go-sunol'); await pg.wait_for_timeout(600); s1_ = await pg.evaluate(FLIP); await pg.go_back(); await pg.wait_for_timeout(200)
             check('remembered for each field: the start screen shows MAUI with the snake on the right, SUNOL as before; MAUI opens turned from the first frame, SUNOL does not',
-                  tg == [['go-maui', 'DORITO', 'SNAKE'], ['go-sunol', 'SNAKE', 'DORITO']] and m1['side'] == 'right' and m1['rim'][:1] == ['DORITO'] and s1_['side'] == 'left' and s1_['rim'][:1] == ['SNAKE'], (tg, m1['side'], m1['rim'], s1_['side'], s1_['rim']))
+                  tg == [['go-maui', 'DORITO', 'SNAKE'], ['go-sunol', 'SNAKE', 'DORITO']] and m1['side'] == 'right' and m1['rim'][0].split()[0] == 'DORITO' and s1_['side'] == 'left' and s1_['rim'][0].split()[0] == 'SNAKE', (tg, m1['side'], m1['rim'], s1_['side'], s1_['rim']))
             await pg.context.close()
             # a field map with pieces on the 50 that are not on the line: from the other end they are turned around
             lay = await (await hud_page(b, PAGE, errors)).evaluate("""() => (window.__fetch || fetch)('layout?room=t4flipmid', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: { name: 'Odd middle', width: 120, length: 150,
@@ -1242,7 +1249,7 @@ async def main():
             pg = await hud_page(b, url('t4flipmid'), errors, init="try { localStorage.setItem('shud.side.maui', 'R'); } catch (e) {}"); await start(pg, '#go-maui'); await pg.wait_for_timeout(700)
             pc = await pg.evaluate(PIECES); await pg.wait_for_function(QUIET, timeout=12000); await pg.evaluate("__hud.hear('Jarvis, switch sides')"); pc2 = await pg.evaluate(PIECES)
             check('from the other end a piece on the 50 that is not on the line is on the other side of it and turned around; the pieces the model mirrors stay as they are',
-                  lay == 204 and ['temple', 20, -8, -20, True] in pc and ['maya', -20, -4, 170, True] in pc and ['dorito', 40, 30, 0, False] in pc and ['temple', 20, 8, 20, True] in pc2 and ['maya', -20, 4, 10, True] in pc2, (lay, pc, pc2))
+                  lay in (200, 204) and ['temple', 20, -8, -20, True] in pc and ['maya', -20, -4, 170, True] in pc and ['dorito', 40, 30, 0, False] in pc and ['temple', 20, 8, 20, True] in pc2 and ['maya', -20, 4, 10, True] in pc2, (lay, pc, pc2))
             await pg.context.close()
             # the start screen
             pg = await hud_page(b, PAGE, errors); await pg.wait_for_timeout(300)
@@ -1420,7 +1427,7 @@ async def main():
             f1 = await pg.evaluate("[FIELD.NAME, FIELD.WIDTH, __hud().layoutFrom]"); d = await pg.evaluate(DBG)
             back = await pg.evaluate("(window.__fetch || fetch)('layout?room=t4keep').then(r => r.json()).then(m => m.layout && [m.layout.name, m.layout.width])")
             check('the server restarts without its data file: the lens keeps his field (not the template, not the stand-in), and the server is given it back',
-                  lay == 204 and f0 == ['Kept map', 110, 'room'] and f1 == f0 and d['noSignal'] is False and back == ['Kept map', 110], (lay, f0, f1, back))
+                  lay in (200, 204) and f0 == ['Kept map', 110, 'room'] and f1 == f0 and d['noSignal'] is False and back == ['Kept map', 110], (lay, f0, f1, back))
             await pg.context.close()
             # H10: his own bunker, set by voice: one lost request, or the spotter's older copy, does not move him back
             ctx = await lens_context(b); gate = {'n': 0}
@@ -1428,7 +1435,8 @@ async def main():
                 rq = route.request
                 try: body = json.loads(rq.post_data or '{}')
                 except Exception: body = {}
-                if rq.method == 'POST' and isinstance(body, dict) and 'me' in body and set(body.keys()) <= {'me', 'sentAt'}:
+                mine = isinstance(body, dict) and (('me' in body and set(body.keys()) <= {'me', 'sentAt'}) or any(isinstance(e_, dict) and e_.get('t') == 'me' for e_ in ((body.get('call') or {}).get('events') or [])))
+                if rq.method == 'POST' and mine:                                    # his bunker: the callout itself, or the {me} sent again
                     gate['n'] += 1
                     if gate['n'] == 1: await route.abort(); return
                 await route.continue_()
@@ -1436,8 +1444,10 @@ async def main():
             pg = await ctx.new_page(); watch(pg, errors, 't4me', quiet=('ERR_FAILED',)); await pg.goto(BASE + url('t4me')); await pg.wait_for_selector('#goDemo'); await start(pg, '#go-maui')
             st = await pg.evaluate("() => ({ alive: { us: 3, them: 3 }, me: { x: 46, y: 35, spot: 'D2' }, players: [] })")
             await pg.evaluate(POST, dict(room='t4me', body=dict(state=st))); await pg.wait_for_timeout(500)
+            rev = await pg.evaluate("(window.__fetch || fetch)('state?room=t4me').then(r => r.json()).then(j => j.state && j.state.updatedAt)")
             await pg.wait_for_function(QUIET, timeout=12000); r = await pg.evaluate("__hud.hear(\"I'm in dorito three\")"); await pg.wait_for_timeout(200)
-            await pg.evaluate(POST, dict(room='t4me', body=dict(state=st))); await pg.wait_for_timeout(500)      # the spotter's phone still had him in D2
+            older = dict(st, updatedAt=rev) if rev else st                                                     # a v0.4 spotter page says which state it drew from
+            await pg.evaluate(POST, dict(room='t4me', body=dict(state=older))); await pg.wait_for_timeout(500)    # the spotter's phone still had him in D2
             d1 = await pg.evaluate(DBG)
             await pg.wait_for_timeout(3000); d2 = await pg.evaluate(DBG)
             sv = await pg.evaluate("(window.__fetch || fetch)('state?room=t4me').then(r => r.json()).then(j => j.state.me && j.state.me.spot)")

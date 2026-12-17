@@ -57,7 +57,9 @@
   var PIN_MS = 10000;        // "pinned" holds for 10 s unless it is called again
   var WAKE_HOLD_MS = 6000;   // "Jarvis" ... pause ... "who's left": the question may follow within 6 s
   var DUP_OUT_MS = 20000;    // the same elimination reported twice within 20 s counts once
-  var MAX_PLAYERS = 40, MAX_EVENTS = 8, MAX_SHOW = 28, MAX_TOKENS = 16, MAX_SEGS = 48;
+  var MAX_PLAYERS = 40, MAX_EVENTS = 8, MAX_SHOW = 28, MAX_TOKENS = 24, MAX_SEGS = 48;
+  var MAX_LIST = 5;          // a side is five players: one callout may name up to five bunkers
+  var MAX_AT_ONE = 3;        // at most three players fit one bunker ("four on D2" is taken as three)
 
   function bag(words) { var o = Object.create(null); words.split(' ').forEach(function (w) { if (w) o[w] = 1; }); return o; }
   function fin(v) { return typeof v === 'number' && isFinite(v); }
@@ -542,7 +544,7 @@
   // enemies at each bunker in a list (default: THEIR side). Every bunker must be real, or nothing is taken.
   function hEnemies(g, c, base, extra, need) {
     var list = listOf(g, c), out = [], i, r;
-    if (!list.length || list.length > 4) return null;
+    if (!list.length || list.length > MAX_LIST) return null;
     for (i = 0; i < list.length; i++) {
       if (need && !need(list[i], g)) return null;
       r = resolve(g, list[i], 'them', 'enemy');
@@ -553,7 +555,7 @@
   }
   function hOuts(g, list, base, fixedTeam) {
     var out = [], i, r, team, e;
-    if (!list.length || list.length > 4) return null;
+    if (!list.length || list.length > MAX_LIST) return null;
     for (i = 0; i < list.length; i++) {
       team = fixedTeam || (list[i].q === 'us' ? 'us' : 'them');
       if (fixedTeam === 'us' && list[i].q === 'them') return null;
@@ -608,6 +610,33 @@
     var sp = spotAt(g, tok), isMate = !!g.mates[name];
     if (!isMate && (!okName(g, name) || !strong(sp))) return null;      // a stranger's name needs a bunker that leaves no doubt
     return hMate(g, tok, isMate ? 0.9 : 0.7);
+  }
+  // Several players at one bunker ("two on D2", "two of us in snake fifty"): that many events at that bunker, each its own
+  // player (dup 1, 2 ... keeps them apart until parse() hands them out). At most three fit a bunker; six or more at one
+  // bunker is not a count anyone means. Said about a side ("two in the snake"), the first is whoever is known there, the
+  // others are side-level guesses.
+  function several(g, n, tok, team) {
+    var sp = spotAt(g, tok), mode = team === 'us' ? 'mate' : 'enemy', r, guess, out = [], i;
+    if (!(n >= 2 && n <= 5)) return null;
+    n = Math.min(n, MAX_AT_ONE);
+    r = resolve(g, sp, team, mode);
+    if (!r || !r.name) return null;
+    guess = sp.t.charAt(0) === '#' && !r.approx ? laneGuess(g, sp, team) : r;
+    if (!guess) return null;
+    for (i = 0; i < n; i++) out.push(mk(mode, i ? guess : r, i ? { dup: i } : null));
+    return done(out, grade(team === 'us' ? 0.8 : 0.85, [sp], out));
+  }
+  function laneGuess(g, sp, side) {      // the middle bunker of that lane, as a guess
+    var V = g.V, names = V.lanes[sp.t.charAt(1)].names, s = names.length ? V.bases[names[Math.floor((names.length - 1) / 2)]][sp.q || side] : null;
+    if (!s) return null;
+    return { name: s.name, x: s.x, y: s.y, approx: true };
+  }
+  // "snake fifty, D2, D3, home and the cake": in a list said with "and" or a pause, beside a name that stands alone (need),
+  // an everyday word ("home", "cake") is a bunker too; a lane word alone ("dorito") or a number alone still is not.
+  function listed(g, c, need) {
+    var list = listOf(g, c);
+    if (list.length < 2 || !/(^| )(and|plus|,)( |$)/.test(c) || !list.some(function (sp) { return need(sp, g); })) return need;
+    return function (sp) { return need(sp, g) || (sp.q !== 'us' && sp.word && sp.t.charAt(0) !== '#'); };
   }
   function outs(n, team) { var a = []; while (n-- > 0) a.push({ t: 'out', team: team, spot: null }); return a; }
   // "G2", "two down": a running tally of their eliminations. How many were counted before is not known here, so each such
@@ -736,9 +765,23 @@
   p('(my|our) [snake|dorito|back|mid|front|other|home] (guy|buddy|boy|partner|teammate|man|friend|player|dude) [is|are] ' + ADV + ' ' + IN + ' S', function (m, g) { return hMate(g, m[1], 0.85); });
   p('(teammate|friendly|mate|1 of ours|1 of us|buddy) [is|are] ' + ADV + ' ' + IN + ' S', function (m, g) { return hMate(g, m[1], 0.85); });
   p('(we have|we have got) (a guy|1|someone|a player|a man|a teammate|a body|somebody|a friendly) ' + ADV + ' ' + IN + ' S', function (m, g) { return hMate(g, m[1], 0.8); });
+  // several of ours at one bunker: "two of us in snake fifty", "we have two in D2", "a couple of us at home"
+  // ("we got two at D2" could be two of theirs eliminated: not taken. "two guys on D2" is theirs.)
+  function ours(m, g) { return several(g, Number(m[1]), m[2], 'us'); }
+  p('[there are] N (of us|of ours|teammates|friendlies|mates) [is|are] ' + ADV + ' ' + IN + ' S', ours);
+  p('(we have|we have got) N [of us|of ours|guys|players|teammates|friendlies|mates] ' + ADV + ' ' + IN + ' S', ours);
+  p('[there are] (a couple of us|couple of us|a couple of ours|a pair of us) [is|are] ' + ADV + ' ' + IN + ' S', function (m, g) { return several(g, 2, m[1], 'us'); });
   p('X (is|are) ' + ADV + ' ' + IN + ' S', function (m, g) { return hNamedMate(g, m[1], m[2]); });
   p('X (is|are) ' + ADV + ' S', function (m, g) { return g.mates[m[1]] ? hMate(g, m[2], 0.85) : null; });      // "Will is home": only for a name on the roster
   p('X [is|has|just|has just] ' + MV + ' ' + DIR + ' ' + TO + ' S', function (m, g) { return hNamedMate(g, m[1], m[2]); });
+
+  // -- several of theirs at one bunker: "two on D2", "there are three at home", "I see two guys in the snake fifty", "a couple on D3"
+  // ("I got two at D2" and "they got two at D2" can mean two eliminated: not read as a count here.)
+  var SEE = '[there is|there are|i see|i can see|i have|i have got|i got eyes on|i have eyes on|i spot|i spotted|i saw|we see|seeing|spotted|eyes on|they have]';
+  var MANY = '[guys|players|of them|dudes|enemies|bodies|people]';
+  p(SEE + ' N ' + MANY + ' [is|are] ' + ADV + ' ' + IN + ' S', function (m, g) { return several(g, Number(m[1]), m[2], 'them'); });
+  p(SEE + ' (a couple|couple|a couple of|couple of|a pair of|pair of|a pair) ' + MANY + ' [is|are] ' + ADV + ' ' + IN + ' S', function (m, g) { return several(g, 2, m[1], 'them'); });
+  p(SEE + ' N ' + MANY + ' S', function (m, g) { return strong(spotAt(g, m[2])) ? several(g, Number(m[1]), m[2], 'them') : null; });      // "two snake fifty": no "at", so only a name that leaves no doubt
 
   // -- an enemy is at ...: "one in snake one", "guy at D2", "he's on the fifty snake"
   function enemy(m, g) { return hEnemies(g, m[1], 0.9); }
@@ -747,7 +790,7 @@
   p('(i see|i have|i got eyes on|they have|they got|seeing|spotted|eyes on|i spot|i spotted|i saw|saw|we see|i have got) (a|1|2|3|another|some|a guy|1 guy|guy|someone|somebody|a player|player|him|them|a shooter|shooter|movement) ' + ADV + ' ' + IN + ' SS', enemy);
   p('(i see|seeing|spotted|eyes on|contact|enemy|enemies|hostile|shooter|movement|1|2|3|another|another 1|guy|player|someone|i spot|we see|there is|there are|i have eyes on) (at|in|on) SS', enemy);
   p('(i see|seeing|spotted|eyes on|contact|enemy|enemies|hostile|shooter|movement|1|2|3|another|another 1|guy|player|someone|i spot|we see|there is|there are|i have eyes on) SS',
-    function (m, g) { return hEnemies(g, m[1], 0.9, null, strong); });      // no "at": "one snake fifty" yes, "one cake" no
+    function (m, g) { return hEnemies(g, m[1], 0.9, null, listed(g, m[1], strong)); });      // no "at": "one snake fifty" yes, "one cake" no
   p(ESUBJ + ' [is|are] ' + ADV + ' ' + IN + ' SS', enemy);
   p('(he|she|they) (is|are) SS', function (m, g) { return hEnemies(g, m[1], 0.8, null, strong); });
   p('(he|she|they|someone|1|1 guy|guy) (is|are) (pushing|running|taking|working|crawling) S', function (m, g) { return spotAt(g, m[1]).t.charAt(0) === '#' ? hEnemies(g, m[1], 0.7) : null; });
@@ -755,7 +798,7 @@
   p('SS [is|are|still] (hot|live|occupied|active|still there|still in|still alive|still live|still hot|still up|shooting|laning|gunning|alive)', enemyStrong);
   p('SS (has|have|got|has got|have got) (1|a guy|a player|someone|a shooter|2|a gun|somebody|another)', enemyStrong);
   // -- a bare bunker name: an enemy, on THEIR side. A single everyday word ("home", "middle", "can") is not enough on its own.
-  p('SS', function (m, g) { var r = hEnemies(g, m[1], 0.8, null, standsAlone); if (r) r.bare = true; return r; });
+  p('SS', function (m, g) { var r = hEnemies(g, m[1], 0.8, null, listed(g, m[1], standsAlone)); if (r) r.bare = true; return r; });
 
   var G_CODE = /^(?:(?:g|gee) (\d+) )+$/;
   // One stretch of words, read as bunkers + plain words: the first callout it is, or null.
@@ -830,7 +873,7 @@
     if (r) return finish(r.events, r.conf, r.bare, r.more);
     items.forEach(function (it) { if (typeof it === 'string' && SEP[it]) parts.push([]); else parts[parts.length - 1].push(it); });
     parts = parts.filter(function (pt) { return pt.length; });
-    if (parts.length < 2 || parts.length > 4) return null;
+    if (parts.length < 2 || parts.length > MAX_LIST) return null;
     for (i = 0; i < parts.length; i++) {
       r = clause(parts[i], g);
       if (!r) return null;
@@ -849,11 +892,11 @@
   function finish(evs, conf, bare, more) {
     var seen = Object.create(null), out = [];
     evs.forEach(function (e) {
-      var key = e.t + '|' + (e.spot || '') + '|' + (e.team || '') + '|' + (e.pinned ? 1 : 0) + (e.me ? '|me' : '');
-      if ((e.spot || e.me) && seen[key]) return;                          // the same bunker twice in one breath: once. And I am out only once.
+      var key = e.t + '|' + (e.spot || '') + '|' + (e.team || '') + '|' + (e.pinned ? 1 : 0) + (e.me ? '|me' : '') + (e.dup ? '|' + e.dup : '');
+      if ((e.spot || e.me) && seen[key]) return;                          // the same bunker twice in one breath: once (but "two on D2" is two). I am out only once.
       seen[key] = 1; out.push(e);
     });
-    if (!out.length || out.length > 6) return null;
+    if (!out.length || out.length > MAX_EVENTS) return null;
     return { events: out, conf: conf, bare: bare, more: !!more };
   }
 
@@ -892,23 +935,34 @@
   // fifty down, copy that." Heard back by the glasses' microphones, with or without its commas, it is never a callout
   // (see JARVIS): "their snake fifty down" on its own would count one more of theirs out.
   function wordEvents(evs, F, tallied) {
-    var groups = [], say = [], show = '', first = evs[0], k0 = kindOf(first), more = evs.length - 1, i, c, text;
+    var groups = [], say = [], show = '', first = evs[0], k0 = kindOf(first), more = evs.length - 1, i, c, text, n0;
     evs.forEach(function (e) {
       var k = kindOf(e), g = groups[groups.length - 1];
       if (g && g.k === k && k !== 'move' && k !== 'me' && k !== 'count') g.list.push(e); else groups.push({ k: k, list: [e] });
     });
     groups.forEach(function (g) {
       var enemyKind = g.k === 'enemy' || g.k === 'pinned' || g.k === 'shot' || g.k === 'themout' || g.k === 'move';
-      var withSpot = g.list.filter(function (e) { return e.spot; }), bare = g.list.length - withSpot.length, e = g.list[0];
-      var where = withSpot.length ? joinAnd(withSpot.map(function (x) { return sayWhere(F, x, enemyKind); })) : '';
-      if (g.k === 'enemy') say.push(where + (withSpot.length > 1 ? ', enemies' : ', enemy'));
+      var withSpot = g.list.filter(function (e) { return e.spot; }), bare = g.list.length - withSpot.length, e = g.list[0], places = [], where;
+      withSpot.forEach(function (x) {      // a bunker named twice is said once, with how many are there
+        var w = sayWhere(F, x, enemyKind), hit = places.filter(function (pl) { return pl.w === w; })[0];
+        if (hit) hit.n++; else places.push({ w: w, n: 1 });
+      });
+      where = joinAnd(places.map(function (pl) { return pl.w; }));
+      if ((g.k === 'enemy' || g.k === 'mate') && places.some(function (pl) { return pl.n > 1; })) {
+        // "Their dorito two, two enemies, copy that." / "Their dorito two, two enemies, and their home, one enemy, copy that."
+        say.push(places.map(function (pl, j) {
+          return (j && j === places.length - 1 ? 'and ' : '') + pl.w + ', ' + (places.length > 1 || pl.n > 1 ? num(pl.n) + ' ' : '') +
+            (g.k === 'enemy' ? (pl.n > 1 ? 'enemies' : 'enemy') : (pl.n > 1 ? 'teammates' : 'teammate'));
+        }).join(', '));
+      }
+      else if (g.k === 'enemy') say.push(where + (places.length > 1 ? ', enemies' : ', enemy'));
       else if (g.k === 'pinned') say.push(where + ' pinned');
       else if (g.k === 'shot') say.push(where + ', shooting at you');
       else if (g.k === 'themout') { if (where) say.push(where + ' down'); if (bare) say.push(num(bare) + (tallied ? ' more down' : ' down')); }
       else if (g.k === 'usout') { if (where) say.push(where + ', teammate down'); if (bare) say.push(bare > 1 ? num(bare) + ' teammates down' : 'teammate down'); }
       else if (g.k === 'meout') say.push("you're out");
       else if (g.k === 'move') say.push(where + ', enemy moved');
-      else if (g.k === 'mate') say.push(where + (withSpot.length > 1 ? ', teammates' : ', teammate'));
+      else if (g.k === 'mate') say.push(where + (places.length > 1 ? ', teammates' : ', teammate'));
       else if (g.k === 'me') say.push(where + ", that's you");
       else if (g.k === 'count') {
         if (fin(e.us) && fin(e.them)) say.push(num(e.us) + ' on ' + num(e.them));
@@ -928,7 +982,10 @@
       more -= i - 1;
     }
     else {
-      c = SHOW_PRE[k0] || [''];
+      // several at the first bunker: "2 ENEMIES · THEIR D2", "2 MATES · S50" (or "2 · THEIR D2" when that is too long)
+      for (i = 1, n0 = 1; i < evs.length; i++) if (kindOf(evs[i]) === k0 && evs[i].spot === first.spot && !evs[i].approx === !first.approx) n0++;
+      c = n0 > 1 && (k0 === 'enemy' || k0 === 'mate') ? [n0 + (k0 === 'enemy' ? ' ENEMIES' : ' MATES') + ' \u00b7 ', n0 + ' \u00b7 '] : SHOW_PRE[k0] || [''];
+      more -= n0 - 1;
       for (i = 0; i < c.length; i++) {
         show = c[i] + showWhere(first, k0 !== 'usout' && k0 !== 'mate' && k0 !== 'me') + (more ? ' +' + more : '');
         if (show.length <= MAX_SHOW) break;
@@ -986,16 +1043,17 @@
     return st;
   }
   function placed(ev) { return typeof ev.spot === 'string' && ev.spot !== '' && fin(ev.x) && fin(ev.y); }
-  // The live mark of that team at that bunker: same name, or an unnamed mark within 4 ft. The latest if there are two.
-  function findMark(st, team, ev) {
-    var best = -1, at = -Infinity;
+  // The live marks of that team at that bunker (same name, or unnamed within 4 ft), newest first; of two seen at the same
+  // moment, the one added last first.
+  function marksAt(st, team, ev) {
+    var out = [];
     st.players.forEach(function (q, i) {
       if (q.team !== team || q.out) return;
-      if (!(q.spot === ev.spot || (!q.spot && fin(q.x) && fin(q.y) && Math.hypot(q.x - ev.x, q.y - ev.y) <= 4))) return;
-      if (best < 0 || (q.seenAt || 0) > at) { best = i; at = q.seenAt || 0; }
+      if (q.spot === ev.spot || (!q.spot && fin(q.x) && fin(q.y) && Math.hypot(q.x - ev.x, q.y - ev.y) <= 4)) out.push(i);
     });
-    return best;
+    return out.sort(function (a, b) { return ((st.players[b].seenAt || 0) - (st.players[a].seenAt || 0)) || (b - a); });
   }
+  function findMark(st, team, ev) { var all = marksAt(st, team, ev); return all.length ? all[0] : -1; }
   function newId(st, now) {
     var base = 'c' + Math.max(0, Math.floor(now)).toString(36), id = base, k = 0, used = Object.create(null);
     st.players.forEach(function (q) { used[q.id] = 1; });
@@ -1029,31 +1087,43 @@
     if (ev.approx === true) q.approx = true; else delete q.approx;
     return q;
   }
-  // The latest live mark of that team on the same lane and half as this bunker ("somewhere in their snake").
-  function laneMark(st, team, spot, onlyGuess) {
-    var lane = laneOf(spot), best = -1, at = -Infinity;
-    if (!lane) return -1;
+  // The live marks of that team on the same lane and half as this bunker ("somewhere in their snake"), newest first.
+  function laneMarks(st, team, spot, onlyGuess) {
+    var lane = laneOf(spot), out = [];
+    if (!lane) return out;
     st.players.forEach(function (q, i) {
       if (q.team !== team || q.out || typeof q.spot !== 'string' || laneOf(q.spot) !== lane || isTheirs(q.spot) !== isTheirs(spot)) return;
       if (onlyGuess && q.approx !== true) return;
-      if (best < 0 || (q.seenAt || 0) > at) { best = i; at = q.seenAt || 0; }
+      out.push(i);
     });
-    return best;
+    return out.sort(function (a, b) { return ((st.players[b].seenAt || 0) - (st.players[a].seenAt || 0)) || (b - a); });
   }
-  // One report of one player at one bunker. A side-level report ("their snake side", approx) refreshes whoever is already
-  // marked on that lane and leaves him where he is; an exact report takes over a mark that was only a side-level guess.
-  function report(st, team, ev, now) {
-    var i = findMark(st, team, ev), q;
-    if (i >= 0) return refresh(st.players[i], ev, now);
-    if (ev.approx === true) {
-      i = laneMark(st, team, ev.spot, false);
-      if (i >= 0) { q = st.players[i]; if (!(q.seenAt > now)) { q.seenAt = now; q.src = 'call'; } q.approx = true; return q; }
-    } else {
-      i = laneMark(st, team, ev.spot, true);
-      if (i >= 0) return refresh(st.players[i], ev, now);
-    }
+  function laneMark(st, team, spot, onlyGuess) { var all = laneMarks(st, team, spot, onlyGuess); return all.length ? all[0] : -1; }
+  // A side-level report ("somewhere in their snake") refreshes the mark it is about and leaves it where it is.
+  function sideRefresh(q, now) {
+    if (!(q.seenAt > now)) { q.seenAt = now; q.src = 'call'; }
+    q.approx = true;
+    return q;
+  }
+  // One report of one player at one bunker. 'taken' holds the marks that OTHER players of the same callout already took
+  // ("two on D2" is two players: the second may not take the first one's mark). The report takes the newest live mark at
+  // that bunker nobody else took; else on that lane a side-level guess (an exact report) or anyone (a side-level report);
+  // else it is a new mark. Two players reported at one bunker are two marks, never one.
+  function report(st, team, ev, now, taken) {
+    function free(j) { return !taken || taken.indexOf(st.players[j]) < 0; }
+    var at = marksAt(st, team, ev).filter(free), lane, q;
+    if (at.length) return refresh(st.players[at[0]], ev, now);
+    lane = laneMarks(st, team, ev.spot, ev.approx !== true).filter(free);
+    if (lane.length) return ev.approx === true ? sideRefresh(st.players[lane[0]], now) : refresh(st.players[lane[0]], ev, now);
     q = { id: newId(st, now), team: team, x: ev.x, y: ev.y, spot: ev.spot, seenAt: now, src: 'call' };
-    if (ev.approx === true) q.approx = true;
+    if (ev.approx === true) {
+      q.approx = true;
+      // a guess made BESIDE players already marked exactly on that lane ("two in the snake" with one known at snake
+      // fifty): those marks are other players, so a later refresh of one of them does not take this guess away (settle)
+      lane = laneMarks(st, team, ev.spot, false).map(function (j) { return st.players[j]; })
+        .filter(function (o) { return o.approx !== true && (typeof o.id === 'string' || fin(o.id)); }).map(function (o) { return o.id; });
+      if (lane.length) q.beside = lane.slice(0, MAX_AT_ONE + 2);
+    }
     return addMark(st, q, now);
   }
   function lower(st, team) {
@@ -1062,19 +1132,31 @@
   function headCount(v) { return fin(v) ? Math.max(0, Math.min(99, Math.round(v))) : null; }
 
   function apply(state, events, now) {
-    var st = copyState(state), shotSet = false, over;
+    var st = copyState(state), shotSet = false, over, said = Object.create(null), who = Object.create(null), taken = { them: [], us: [] };
     if (!Array.isArray(events) || !fin(now)) return st;
+    // Which player of this callout a report is about. The same report twice ("two on D2": enemy at D2, enemy at D2) is two
+    // players, the 1st and the 2nd at D2; two kinds of report at one bunker ("D2 is shooting at me, enemy D2") are one.
+    function player(team, ev) {
+      var where = team + '|' + ev.spot + '|' + (ev.approx === true ? 1 : 0), kind = where + '|' + ev.t, slot, q;
+      said[kind] = (said[kind] || 0) + 1;
+      slot = where + '#' + said[kind];
+      q = who[slot];
+      if (q && !q.out && st.players.indexOf(q) >= 0) return ev.approx === true && q.spot !== ev.spot ? sideRefresh(q, now) : refresh(q, ev, now);
+      q = report(st, team, ev, now, taken[team]);
+      if (q) { who[slot] = q; taken[team].push(q); }
+      return q;
+    }
     events.slice(0, MAX_EVENTS).forEach(function (ev) {
       var q, i, j, team, n;
       if (!ev || typeof ev !== 'object') return;
       if (ev.t === 'enemy' || ev.t === 'shot') {
         if (!placed(ev)) return;
-        q = report(st, 'them', ev, now);
+        q = player('them', ev);
         if (!q) return;
         if (ev.pinned === true) q.pinnedAt = now;
         if (ev.t === 'shot' && !shotSet) { st.shot = { id: q.id, at: now }; shotSet = true; }
       } else if (ev.t === 'mate') {
-        if (placed(ev)) report(st, 'us', ev, now);
+        if (placed(ev)) player('us', ev);
       } else if (ev.t === 'me') {
         if (placed(ev)) st.me = { x: ev.x, y: ev.y, spot: ev.spot };
       } else if (ev.t === 'move') {
@@ -1121,17 +1203,27 @@
     return st;
   }
 
-  // One enemy, one mark: a mark that is only a side-level guess ("somewhere in their snake") gives way to an exact mark of
-  // the same team on the same lane and half that is at least as new - whoever placed it (the spotter page, the camera).
+  // One enemy, one mark: a mark that is only a side-level guess ("somewhere in their snake") gives way to a newer exact mark
+  // of the same team on the same lane and half - whoever placed it (the spotter page, the camera). Each exact mark stands for
+  // ONE guess (the oldest it is newer than): two guesses ("two in the snake") and one enemy seen exactly leave one guess.
+  // A guess made beside a player already marked there (its 'beside' list) never gives way to that player's mark.
   function settle(state) {
-    var st = copyState(state);
-    st.players = st.players.filter(function (g) {
-      if (g.approx !== true || g.out || typeof g.spot !== 'string' || !laneOf(g.spot)) return true;
-      return !st.players.some(function (q) {
-        return q !== g && q.team === g.team && !q.out && q.approx !== true && typeof q.spot === 'string' && laneOf(q.spot) === laneOf(g.spot) &&
-          isTheirs(q.spot) === isTheirs(g.spot) && (q.seenAt || 0) >= (g.seenAt || 0);
+    var st = copyState(state), gone = Object.create(null), taken = [];
+    function lane(q) { return q.team + '|' + laneOf(q.spot) + '|' + (isTheirs(q.spot) ? 1 : 0); }
+    function live(q) { return q && !q.out && typeof q.spot === 'string' && laneOf(q.spot); }
+    var guesses = st.players.filter(function (q) { return live(q) && q.approx === true; });
+    guesses.sort(function (a, b) { return (a.seenAt || 0) - (b.seenAt || 0); });       // the oldest guess gives way first
+    st.players.filter(function (q) { return live(q) && q.approx !== true; })
+      .sort(function (a, b) { return (a.seenAt || 0) - (b.seenAt || 0); })
+      .forEach(function (q) {
+        for (var i = 0; i < guesses.length; i++) {
+          var g = guesses[i];
+          if (taken.indexOf(g) < 0 && lane(g) === lane(q) && (q.seenAt || 0) > (g.seenAt || 0) && !(Array.isArray(g.beside) && g.beside.indexOf(q.id) >= 0)) {
+            taken.push(g); gone[st.players.indexOf(g)] = 1; return;
+          }
+        }
       });
-    });
+    st.players = st.players.filter(function (q, i) { return !gone[i]; });
     return st;
   }
 
@@ -1176,7 +1268,7 @@
   // A mark that is taken off the map (erased, undone, a new point) is forgotten at once. A mark that simply gets old stays
   // here for two minutes, long after the lens stopped showing it, and every answer built on it says how old it is.
   function track(prev, state, now) {
-    var old = (prev && prev.enemies) || {}, out = { enemies: {}, point: prev && fin(prev.point) ? prev.point : 0 }, bySpot = Object.create(null), k, e;
+    var old = (prev && prev.enemies) || {}, out = { enemies: {}, point: prev && fin(prev.point) ? prev.point : 0 }, k, e;
     now = Number(now);
     if (!state || typeof state !== 'object' || !Array.isArray(state.players)) {      // no state (link down): keep what we knew, let it age
       for (k in old) if (Object.prototype.hasOwnProperty.call(old, k) && now - old[k].lastAt <= TRACK_MS) out.enemies[k] = copy(old[k]);
@@ -1198,13 +1290,7 @@
       if (q.approx === true) e.approx = true;
       out.enemies[id] = e;
     });
-    for (k in out.enemies) {      // one enemy per bunker: the latest report of a bunker stands for it
-      e = out.enemies[k];
-      if (e.out || !e.spot) continue;
-      if (bySpot[e.spot] == null) { bySpot[e.spot] = k; continue; }
-      if (out.enemies[bySpot[e.spot]].lastAt >= e.lastAt) delete out.enemies[k];
-      else { delete out.enemies[bySpot[e.spot]]; bySpot[e.spot] = k; }
-    }
+    // Every live mark is one enemy: two marks at one bunker are two players there ("two on D2"), never one.
     return out;
   }
 
@@ -1291,15 +1377,21 @@
     var list = known(tr, now), alive = st && st.alive && typeof st.alive === 'object' ? st.alive : {};
     var us = headCount(alive.us), them = headCount(alive.them);
     var me = st && st.me && fin(st.me.x) && fin(st.me.y) ? st.me : null;
-    var say = '', show = '', parts, shown, missing, th, fresh, l, cov, recent, hedged, oldest, pick, pd, rem, sec, last, p0, text, byMap;
+    var say = '', show = '', parts, shown, byPlace, missing, th, fresh, l, cov, recent, hedged, oldest, pick, pd, rem, sec, last, p0, text, byMap;
     function out(s, w) { return { say: s, show: fit(w) }; }
     function sp(n) { return spoken(F, n); }
 
     if (question === 'who') {
       // "They have three.", not "Three left.": heard back, "three left" would be a callout setting their count.
       parts = [them == null ? 'Count unknown.' : them === 0 ? 'None left.' : 'They have ' + num(them) + '.'];
-      shown = them === 0 ? [] : list.slice(0, them == null ? 3 : Math.min(3, them));
-      shown.forEach(function (e) { parts.push(cap(whereSay(F, e)) + ', ' + (e.pinned ? 'pinned, ' : '') + whenSay(e) + '.'); });
+      shown = them === 0 ? [] : list.slice(0, them == null ? MAX_LIST : Math.min(MAX_LIST, them));
+      // two or three at one bunker are said once: "Their dorito two, two of them, called four seconds ago." (the freshest age)
+      byPlace = [];
+      shown.forEach(function (e) {
+        var w = whereSay(F, e), hit = byPlace.filter(function (b) { return b.w === w && b.e.pinned === e.pinned; })[0];
+        if (hit) hit.n++; else byPlace.push({ w: w, e: e, n: 1 });
+      });
+      byPlace.forEach(function (b) { parts.push(cap(b.w) + ', ' + (b.n > 1 ? num(b.n) + ' of them, ' : '') + (b.e.pinned ? 'pinned, ' : '') + whenSay(b.e) + '.'); });
       missing = them == null ? 0 : them - shown.length;
       if (them == null && !shown.length) parts.push('No eyes on anyone.');
       else if (missing > 0 && !shown.length) parts.push(them === 1 ? 'No eyes on him.' : 'No eyes on any of them.');

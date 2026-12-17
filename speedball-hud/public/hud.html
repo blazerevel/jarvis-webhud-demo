@@ -13,63 +13,90 @@ body{display:grid;place-items:center}
 #root{width:600px;height:600px;position:relative;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none}
 #hud{position:absolute;left:0;top:0;width:600px;height:600px;display:block;outline:none;touch-action:none}
 .hidden{display:none!important}
-/* Start screen. The lens rules hold here too: 40 px margin, every word bold and 20 px or larger, outlines only. */
-.screen{position:absolute;inset:40px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;text-align:center}
-.brand{margin:0;font-size:34px;font-weight:700;line-height:1;letter-spacing:.42em;text-indent:.42em;color:#fff}
-.tag{margin:0 0 4px;font-size:20px;font-weight:700;line-height:1.2;letter-spacing:.2em;text-indent:.2em;color:#8FB7C2}
-#fields{display:flex;flex-direction:column;gap:12px}
-.btn{font:inherit;font-weight:700;color:#E8F7FA;background:#000;border:3px solid #2B5560;border-radius:18px;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.btn:focus,.btn:focus-visible{outline:none;border-color:#00D8FF;box-shadow:inset 0 0 0 2px #00D8FF;color:#fff}
-.field{height:112px;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
-.field .nm{font-size:46px;line-height:1;letter-spacing:.16em;text-indent:.16em}
-.field .tt{font-size:20px;line-height:1.2;letter-spacing:.05em;color:#8FB7C2;max-width:470px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Which side of the field the snake is on, as he stands on his base: the same two words the map has on its top row. */
-.field{position:relative}
-.field .sd{position:absolute;top:29px;font-size:20px;line-height:24px;letter-spacing:.08em;color:#8FB7C2}
-.field .sd.l{left:16px}
-.field .sd.r{right:16px}
-.btn:focus .sd{color:#BFD9DF}
-#goDemo{align-self:center;width:230px;height:54px;font-size:24px;letter-spacing:.2em;text-indent:.2em}
-.note{margin:0;height:78px;overflow:hidden;font-size:20px;font-weight:700;line-height:26px;color:#8FB7C2}
+/* Start screen. The lens rules hold here too: 40 px margin, every word bold and 20 px or larger, outlines only, three
+   words a line at most. In sun every choice must still show: the cards that are not focused keep a 3 px edge in the
+   map's colour (about a third of full light), not a dark one that disappears. */
+.screen{position:absolute;inset:40px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;text-align:center}
+.brand{margin:21px 0 0;font-size:30px;font-weight:700;line-height:30px;letter-spacing:.42em;text-indent:.42em;color:#fff}
+#fields{display:flex;flex-direction:column;gap:16px;margin:21px 0 0}
+.btn{font:inherit;font-weight:700;color:#B9D3DA;background:#000;border:3px solid #6E9DAA;border-radius:18px;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+.btn:focus,.btn:focus-visible{outline:none;border:4px solid #00D8FF;color:#fff}
+.field{width:476px;height:84px;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.field .nm{font-size:36px;line-height:1;letter-spacing:.16em;text-indent:.16em}
+/* The field that a tap starts is the big card: the focused one, or the last one focused while DEMO has the focus (so
+   nothing moves under a finger or a mouse as the focus goes to DEMO and back). */
+.field.sel{height:130px}
+.field.sel .nm{font-size:46px}
+/* The focused field says which side the snake is on as he stands on his base: ‹ SNAKE LEFT ›. A swipe changes it. */
+.field .side{display:none;align-items:center;justify-content:center;font-size:20px;line-height:24px;color:#7FE7FF}
+.field:focus .side{display:flex}
+.field .side .lbl{width:240px;letter-spacing:1.5px;text-indent:1.5px}
+.field .side svg{width:14px;height:22px;flex:none;display:block}
+#goDemo{width:230px;height:54px;margin:16px 0 0;font-size:24px;letter-spacing:.2em;text-indent:.2em}
+.note{margin:22px 0 0;min-height:52px;font-size:20px;font-weight:700;line-height:26px;letter-spacing:1.5px;color:#8FB7C2}
+.note span{display:block}
 .note.warn{color:#FFC400}
-/* Phone bar: ordinary phone controls under the lens. Only on a screen with room below the lens, never on the glasses. */
-#bar{position:fixed;box-sizing:border-box;padding:10px 12px 8px;display:flex;flex-direction:column;gap:5px;font-size:14px;color:#E8F7FA}
-#bar form{display:flex;gap:8px;margin:0 0 3px}
-#bar input,#bar button{font:inherit;box-sizing:border-box;height:44px;border-radius:10px;border:1.5px solid #1F3239;background:#0E171B;color:#E8F7FA}
-#bar input{flex:1;min-width:0;font-size:16px;padding:0 12px}
-#bar input::placeholder{color:#6F929C}
-#bar input:focus{outline:none;border-color:#00D8FF}
-#bar button{flex:none;padding:0 14px;font-weight:700;font-size:14px;letter-spacing:.03em;cursor:pointer}
-#bar button:focus-visible{outline:2px solid #00D8FF;outline-offset:2px}
-#bar button:disabled,#bar input:disabled{opacity:.45;cursor:default}
-#micBtn{min-width:92px}
-#micBtn.on{border-color:#00D8FF;color:#7FE7FF}
-#micBtn.bad{border-color:#FFC400;color:#FFC400}
-.ln{margin:0;display:flex;gap:10px;line-height:20px;white-space:nowrap}
-.ln b{flex:none;width:50px;font-weight:700;color:#8FB7C2}
+.hint{margin:auto 0 8px;font-size:20px;font-weight:700;line-height:24px;letter-spacing:1.5px;color:#8FB7C2}
+/* Phone page: a controller under the lens. Only on a screen with room below the lens, never on the glasses. Who has
+   Jarvis's voice, the link and the microphone at 16 px; one big HOLD TO TALK; the between-points buttons; typing last. */
+#bar{position:fixed;box-sizing:border-box;padding:12px 16px 20px;display:flex;flex-direction:column;gap:14px;font-size:16px;color:#E8F7FA;overflow-y:auto;overscroll-behavior:contain}
+#chips{display:flex;gap:8px;flex-wrap:wrap;margin:0}
+.chip{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:2px solid #3E5C66;border-radius:18px;box-sizing:border-box;font-size:16px;font-weight:700;letter-spacing:.04em;color:#BFD9DF;white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:50%;background:#00D8FF;flex:none}
+.chip.me{border-color:#00D8FF;color:#7FE7FF}
+.chip.off i{background:#3E5C66}
+.chip.bad{border-color:#FFC400;color:#FFC400}
+.chip.bad i{background:#FFC400}
+.ln{margin:0;display:flex;gap:10px;font-size:16px;line-height:22px;white-space:nowrap}
+.ln b{flex:none;width:64px;font-weight:700;color:#8FB7C2}
 .ln span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ln span.dim{color:#8FB7C2}
+#bar button,#bar input{font:inherit;box-sizing:border-box;color:#E8F7FA;background:#0E171B;margin:0}
+#bar button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#bar button:focus-visible{outline:2px solid #00D8FF;outline-offset:2px}
+#bar button:disabled,#bar input:disabled{opacity:.45;cursor:default}
+#bar #talk{flex:none;height:116px;border-radius:24px;border:3px solid #00D8FF;background:#062A33;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#bar #talk b{font-size:26px;font-weight:700;letter-spacing:.12em;text-indent:.12em}
+#bar #talk span{font-size:16px;font-weight:500;color:#8FB7C2}
+#bar #talk.on{background:#0B4C5A;border-color:#7FE7FF}
+#bar #talk.on span{color:#E8F7FA}
+#bar #talk.bad{border-color:#FFC400}
+#bar #talk.bad b{color:#FFC400}
+.pair2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:none}
+#bar .pair2 button{height:56px;border-radius:16px;border:2px solid #3E5C66;font-size:16px;font-weight:700;letter-spacing:.06em}
+#sayForm{display:flex;gap:8px;margin:auto 0 0;flex:none}
+#bar #say{flex:1;min-width:0;height:52px;border-radius:14px;border:2px solid #1F3239;font-size:17px;padding:0 14px}
+#bar #say::placeholder{color:#6F929C}
+#bar #say:focus{outline:none;border-color:#00D8FF}
+#bar #send{flex:none;height:52px;padding:0 18px;border-radius:14px;border:2px solid #1F3239;font-size:17px;font-weight:700}
 </style>
 </head>
 <body>
 <div id="root">
   <section id="start" class="screen">
     <h1 class="brand">JARVIS</h1>
-    <p class="tag">SPEEDBALL HUD</p>
     <div id="fields"></div>
     <button class="btn" id="goDemo" type="button">DEMO</button>
     <p class="note" id="note"></p>
+    <p class="hint" id="tapHint">TAP TO START</p>
   </section>
   <canvas id="hud" class="hidden" width="600" height="600" tabindex="0" aria-label="Speedball minimap"></canvas>
 </div>
 <div id="bar" class="hidden" aria-label="Phone controls">
+  <div id="chips" role="status">
+    <span class="chip" id="cVoice"><i></i><span>VOICE · PHONE</span></span>
+    <span class="chip" id="cLink"><i></i><span>LINK OK</span></span>
+    <span class="chip" id="cMic"><i></i><span>MIC OK</span></span>
+  </div>
+  <p class="ln"><b>Heard</b><span id="heard" class="dim">Pick a field first</span></p>
+  <p class="ln"><b>Jarvis</b><span id="said" class="dim">–</span></p>
+  <button type="button" id="talk" disabled><b id="talkT">HOLD TO TALK</b><span id="talkS">pick a field first</span></button>
+  <div class="pair2"><button type="button" id="sideBtn" disabled>SWITCH SIDES</button><button type="button" id="pointBtn" disabled>NEW POINT</button></div>
   <form id="sayForm" autocomplete="off">
-    <button type="button" id="micBtn" aria-pressed="false">Mic off</button>
     <input id="say" type="text" placeholder="Type a callout…" aria-label="Type a callout" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" maxlength="120" disabled>
     <button type="submit" id="send" disabled>Send</button>
   </form>
-  <p class="ln"><b>Heard</b><span id="heard" class="dim">Pick a field first</span></p>
-  <p class="ln"><b>Jarvis</b><span id="said" class="dim">–</span></p>
 </div>
 <script src="field.js"></script>
 <script src="fields.js"></script>
@@ -87,37 +114,55 @@ body{display:grid;place-items:center}
   var ROOM_URL = qs.get('room') ? cleanRoom(qs.get('room')) : '', ROOM = ROOM_URL || 'main';
   var FONT = 'Roboto, "Noto Sans", system-ui, sans-serif';
 
-  // Lens rules (v0.4): right eye, 600 x 600, black is see-through. 40 px safe margin, words 20 px bold or larger,
-  // thick bright strokes, no filled areas, at most 4 enemies and 4 teammates, NO SIGNAL instead of an old map.
-  // Solid = seen now. Hollow + seconds = last seen. Broken outline + seconds = heard in a callout, never "seen". Gone at 10 s.
-  // Four colours, one meaning each: cyan = your team, orange = enemy, white = you, amber = something is not to be trusted.
+  // Lens rules (v0.5): right eye, 600 x 600, black is see-through. 40 px safe margin, words 20 px bold or larger,
+  // thick bright strokes, no filled areas, at most 5 enemies and 4 teammates (and you: 5 v 5), NO SIGNAL instead of an
+  // old map. Every player gets a mark: two at one bunker are drawn side by side, never one on another.
+  // Solid = seen now. Hollow + seconds = last seen. Broken outline + seconds = heard in a callout, never "seen". At 10 s an
+  // enemy's mark becomes a ghost: a small, faint, dotted diamond where they were last known, a step fainter at 17 and 24 s,
+  // gone at 30 s. A ghost is never live: no lane, count, cover advice or alarm is built on it.
+  // One meaning for each colour: the map one quiet grey-blue, enemies red, your team cyan (the "blue" dots), you white,
+  // amber = something is not to be trusted, quiet words grey.
   var C = {
-    line: 'rgba(31,169,196,0.85)', bunker: 'rgba(150,205,220,0.9)', ring: 'rgba(31,169,196,0.8)',
-    team: '#00D8FF', teamText: '#7FE7FF', enemy: '#FF5A1F', enemyText: '#FF8A5C',
+    line: '#6E9DAA', bunker: '#6E9DAA', ring: '#6E9DAA',
+    team: '#00D8FF', teamText: '#7FE7FF', enemy: '#FF6152', enemyText: '#FF8A7D',
     me: '#FFFFFF', warn: '#FFC400', label: '#8FB7C2', text: '#E8F7FA'
   };
-  var TYPE = { title: 44, num: 38, row: 24, tag: 20 };          // the type scale: every size used on the lens
-  var W_HAIR = 2, W_THIN = 2.5, W_REG = 3.5, W_BOLD = 5;        // the stroke weights
+  // The type scale: every size used on the lens. 28 is for the danger line only (INCOMING, OPEN LANE), 30 for the side counts.
+  var TYPE = { title: 44, num: 38, side: 30, danger: 28, row: 24, tag: 20 };
+  // The stroke weights: the map 2 to 3 px, the marks 3.5 to 4 px (small marks, like a UAV dot), base bars and alerts 5 px.
+  // Every mark's black edge is 4.5 px wider than its stroke.
+  var W_HAIR = 2, W_THIN = 2.5, W_TALL = 3, W_REG = 3.5, W_BOLD = 5;
+  var W_ENEMY = 4, W_HEARD_E = 4, W_HEARD_M = 4, W_OUT = 3, W_LANE = 4, EDGE_X = 4.5, W_GHOST = 3;
   // Layout: a row of words on top (baseline 72), the map, a row of words below (baseline 554: a Q or a comma hangs
   // 4 to 5 px under its line and must still end above the margin at 560).
   var ROW_T = 72, ROW_B = 554, EDGE_L = 44, EDGE_R = 556;
-  var FULL_W = 320, FULL_H = 400, FULL_X = 300, FULL_Y = 319;   // full-field view: the box the field is fitted into, and its centre
+  // Full-field view: the box the field is fitted into, and its centre (field top 88, bottom 520), and the band the map
+  // may draw in (marks near the ends included). SNAKE and DORITO sit in the strips beside the field.
+  var FULL_W = 345, FULL_H = 432, FULL_X = 300, FULL_Y = 304, MAP_T = 84, MAP_B = 524;
   var CX = 300, CY = 292, R = 240, PX = 300, PY = 356;          // ring view (parked): the ring spans y 52 to 532
   var RIM_X = 212;
-  var SEEN_NOW_MS = 1500, STALE_MS = 10000;                     // solid = seen in the last 1.5 s; a mark is gone at 10 s
+  var SEEN_NOW_MS = 1500, STALE_MS = 10000, GHOST_MS = 30000;   // solid = seen in the last 1.5 s; a live mark ends at 10 s, its ghost at 30 s
+  var GHOST_STEPS = [0.72, 0.52, 0.34];                        // a ghost's opacity from 10 s, 17 s and 24 s: three steps, never a smooth fade
+  var QUIET_MS = 5000, QUIET_A = 0.6;                           // nothing new for 5 s during a point: the map dims to 60 % until the next change
+  var CONE_LEN = 150, CONE_HALF = 30, CONE_A = [0.5, 0.32, 0.18], W_CONE = 2;   // your sight cone: two thin white rays, 60 degrees apart, 150 px, fainter in three steps
   var FRESH_MS = 3000, SHOT_MS = 3000;
-  var MAX_ENEMIES = 4, MAX_MATES = 4;
-  // Enemy marks are clearly bigger than any bunker: about 45 px across, at least a fifth more than the longest bunker is
-  // long (a 10 ft beam is 31 px on Maui, 35 px with its outline). A diamond 21 out from the middle, and for "seen now" a
-  // solid core 13 out inside it (a small solid shape, never a big fill: a black gap keeps the two apart).
-  var E_RING = 21, E_CORE = 13, E_CALL = 22, M_R = 8, M_CALL = 9;
+  var MAX_ENEMIES = 5, MAX_MATES = 4;                            // a team is five: five enemies, four teammates and you
+  // Marks are small and clear, like a UAV dot: an enemy is a red diamond about 24 px across, a teammate a cyan dot 14 px
+  // across. Colour and fill tell them from the bunkers (thin grey-blue outlines), not size. Seen now: a solid diamond 12
+  // out from the middle. Last seen: a hollow one 11 out (its 4 px outline reaches 13). Heard: its broken outline 12 out.
+  // Two or more players at one bunker (you included) are drawn a step smaller (STACK_K) and side by side. Whoever is
+  // shooting at you gets a ring, 22 out. A ghost is a dotted diamond 9 out.
+  var E_RING = 11, E_CORE = 12, E_CALL = 12, M_R = 7, M_CALL = 8, E_SHOT = 22, E_GHOST = 9, STACK_K = 0.8;
+  var ME_CLEAR = 24, ME_BOX = 21;                               // your marker: the black disc that clears the map round it; how far its ink reaches
   var LINK_LOST_MS = 3000;                                      // the server sends a heartbeat every second
   var RECONNECT_MS = 4000;                                      // no signal: the link is opened afresh this often (a browser gives up for good on some errors)
   var CONNECT_WAIT_MS = 15000;                                  // ...but one that is still being opened gets this long (on a slow network the first answer takes seconds)
   var SPOTTER_LOST_MS = 6000;                                   // the spotter page says "still here" every 2 s
   var COMPASS_QUIET_MS = 10000;
-  var EASE_IN_MS = 220, FADE_MS = 1000, ROW_OUT_MS = 90, ROW_IN_MS = 150, TRAIL_MS = 2500;   // every animation is short; nothing blinks
-  var IDLE_PAINT_MS = 100;                                      // nothing moving: the lens is redrawn 10 times a second, not every frame
+  // Nothing eases or pulses: a mark is there or it is gone, and a ghost steps down three times (never a smooth fade).
+  // The lens is drawn again only when what it shows changes (see frame()). The one thing that blinks: a new shot's
+  // ring, 3 times at 3 Hz, then it holds.
+  var TRAIL_MS = 2500, BLINK_MS = 167, BLINKS = 3;
   var NOTE_MS = 4000, MIC_GRACE_MS = 3000, LOST_MS = 20000, COUNT_KEEP_MS = 180000, FIX_MS = 4000, DEMO_LOOP = 32000;
   var PROBE_MS = 2500, PROBE_GIVE_UP_MS = 8000;                 // how slow is the link? one small request is timed this often
   var LEAD_MS = 2000, LEAD_FRESH_MS = 6000;                     // one talker per room: "I am here" every 2 s; news of the talker is good for 6 s
@@ -130,8 +175,8 @@ body{display:grid;place-items:center}
   var HIDDEN_MIC = false;
   // With the map up a LEFT / RIGHT swipe sets which side the snake is on, but only between points (see pointOn()).
   var FLIP_BY_SWIPE_ON_MAP = true;
-  var TAU = Math.PI * 2, NONE = [], NODASH = [], DASH_MID = [4, 3], DASH_LANE = [9, 7], DASH_COVER = [2, 8], DASH_RING = [16, 12], DASH_ME = [6, 6];
-  var LANE_HOT = 'rgba(255,90,31,0.9)', LANE_OLD = 'rgba(255,90,31,0.5)', TRAIL_A = [0.12, 0.3, 0.52, 0.8];
+  var TAU = Math.PI * 2, NONE = [], NODASH = [], DASH_MID = [10, 7], DASH_LANE = [9, 7], DASH_COVER = [2, 8], DASH_RING = [16, 12], DASH_ME = [7, 5], DASH_GHOST = [4, 4];   // in pixels
+  var LANE_HOT = 'rgba(255,97,82,0.9)', LANE_OLD = 'rgba(255,97,82,0.5)', TRAIL_A = [0.12, 0.3, 0.52, 0.8];
   var AGES = ['0s', '1s', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s', '10s'];
   var AGES_Q = ['0s?', '1s?', '2s?', '3s?', '4s?', '5s?', '6s?', '7s?', '8s?', '9s?', '10s?'];    // the age of a guess
   var EMPTY = { players: NONE }, NOTHREAT = { lanes: NONE, alarm: null, cover: null };
@@ -147,9 +192,9 @@ body{display:grid;place-items:center}
   var axes = null, axisIdx = null, yawRef = 0, nudge = 0, heading = 0, compass = false, absSeen = false, lastOriAt = 0;
   var scaleCur = 2.7, raf = 0;
   var trails = {}, nTrails = 0, lastPos = {}, nPos = 0;
-  var mem = { shotAt: 0, shotId: null, uav: false, alarm: false, them: -1, leftUntil: 0, leftN: 0, offline: false, lostSaid: false };
+  var mem = { shotAt: 0, shotId: null, uav: false, alarm: false, tone: false, them: -1, leftUntil: 0, leftN: 0, offline: false, lostSaid: false };
   var dbg = null, paintErrors = 0, errRun = 0, collect = false, settle = false, WORDS = null;
-  var dirty = true, animating = false, paintedVer = -1, lastTick = -1, paintNo = 0, lastPaintWall = 0;
+  var dirty = true, paintedKey = null, paintNo = 0, lastPaintWall = 0, lastT = 0, lastWall = 0;
   var perf = { frames: 0, paints: 0, paintMs: 0, paintMax: 0, stepMs: 0, fps: 0, pps: 0 }, pf = { t: 0, f: 0, p: 0, max: 0 };
   var losCache = { at: 0, ver: -1, lanes: [], alarm: null, cover: null, sum: null, lbl: null };
   var cal = { sign: 0 }, calStep = null, wake = null, compassTimer = 0, hiddenTimer = 0, hiddenStepAt = 0;
@@ -563,7 +608,10 @@ body{display:grid;place-items:center}
 
   // The demo script: a pure function of the demo clock. One object per scene; the players the "spotter" keeps in
   // view are re-stamped in place every frame, so nothing new is made while a scene lasts.
-  var DEMO_ME = { x: 46, y: 35, spot: 'D2' }, DEMO_SEEN = { t1: 1, t2: 1, t3: 1, e3: 1 };
+  // A point between two full teams: 5 v 5, everyone in a bunker. You in D2; your teammates on the snake (S1), in CAKE,
+  // HOME and D1. Theirs: a snake player in their S2 (he shoots at 10 s, then runs to their S50), one in their MT (last
+  // seen 2 s before, seen again by the UAV, out at 27 s: 5 v 4), two doubled up in their D1, one in their MAYA.
+  var DEMO_ME = { x: 46, y: 35, spot: 'D2' }, DEMO_SEEN = { t1: 1, t2: 1, t3: 1, t4: 1, e3: 1, e4: 1 };
   var demo = { t0: 0, c0: -1, ph: -1, base: null, eff: null, effVer: -1, ov: null, ovVer: 0, undo: [], pruneAt: 0 };
   function newOverlay() { return { marks: {}, gone: {}, n: 0, me: null, us: 0, them: 0, shot: null }; }
   demo.ov = newOverlay();
@@ -571,19 +619,19 @@ body{display:grid;place-items:center}
     var moved = ph >= 3, e2out = ph >= 5, t = c0;
     var e1seen = ph === 0 ? c0 : ph <= 2 ? c0 + 10000 : ph === 3 ? c0 + 14000 : c0 + 19000;
     return {
-      alive: { us: 4, them: e2out ? 2 : 3 },
+      alive: { us: 5, them: e2out ? 4 : 5 },
       point: { startedAt: c0 - 46000, lengthSec: 180 },
       me: DEMO_ME,
       players: [
-        { id: 't1', team: 'us', x: -51.5, y: 27, seenAt: t },
-        { id: 't2', team: 'us', x: -18, y: 39, seenAt: t },
-        { id: 't3', team: 'us', x: 0, y: 62, seenAt: t },
-        { id: 't4', team: 'us', x: 41, y: 55, out: true, outAt: c0 - 4000 },
-        { id: 'e1', team: 'them', x: -51.5, y: moved ? -3 : -14, spot: moved ? 'their S50' : 'their S2', seenAt: e1seen },
-        { id: 'e2', team: 'them', x: 16, y: -44.5, spot: 'their MT', seenAt: ph <= 3 ? c0 - 6000 : c0 + 19000, out: e2out, outAt: e2out ? c0 + 27000 : 0 },
-        { id: 'e3', team: 'them', x: 41, y: -54.5, spot: 'their D1', seenAt: t },
-        { id: 'e4', team: 'them', x: -18, y: -38.5, out: true, outAt: c0 - 4000 },
-        { id: 'e5', team: 'them', x: 24, y: -4.5, out: true, outAt: c0 - 4000 }
+        { id: 't1', team: 'us', x: -51.4, y: 25, spot: 'S1', seenAt: t },
+        { id: 't2', team: 'us', x: -18, y: 38.7, spot: 'CAKE', seenAt: t },
+        { id: 't3', team: 'us', x: 0, y: 62.5, spot: 'HOME', seenAt: t },
+        { id: 't4', team: 'us', x: 40, y: 55.5, spot: 'D1', seenAt: t },
+        { id: 'e1', team: 'them', x: -51.4, y: moved ? -5 : -15, spot: moved ? 'their S50' : 'their S2', seenAt: e1seen },
+        { id: 'e2', team: 'them', x: 16, y: -45, spot: 'their MT', seenAt: ph <= 3 ? c0 - 2000 : c0 + 19000, out: e2out, outAt: e2out ? c0 + 27000 : 0 },
+        { id: 'e3', team: 'them', x: 40, y: -55.5, spot: 'their D1', seenAt: t },
+        { id: 'e4', team: 'them', x: 40, y: -55.5, spot: 'their D1', seenAt: t },
+        { id: 'e5', team: 'them', x: -28, y: -17, spot: 'their MAYA', seenAt: ph <= 3 ? c0 - 3000 : c0 + 19000 }
       ],
       shot: ph === 1 ? { id: 'e1', at: c0 + 10000 } : null,
       uavUntil: ph === 4 ? c0 + 27000 : 0
@@ -617,7 +665,7 @@ body{display:grid;place-items:center}
     }
     if (ov.n && (t - demo.pruneAt > 1000 || t < demo.pruneAt)) {         // a called mark that is long gone leaves the overlay
       demo.pruneAt = t;
-      for (id in ov.marks) { o = ov.marks[id]; if (t - (o.out ? o.outAt : o.seenAt) > STALE_MS + 2000 && !hasId(demo.base.players, o.id)) { delete ov.marks[id]; ov.n--; demo.ovVer++; } }
+      for (id in ov.marks) { o = ov.marks[id]; if (t - (o.out ? o.outAt : o.seenAt) > GHOST_MS + 2000 && !hasId(demo.base.players, o.id)) { delete ov.marks[id]; ov.n--; demo.ovVer++; } }
     }
     if (!demo.eff || demo.effVer !== demo.ovVer) {
       demo.eff = ov.n || ov.me || ov.us || ov.them || ov.shot ? demoMerge(demo.base, ov) : demo.base;
@@ -878,6 +926,30 @@ body{display:grid;place-items:center}
     } catch (e) { V = null; modFail('voice', e); }
   }
   function setVoiceMode(m) { voiceMode = m; if (V) { try { V.mode = m; } catch (_) {} } }
+  // A short rising two-note tone when an enemy first gets an open lane on you: it lands before any words and keeps your
+  // eyes up. Only the talker plays it (one voice per room), and only after Start has unlocked the sound (a tap).
+  var actx = null, toneCount = 0;
+  function audioUnlock() {
+    try {
+      var A = window.AudioContext || window.webkitAudioContext;
+      if (!actx && A) actx = new A();
+      if (actx && actx.state === 'suspended') actx.resume();
+    } catch (_) {}
+  }
+  function tone() {
+    if (lead.other) return;
+    toneCount++;
+    if (!actx) return;
+    try {
+      var t0 = actx.currentTime + 0.01, i, o, gn, at;
+      for (i = 0; i < 2; i++) {
+        at = t0 + i * 0.1; o = actx.createOscillator(); gn = actx.createGain();
+        o.type = 'sine'; o.frequency.value = i ? 1175 : 784;
+        gn.gain.setValueAtTime(0.0001, at); gn.gain.exponentialRampToValueAtTime(0.3, at + 0.012); gn.gain.exponentialRampToValueAtTime(0.0001, at + 0.085);
+        o.connect(gn); gn.connect(actx.destination); o.start(at); o.stop(at + 0.09);
+      }
+    } catch (_) {}
+  }
   function say(text) {                                          // the fallback voice
     if (voiceMode === 'silent' || lead.other || !('speechSynthesis' in window) || !text) return;
     if (speechGate(Date.now())) { pendingSay = text; return; }
@@ -1114,6 +1186,7 @@ body{display:grid;place-items:center}
   // Another lens in the room that is the talker and has its microphone running listens for both: not deaf.
   function micDown(wall) {
     if (lead.deaf) return false;
+    if (ptt.on) return !micCan() || mic.state === 'denied' || mic.state === 'none';   // push to talk (the phone): off between presses is no problem
     if (!micCan() || !mic.want || mic.state === 'denied' || mic.state === 'none') return true;
     return mic.state !== 'on' && wall - mic.downAt > MIC_GRACE_MS;
   }
@@ -1132,16 +1205,18 @@ body{display:grid;place-items:center}
     g.setTransform(T.s * T.cos * FX, T.s * T.sin * FX, -T.s * T.sin, T.s * T.cos,
       T.ox - T.s * (T.cos * FX * T.mx - T.sin * T.my), T.oy - T.s * (T.sin * FX * T.mx + T.cos * T.my));
   }
-  // The field in lens style: outlines only. Tall cover 3.5 px, low cover 2.5 px. A bar marks each base: theirs orange, yours cyan.
+  // The field in lens style: outlines only, all of it in one quiet colour, so the marks stand out from it. The outline
+  // and low cover 2.5 px, tall cover 3 px, the 50 line 2 px in dashes of 10 px and gaps of 7 px (in pixels, whatever the
+  // field's scale). A 5 px bar marks each base: theirs red, yours cyan.
   function drawFieldLens() {
     var W = F.WIDTH, L = F.LENGTH, k = T.s, r = 2.2, i, bk;
     g.lineJoin = 'round'; g.lineCap = 'butt';
     g.strokeStyle = C.line; g.lineWidth = W_THIN / k;
     g.beginPath(); g.moveTo(-W / 2 + r, -L / 2); g.arcTo(W / 2, -L / 2, W / 2, L / 2, r); g.arcTo(W / 2, L / 2, -W / 2, L / 2, r);
     g.arcTo(-W / 2, L / 2, -W / 2, -L / 2, r); g.arcTo(-W / 2, -L / 2, W / 2, -L / 2, r); g.closePath(); g.stroke();
-    g.setLineDash(DASH_MID); g.lineWidth = W_HAIR / k; g.beginPath(); g.moveTo(-W / 2, 0); g.lineTo(W / 2, 0); g.stroke(); g.setLineDash(NODASH);
+    g.setLineDash([DASH_MID[0] / k, DASH_MID[1] / k]); g.lineWidth = W_HAIR / k; g.beginPath(); g.moveTo(-W / 2, 0); g.lineTo(W / 2, 0); g.stroke(); g.setLineDash(NODASH);
     g.strokeStyle = C.bunker;
-    for (i = 0; i < F.BUNKERS.length; i++) { bk = F.BUNKERS[i]; F.path(g, bk); g.lineWidth = (bk.tall ? W_REG : W_THIN) / k; g.stroke(); }
+    for (i = 0; i < F.BUNKERS.length; i++) { bk = F.BUNKERS[i]; F.path(g, bk); g.lineWidth = (bk.tall ? W_TALL : W_THIN) / k; g.stroke(); }
     g.lineCap = 'round';
     g.lineWidth = 9 / k; g.strokeStyle = '#000';
     g.beginPath(); g.moveTo(-6, -L / 2); g.lineTo(6, -L / 2); g.moveTo(-6, L / 2); g.lineTo(6, L / 2); g.stroke();
@@ -1208,9 +1283,9 @@ body{display:grid;place-items:center}
     return [x - b[0] - pad, y - b[1] - pad, x + b[2] + pad, y + b[3] + pad];
   }
   function hits(a, b) { return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }
-  // May a word sit here?  Ring view: inside the ring.  Full field: inside the 40 px margin.
+  // May a word sit here?  Ring view: inside the ring.  Full field: inside the band the map is drawn in (it is clipped to it).
   function inLens(b) {
-    if (!T.tac) return b[0] >= 40 && b[1] >= 40 && b[2] <= 560 && b[3] <= 560;
+    if (!T.tac) return b[0] >= 44 && b[1] >= MAP_T && b[2] <= 556 && b[3] <= MAP_B;
     var far = 0;
     [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].forEach(function (c) { far = Math.max(far, Math.hypot(c[0] - CX, c[1] - CY)); });
     return far <= R - 5;
@@ -1248,21 +1323,25 @@ body{display:grid;place-items:center}
     g.beginPath();
     for (q = 0; q < 4; q++) { g.moveTo(x + r * Math.cos(Math.PI / 4 + q * Math.PI / 2 - h), y + r * Math.sin(Math.PI / 4 + q * Math.PI / 2 - h)); g.arc(x, y, r, Math.PI / 4 + q * Math.PI / 2 - h, Math.PI / 4 + q * Math.PI / 2 + h); }
   }
-  function brokenStroke(color) {
-    g.lineCap = 'butt'; g.lineJoin = 'miter'; g.lineWidth = 7.5; g.strokeStyle = '#000'; g.stroke();
-    g.lineWidth = 3; g.strokeStyle = color; g.stroke();
+  // A heard mark's broken outline: enemies 4.5 px, teammates 4 px, with the same 4.5 px wider black edge as every mark.
+  function brokenStroke(color, w) {
+    g.lineCap = 'butt'; g.lineJoin = 'miter'; g.lineWidth = w + EDGE_X; g.strokeStyle = '#000'; g.stroke();
+    g.lineWidth = w; g.strokeStyle = color; g.stroke();
   }
-  function hollowStroke(color) { edge(8); g.lineWidth = W_REG; g.strokeStyle = color; g.stroke(); }
+  function hollowStroke(color) { edge(W_REG + EDGE_X); g.lineWidth = W_REG; g.strokeStyle = color; g.stroke(); }   // teammates
+  function enemyStroke(color) { edge(W_ENEMY + EDGE_X); g.lineWidth = W_ENEMY; g.strokeStyle = color; g.stroke(); }
   function solidFill(color) { edge(6); g.fillStyle = color; g.fill(); }
-  function chevron(x, y, angDeg, size, color, rim) {
+  // An arrow. Your own marker on the full field: solid white, a black edge, no rim. The parked ring view keeps its cyan rim.
+  function chevron(x, y, angDeg, size, color, rim, edgeW) {
     g.save(); g.translate(x, y); g.rotate(angDeg * Math.PI / 180);
     g.beginPath(); g.moveTo(0, -size); g.lineTo(size * 0.72, size * 0.72); g.lineTo(0, size * 0.32); g.lineTo(-size * 0.72, size * 0.72); g.closePath();
-    edge(9); g.fillStyle = color; g.fill();
-    g.lineWidth = W_THIN; g.strokeStyle = rim; g.stroke(); g.restore();
+    edge(edgeW || 9); g.fillStyle = color; g.fill();
+    if (rim) { g.lineWidth = W_THIN; g.strokeStyle = rim; g.stroke(); }
+    g.restore();
   }
   function xmark(x, y, color, r) {
     g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r);
-    edge(8); g.lineWidth = W_REG; g.strokeStyle = color; g.stroke();
+    edge(W_OUT + EDGE_X); g.lineWidth = W_OUT; g.strokeStyle = color; g.stroke();
   }
   // NO SIGNAL: three arcs of a signal, struck through.
   function glyphNoSignal(x, y) {
@@ -1340,6 +1419,10 @@ body{display:grid;place-items:center}
 
   // ---------- one step of the game: what is true right now (no drawing) ----------
   var cur = { t: 0, wall: 0, offline: false, slow: false, st: EMPTY, me: BASE, spotterOn: false, uav: false, shot: null, th: NOTHREAT, us: -1, them: -1 };
+  var blink = { id: null, at: 0, at0: 0 };                      // the shot on the lens: its shooter, its time, when it was first seen (server clock)
+  // Is the shooter's ring lit now?  On for 167 ms, off for 167 ms, three times, then on until the shot is over (3 s).
+  // Three flashes in one second on a ring 1.5 degrees across: within the usual three-flashes-a-second limit.
+  function ringOn(t) { var k = Math.floor((t - blink.at0) / BLINK_MS); return k < 0 || k >= 2 * BLINKS || k % 2 === 0; }
   function step(t, wall, talk) {
     var silent = mode === 'live' && (!lastMsgAt || wall - lastMsgAt > LINK_LOST_MS), slow = mode === 'live' && slowLink(wall);
     var offline = silent || slow, st = null, m, a, u, v, sh, known;
@@ -1361,6 +1444,9 @@ body{display:grid;place-items:center}
     cur.spotterOn = mode === 'demo' || (spotterAt > 0 && t - spotterAt < SPOTTER_LOST_MS);
     cur.uav = num(st.uavUntil) && st.uavUntil > t;
     sh = st.shot; cur.shot = sh && typeof sh === 'object' && num(sh.at) && t - sh.at < SHOT_MS ? sh : null;
+    // A NEW shot blinks; the same shot sent again a little later (the spotter's phone re-sending it) does not start over.
+    if (cur.shot && (cur.shot.id !== blink.id || Math.abs(cur.shot.at - blink.at) > 1500)) blink.at0 = cur.shot.at;
+    if (cur.shot) { blink.id = cur.shot.id; blink.at = cur.shot.at; }
     cur.th = threats(st, cur.me, t, cur.shot);
     // The head count is shown only while somebody keeps it up to date: a spotter, or his own voice during this point.
     a = st.alive; u = a && typeof a === 'object' ? headCount(a.us) : -1; v = u >= 0 ? headCount(a.them) : -1;
@@ -1373,6 +1459,8 @@ body{display:grid;place-items:center}
     mem.them = v;
     if (noteArmed && layoutFrom && field) { noteArmed = false; if (layoutFrom !== 'room' && !field.mapped) { noteUntil = wall + NOTE_MS; dirty = true; } }
     if (!talk) return;
+    if (cur.th.alarm && !mem.tone && !cur.shot && voiceMode !== 'silent') tone();   // a rising beep before the words
+    mem.tone = !!cur.th.alarm;
     if (!V) {                                                   // the plain voice: the v0.3 lines
       sh = cur.shot;
       if (sh && (sh.id !== mem.shotId || Math.abs(sh.at - mem.shotAt) > 1500)) {      // the same shot sent again with a slightly different time is not a new shot
@@ -1392,8 +1480,8 @@ body{display:grid;place-items:center}
     holdNotice(nReply, wall); holdNotice(nVoice, wall);
   }
 
-  // ---------- who is on the lens: at most 4 enemies and 4 teammates ----------
-  var SE = [], SM = [], nE = 0, nM = 0;
+  // ---------- who is on the lens: at most 5 enemies and 4 teammates (and you: five of each, as in a game) ----------
+  var SE = [], SM = [], SG = [], nE = 0, nM = 0, nG = 0;
   function far2(p) { var m = cur.me, dx = p.x - m.x, dy = p.y - m.y; return dx * dx + dy * dy; }
   function inLane(p) { var l = cur.th.lanes, i; for (i = 0; i < l.length; i++) if (l[i].p.id === p.id) return true; return false; }
   // The shooter first, then open lanes to you, then seen-now, then the freshest. A mark that is out comes last.
@@ -1405,6 +1493,26 @@ body{display:grid;place-items:center}
   }
   function cmpE(a, b) { return (rankE(a) - rankE(b)) || ((b.seenAt || 0) - (a.seenAt || 0)) || (far2(a) - far2(b)); }
   function cmpM(a, b) { return ((a.out ? 1 : 0) - (b.out ? 1 : 0)) || (far2(a) - far2(b)); }
+  function cmpG(a, b) { return ((b.seenAt || 0) - (a.seenAt || 0)) || (far2(a) - far2(b)); }   // ghosts: the freshest first
+  // Ghosts: never more enemy marks than players they have left (the head count, or five), live marks first and then the
+  // freshest ghosts; none on a bunker a live mark holds; none between points.
+  function ghosts(n, live, between) {
+    var alive = cur.them >= 0 ? cur.them : MAX_ENEMIES, room = between ? 0 : Math.max(0, alive - live), i, j, out = 0, p, ok;
+    for (i = 0; i < n && out < room; i++) {
+      p = SG[i]; ok = true;
+      for (j = 0; j < nE && ok; j++) if (!SE[j].out && Math.abs(SE[j].x - p.x) < 3 && Math.abs(SE[j].y - p.y) < 3) ok = false;
+      if (ok) SG[out++] = p;
+    }
+    return out;
+  }
+  // Two or more at one bunker (you included): each of their marks is drawn a step smaller, so they fit side by side.
+  function stackK(p, me) {
+    var i, q;
+    if (Math.abs(p.x - me.x) < 0.5 && Math.abs(p.y - me.y) < 0.5) return STACK_K;
+    for (i = 0; i < nM; i++) { q = SM[i]; if (q !== p && Math.abs(q.x - p.x) < 0.5 && Math.abs(q.y - p.y) < 0.5) return STACK_K; }
+    for (i = 0; i < nE; i++) { q = SE[i]; if (q !== p && Math.abs(q.x - p.x) < 0.5 && Math.abs(q.y - p.y) < 0.5) return STACK_K; }
+    return 1;
+  }
   function keep(arr, n, max, p, cmp) {                          // keep the best few, in order, without making a new list
     var j = n < max ? n : max - 1;
     if (n >= max && cmp(p, arr[max - 1]) >= 0) return n;
@@ -1419,134 +1527,318 @@ body{display:grid;place-items:center}
     if (Math.abs(lp.x - p.x) > 2 || Math.abs(lp.y - p.y) > 2) { if (!trails[p.id]) nTrails++; trails[p.id] = { x0: lp.x, y0: lp.y, x1: p.x, y1: p.y, at: wall }; }
     lp.x = p.x; lp.y = p.y;
   }
-  // A new mark eases in (it does not pop): remembered per team and place, so the same enemy under a new id is not new.
-  var born = new Map(), animNow = false;
-  function easeIn(p, enemy, wall) {
-    var k = (enemy ? 4e6 : 0) + (p.out ? 2e6 : 0) + (Math.round(p.x) + 500) * 1000 + (Math.round(p.y) + 500), b = born.get(k), q;
-    if (b === undefined) {
-      if (born.size > 64) born.forEach(function (v, key) { if (v.n < paintNo - 1) born.delete(key); });
-      b = { at: wall, n: paintNo }; born.set(k, b);
-    } else { if (b.n < paintNo - 1) b.at = wall; b.n = paintNo; }
-    if (settle) { b.at = Math.min(b.at, wall - EASE_IN_MS); return 1; }
-    q = (wall - b.at) / EASE_IN_MS;
-    return q >= 1 || q < 0 ? 1 : 1 - (1 - q) * (1 - q) * (1 - q);
-  }
-  function fadeOf(left) { return left >= FADE_MS ? 1 : left <= 0 ? 0 : left / FADE_MS; }   // a mark fades over its last second
-
   // Marks, same rule for both teams: solid = seen now, hollow + seconds = last seen, broken + seconds = heard in a
-  // callout, gone at 10 s. Teammates are dots, never arrows. An X = out, shown for 10 s.
-  // First where each mark is and what it looks like, then where its age can sit without covering anything, then the ink.
-  var MK = [], BX = new Float32Array(4 * 40), nBX = 0, pulseDbg = [];
-  function prepMark(n, p, enemy, t, wall) {
-    var m = MK[n] || (MK[n] = { p: null, enemy: false, x: 0, y: 0, kind: '', a: 1, s: 1, firing: false, tag: null, tx: 0, ty: 0, bare: false });
-    var shot = cur.shot, age = t - (p.seenAt || 0), a, e;
-    m.p = p; m.enemy = enemy; m.x = sx(p.x, p.y); m.y = sy(p.x, p.y); m.firing = false; m.s = 1; m.tag = null;
-    if (p.out) { m.kind = 'x'; a = fadeOf(STALE_MS - (t - p.outAt)); }
-    else {
-      m.firing = enemy && !!shot && shot.id === p.id;
-      m.kind = p.src === 'call' ? 'call' : (age < SEEN_NOW_MS || m.firing) ? 'now' : 'last';
-      a = fadeOf(STALE_MS - age);
-      if (m.kind !== 'now') m.tag = (p.approx === true ? AGES_Q : AGES)[age < 500 ? 0 : age > 10499 ? 10 : Math.round(age / 1000)];
-    }
-    if (a < 1) animNow = true;
-    e = easeIn(p, enemy, wall);
-    if (e < 1) { animNow = true; a *= e; m.s = 0.6 + 0.4 * e; }
-    m.a = a;
+  // callout; at 10 s an enemy turns into a ghost (see prepGhost), a teammate is gone. Teammates are dots, never arrows. An X = out, in the quiet grey,
+  // for 10 s. First where each mark is, what it looks like and how far its ink reaches; then where the side words and the
+  // ages can sit without covering anything; then the ink.
+  var MK = [], BX = new Float32Array(4 * 48), nBX = 0;
+  function newMark() { return { p: null, enemy: false, x: 0, y: 0, x0: 0, y0: 0, kind: '', r: 0, firing: false, tag: null, tx: 0, ty: 0, bare: false, Rc: 0, rc: 0, Re: 0, re: 0, ord: '', grp: 0, k: 1, a: 1 }; }
+  function prepMark(n, p, enemy, t, k) {
+    var m = MK[n] || (MK[n] = newMark());
+    var shot = cur.shot, age = t - (p.seenAt || 0), er = E_RING * k, ec = E_CORE * k, eh = E_CALL * k, mr = M_R * k, mh = M_CALL * k;
+    m.p = p; m.enemy = enemy; m.x = m.x0 = sx(p.x, p.y); m.y = m.y0 = sy(p.x, p.y); m.firing = false; m.tag = null; m.bare = false;
+    m.ord = String(p.id); m.k = k; m.a = 1;
+    if (p.out) { m.kind = 'x'; m.r = 10 * k; shapeOf(m, 0, 7 * k * SQ2 + W_OUT / 2, 0, 7 * k * SQ2 + (W_OUT + EDGE_X) / 2); return; }
+    m.firing = enemy && !!shot && shot.id === p.id;
+    m.kind = p.src === 'call' ? 'call' : (age < SEEN_NOW_MS || m.firing) ? 'now' : 'last';
+    if (m.kind !== 'now') m.tag = (p.approx === true ? AGES_Q : AGES)[age < 500 ? 0 : age > 10499 ? 10 : Math.round(age / 1000)];
+    // how far its ink reaches from its middle (the ages and words keep clear of it): an enemy's about 15 px, the
+    // shooter's ring 25; a teammate's dot or ring about 12 (with air)
+    m.r = !enemy ? mr + 5 : m.firing ? E_SHOT + 3 : m.kind === 'call' ? eh + 4 : m.kind === 'now' ? ec + 3 : er + 4;
+    // Its exact outline, to keep marks apart (see spreadMarks): a diamond of some size drawn with a round pen of some
+    // width, once for the colour and once for the black edge round it. A dot, a ring and an X are a point and a pen.
+    if (m.firing) shapeOf(m, 0, E_SHOT + W_BOLD / 2, 0, E_SHOT + W_BOLD);
+    else if (enemy && m.kind === 'call') shapeOf(m, eh + W_HEARD_E / 2 * SQ2, 0, eh + (W_HEARD_E + EDGE_X) / 2 * SQ2, 0);   // pointed corners
+    else if (enemy && m.kind === 'now') shapeOf(m, ec, 0, ec, 3);                     // solid, with a 3 px black edge
+    else if (enemy) shapeOf(m, er, W_ENEMY / 2, er, (W_ENEMY + EDGE_X) / 2);
+    else if (m.kind === 'call') shapeOf(m, 0, mh + W_HEARD_M / 2, 0, mh + (W_HEARD_M + EDGE_X) / 2);
+    else if (m.kind === 'last') shapeOf(m, 0, mr + W_REG / 2, 0, mr + (W_REG + EDGE_X) / 2);
+    else shapeOf(m, 0, mr, 0, mr + 3);
   }
-  function pushBox(x0, y0, x1, y1) { if (nBX < 40) { BX[nBX * 4] = x0; BX[nBX * 4 + 1] = y0; BX[nBX * 4 + 2] = x1; BX[nBX * 4 + 3] = y1; nBX++; } }
+  // A ghost: where an enemy was last known, 10 to 30 s ago. Small, faint, dotted, no age written: never live.
+  function prepGhost(n, p, t) {
+    var m = MK[n] || (MK[n] = newMark()), age = t - (p.seenAt || 0);
+    m.p = p; m.enemy = true; m.x = m.x0 = sx(p.x, p.y); m.y = m.y0 = sy(p.x, p.y); m.firing = false; m.tag = null; m.bare = false;
+    m.ord = 'g' + p.id; m.k = 1; m.kind = 'ghost';
+    m.a = GHOST_STEPS[age < 17000 ? 0 : age < 24000 ? 1 : 2];
+    m.r = E_GHOST + 4;
+    shapeOf(m, E_GHOST, W_GHOST / 2, E_GHOST, W_GHOST / 2);
+  }
+  function shapeOf(m, Rc, rc, Re, re) { m.Rc = Rc; m.rc = rc; m.Re = Re; m.re = re; }
+
+  // ---------- two or more at one bunker: every player gets a mark ----------
+  // A team often has two players doubled up on one bunker. Every mark is drawn whole: no mark ever lies on another, on
+  // your own marker or on the shooter's ring. Players at the same bunker are laid out side by side round it (two: one
+  // each side, across the field; three: a little triangle), centred on the bunker. Then, most important first (you,
+  // the shooter, open lanes, seen now, the freshest; enemies before teammates), each mark keeps its place if it is
+  // clear of everything already placed, or else moves the shortest way out (first straight away from what it would
+  // touch, across the field before up or down), never off the field. The result is kept until something in it changes.
+  var SQ2 = Math.SQRT2, SPREAD_GAP = 1.5, SPREAD_OK = 1.49, SPREAD_STEP = 3, SPREAD_RINGS = 30;   // OK: the gap, less a hair for rounding
+  var ME_SHAPE = { Rc: 0, rc: 20.5, Re: 0, re: 20.5, x: 0, y: 0, ord: '' };   // your arrow (or ring) reaches 20.4; drawn before the marks
+  var SDIR = []; for (var sd = 0; sd < 16; sd++) SDIR.push([Math.cos(sd * Math.PI / 8), Math.sin(sd * Math.PI / 8), 0]);
+  var spr = { key: '', xs: [], ys: [], crowded: 0, moved: 0 }, PLACED = [], SKEY = [], GRP = [];
+  function toDia(ax, ay, R) {                                   // distance from a point to a diamond of "radius" R round 0,0
+    if (ax < 0) ax = -ax; if (ay < 0) ay = -ay;
+    if (R <= 0) return Math.sqrt(ax * ax + ay * ay);
+    if (ax + ay <= R) return 0;
+    var u = (R - ax + ay) / (2 * R); u = u < 0 ? 0 : u > 1 ? 1 : u;
+    var px = ax - R * (1 - u), py = ay - R * u; return Math.sqrt(px * px + py * py);
+  }
+  // The air between two marks whose middles are dx, dy apart: the smaller of (the colour of one to the black edge of the
+  // other) both ways round. Below 0 one touches or cuts the other.
+  function apart(a, b, dx, dy) {
+    return Math.min(toDia(dx, dy, a.Rc + b.Re) - a.rc - b.re, toDia(dx, dy, b.Rc + a.Re) - b.rc - a.re);
+  }
+  function airAt(m, x, y, n) {                                  // the least air to anything placed so far
+    var i, q, a, least = 1e9;
+    for (i = 0; i < n; i++) { q = PLACED[i]; a = apart(m, q, x - q.x, y - q.y); if (a < least) least = a; }
+    return least;
+  }
+  // Where a mark's middle may go when it has to move: on the field (in the ring view: inside the ring), and its ink no
+  // further off the map than where it belongs already (a player at their very base is cut by the map's edge there too).
+  var FB = { l: 0, r: 0, t: 0, b: 0 };
+  function outBy(x, y, m) {
+    var k = m.Re + m.re, o;                                     // its full reach, black edge included
+    if (view === 'tac') { o = Math.hypot(x - CX, y - CY) + k - (R - 2); return o > 0 ? o : 0; }
+    o = Math.max(0, FB.l - x) + Math.max(0, x - FB.r) + Math.max(0, FB.t - y) + Math.max(0, y - FB.b);   // off the field
+    return o + Math.max(0, MAP_T - (y - k)) + Math.max(0, y + k - MAP_B) + Math.max(0, 44 - (x - k)) + Math.max(0, x + k - 556);
+  }
+  function mayGo(m, x, y, x0, y0) { return outBy(x, y, m) <= outBy(x0, y0, m) + 0.01; }
+  // The 16 ways out, nearest first to the way it is pushed; a tie goes across the field, then up.
+  function waysOut(ang) {
+    for (var i = 0; i < 16; i++) {
+      var d = Math.abs(Math.atan2(SDIR[i][1], SDIR[i][0]) - ang) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d;
+      SDIR[i][2] = d + 0.001 * (1 - Math.abs(SDIR[i][0])) + 0.0001 * (SDIR[i][1] > 0 ? 1 : 0);
+    }
+    return SDIR.slice().sort(function (a, b) { return a[2] - b[2]; });
+  }
+  // One mark into the picture at (x, y) if that is clear; else the nearest clear place round it. Returns false if there
+  // is none (then it stays where it belongs, the least bad choice).
+  function placeOne(m, x, y, n, x0, y0, home) {
+    var a = airAt(m, x, y, n), i, k, q, px = 0, py = 0, w, d, ways, rho, cx, cy, best = a, bx = x, by = y;
+    if (a >= SPREAD_OK && mayGo(m, x, y, x0, y0)) { m.x = x; m.y = y; return true; }
+    for (i = 0; i < n; i++) {                                   // pushed straight away from what it would touch
+      q = PLACED[i]; w = apart(m, q, x - q.x, y - q.y);
+      if (w >= SPREAD_OK) continue;
+      d = Math.hypot(x - q.x, y - q.y);
+      if (d > 0.01) { px += (x - q.x) / d * (SPREAD_GAP - w); py += (y - q.y) / d * (SPREAD_GAP - w); }
+    }
+    ways = waysOut(Math.abs(px) + Math.abs(py) > 1e-6 ? Math.atan2(py, px) : home);
+    for (k = 1; k <= SPREAD_RINGS; k++) {
+      rho = k * SPREAD_STEP;
+      for (i = 0; i < 16; i++) {
+        cx = x + rho * ways[i][0]; cy = y + rho * ways[i][1];
+        if (!mayGo(m, cx, cy, x0, y0)) continue;
+        a = airAt(m, cx, cy, n);
+        if (a >= SPREAD_OK) { m.x = cx; m.y = cy; return true; }
+        if (a > best) { best = a; bx = cx; by = cy; }
+      }
+    }
+    m.x = bx; m.y = by; return false;
+  }
+  function spreadMarks(n, nMates, mx, my, nLive) {
+    var i, j, k, m, q, g, cx, cy, half = F.WIDTH * T.s / 2, halfL = F.LENGTH * T.s / 2, home, np, ord;
+    FB.l = FULL_X - half; FB.r = FULL_X + half; FB.t = FULL_Y - halfL; FB.b = FULL_Y + halfL;
+    SKEY.length = 0; SKEY.push(view, FX, layoutVer, Math.round(mx * 100), Math.round(my * 100));
+    for (i = 0; i < n; i++) { m = MK[i]; SKEY.push(m.ord, Math.round(m.x0 * 100), Math.round(m.y0 * 100), m.Rc, m.rc, m.Re, m.re); }
+    var key = SKEY.join('|');
+    if (key === spr.key) { for (i = 0; i < n; i++) { MK[i].x = spr.xs[i]; MK[i].y = spr.ys[i]; } return; }
+    // the order of importance: enemies (already in it) before teammates (in theirs)
+    if (nLive === undefined) nLive = n;
+    ord = []; for (i = nMates; i < nLive; i++) ord.push(i); for (i = 0; i < nMates; i++) ord.push(i); for (i = nLive; i < n; i++) ord.push(i);
+    // players at one bunker: laid out round it, centred on it
+    for (i = 0; i < n; i++) { MK[i].x = MK[i].x0; MK[i].y = MK[i].y0; MK[i].grp = 0; }
+    for (i = 0; i < ord.length; i++) {
+      m = MK[ord[i]]; if (m.grp) continue;
+      GRP.length = 0; GRP.push(m);
+      for (j = i + 1; j < ord.length; j++) { q = MK[ord[j]]; if (!q.grp && Math.abs(q.x0 - m.x0) < 0.5 && Math.abs(q.y0 - m.y0) < 0.5) GRP.push(q); }
+      if (GRP.length < 2) continue;
+      GRP.sort(function (a, b) { return a.ord < b.ord ? -1 : a.ord > b.ord ? 1 : 0; });   // the same two keep their sides
+      packGroup(GRP);
+      cx = 0; cy = 0; for (k = 0; k < GRP.length; k++) { cx += GRP[k].x; cy += GRP[k].y; }
+      cx /= GRP.length; cy /= GRP.length;
+      for (k = 0; k < GRP.length; k++) { g = GRP[k]; g.grp = 1; g.x = g.x0 + FX * (g.x - cx); g.y = g.y0 + g.y - cy; }   // from the other end: its mirror image
+    }
+    // then everything into the picture, most important first; you are there before anyone
+    ME_SHAPE.x = mx; ME_SHAPE.y = my; PLACED[0] = ME_SHAPE; np = 1; spr.crowded = 0; spr.moved = 0;
+    for (i = 0; i < ord.length; i++) {
+      m = MK[ord[i]];
+      home = m.x0 < (view === 'tac' ? CX : FULL_X) ? 0 : Math.PI;   // nothing to go by: across the field, toward its middle
+      if (!placeOne(m, m.x, m.y, np, m.x0, m.y0, home)) spr.crowded++;
+      if (Math.abs(m.x - m.x0) > 0.01 || Math.abs(m.y - m.y0) > 0.01) spr.moved++;
+      PLACED[np++] = m;
+    }
+    spr.key = key; spr.xs.length = 0; spr.ys.length = 0;
+    for (i = 0; i < n; i++) { spr.xs.push(MK[i].x); spr.ys.push(MK[i].y); }
+  }
+  // A bunker's players in their own little picture: two at a time side by side across the field, as close as their
+  // outlines allow (two enemies 50 px apart middle to middle, two teammates 23); a third under the middle of the
+  // first two, just clear of them (a little triangle); a fourth beside the third, and so on.
+  function sideBySide(a, b) { return Math.max(a.Rc + b.Re + a.rc + b.re, b.Rc + a.Re + b.rc + a.re) + SPREAD_GAP; }
+  function packGroup(G) {
+    var i, j, n = 0, y = 0, d, a, b, ok;
+    for (i = 0; i < G.length; i += 2) {
+      a = G[i]; b = G[i + 1];
+      if (b) { d = sideBySide(a, b); a.x = -d / 2; b.x = d / 2; } else a.x = 0;
+      if (i > 0) {                                              // the next row: down until it clears the rows above
+        for (y = G[i - 1].y; y < G[i - 1].y + 120; y += 0.5) {
+          ok = true; a.y = y; if (b) b.y = y;
+          for (j = 0; j < n && ok; j++) ok = apart(a, PLACED[j], a.x - PLACED[j].x, y - PLACED[j].y) >= SPREAD_OK && (!b || apart(b, PLACED[j], b.x - PLACED[j].x, y - PLACED[j].y) >= SPREAD_OK);
+          if (ok) break;
+        }
+      } else { a.y = 0; if (b) b.y = 0; }
+      PLACED[n++] = a; if (b) PLACED[n++] = b;
+    }
+  }
+  function pushBox(x0, y0, x1, y1) { if (nBX < 48) { BX[nBX * 4] = x0; BX[nBX * 4 + 1] = y0; BX[nBX * 4 + 2] = x1; BX[nBX * 4 + 3] = y1; nBX++; } }
   function boxHit(x0, y0, x1, y1, skip) {
     for (var i = 0; i < nBX; i++) if (i !== skip && x0 < BX[i * 4 + 2] && BX[i * 4] < x1 && y0 < BX[i * 4 + 3] && BX[i * 4 + 1] < y1) return true;
     return false;
   }
-  // An age sits beside its mark, on the side that faces the middle of the map; if another mark or age is there,
-  // on the other side, else above, else below.
-  function placeTags(n, mx, my) {
-    var i, c, m, w, left, x0, y0, off, fx = 0, fy = 0, k;
+  // The space each mark takes (box i is mark i), then your own marker with the black disc round it.
+  function markBoxes(n, mx, my) {
+    var i, k;
     nBX = 0;
-    for (i = 0; i < n; i++) { k = MK[i].enemy ? E_CALL + 1 : 13; pushBox(MK[i].x - k, MK[i].y - k, MK[i].x + k, MK[i].y + k); }
-    pushBox(mx - 15, my - 15, mx + 15, my + 15);
+    for (i = 0; i < n; i++) { k = MK[i].r; pushBox(MK[i].x - k, MK[i].y - k, MK[i].x + k, MK[i].y + k); }
+    pushBox(mx - ME_CLEAR, my - ME_CLEAR, mx + ME_CLEAR, my + ME_CLEAR);
+  }
+  // SNAKE and DORITO in the strips beside the field, each under the number of enemies known on that side (none: no
+  // number). They sit level with the upper part of the map. A mark that reaches into the strip there (one on the very
+  // edge, the shooter's ring) moves them up or down the strip: no word ever covers a mark.
+  var GUT = [{ name: '', n: 0, x: 0, dy: 0, cy: 196, wy: 222, ls: 1, box: null }, { name: '', n: 0, x: 0, dy: 0, cy: 196, wy: 222, ls: 1, box: null }];
+  var GUT_DY = [0, -60, -88, 60, 120, 180, 240, 296];
+  function gutters(sS, sD) {
+    var half = F.WIDTH * T.s / 2, i, j, gg, room, hw, x0, x1, top, dy = 0;
+    for (i = 0; i < 2; i++) {
+      gg = GUT[i];
+      gg.name = (i === 0) !== flip ? 'SNAKE' : 'DORITO';        // the snake is on the side he sees it on
+      gg.n = gg.name === 'SNAKE' ? sS : sD;
+      room = i === 0 ? FULL_X - half - 40 : 560 - FULL_X - half;  // the strip between the margin and the field
+      gg.x = i === 0 ? 40 + room / 2 : 560 - room / 2;
+      gg.ls = textW(gg.name, TYPE.tag, 1) <= room - 10 ? 1 : 0;
+      hw = Math.max(textW(gg.name, TYPE.tag, gg.ls), gg.n ? textW(String(gg.n), TYPE.side, 0) : 0) / 2;
+      x0 = gg.x - hw - 3; x1 = gg.x + hw + 3; top = gg.n ? 172 : 204;
+      for (j = 0; j < GUT_DY.length; j++) {
+        dy = GUT_DY[j];
+        if (top + dy >= MAP_T && 226 + dy <= MAP_B && !boxHit(x0, top + dy, x1, 226 + dy, -1)) break;
+      }
+      if (j === GUT_DY.length) dy = 0;                          // nowhere free (it takes more marks than the lens shows): where it belongs
+      gg.dy = dy; gg.cy = 196 + dy; gg.wy = 222 + dy; gg.box = [x0, top + dy, x1, 226 + dy];
+    }
+    pushBox(GUT[0].box[0], GUT[0].box[1], GUT[0].box[2], GUT[0].box[3]);
+    pushBox(GUT[1].box[0], GUT[1].box[1], GUT[1].box[2], GUT[1].box[3]);
+  }
+  // An age sits beside its mark, on the side that faces the middle of the map; if another mark, word or age is there,
+  // on the other side, else above, else below, else at a corner; and if all eight are taken (two players at one bunker,
+  // one of them shooting), the same eight a little further out.
+  function placeTags(n) {
+    var i, c, m, w, left, x0, y0, off, off0, fx = 0, fy = 0;
     for (i = 0; i < n; i++) {
       m = MK[i]; if (!m.tag) continue;
-      w = textW(m.tag, TYPE.tag, 0); off = (m.kind === 'call' ? (m.enemy ? E_CALL : M_CALL) : (m.enemy ? E_RING : M_R)) + 7;   // clear of the mark's own outline
-      for (c = 0; c < 8; c++) {
-        if (c < 2) { left = (c === 0) === (m.x > CX); x0 = left ? m.x - off - w : m.x + off; y0 = m.y - 9; }
-        else if (c < 4) { x0 = m.x - w / 2; y0 = c === 2 ? m.y - off - 20 : m.y + off + 1; }
-        else { left = c % 2 === 0; x0 = left ? m.x - off - w + 4 : m.x + off - 4; y0 = c < 6 ? m.y - off - 14 : m.y + off - 5; }   // the four corners
+      w = textW(m.tag, TYPE.tag, 0);
+      off0 = m.firing ? E_SHOT + 6 : (m.kind === 'call' ? (m.enemy ? E_CALL + 8 : M_CALL + 7) : (m.enemy ? E_RING + 8 : M_R + 7));   // clear of the mark's own ink
+      for (c = 0; c < 24; c++) {                                // three rings of places, each a step further out (small marks pack tight)
+        off = c < 8 ? off0 : c < 16 ? Math.max(off0 + 12, E_SHOT + 8) : Math.max(off0 + 26, E_SHOT + 22);
+        if (c % 8 < 2) { left = (c % 8 === 0) === (m.x > CX); x0 = left ? m.x - off - w : m.x + off; y0 = m.y - 9; }
+        else if (c % 8 < 4) { x0 = m.x - w / 2; y0 = c % 8 === 2 ? m.y - off - 20 : m.y + off + 1; }
+        else { left = c % 2 === 0; x0 = left ? m.x - off - w + 4 : m.x + off - 4; y0 = c % 8 < 6 ? m.y - off - 14 : m.y + off - 5; }   // the four corners
         if (c === 0) { fx = x0; fy = y0; }
         // beside a mark only if no other mark is just beyond it (an age between two marks could belong to either)
-        if (x0 >= 44 && x0 + w <= 556 && y0 >= ROW_T + 12 && y0 + 18 <= ROW_B - 30 &&
-            !boxHit(x0 - (c < 2 && left ? 16 : 3), y0 - 1, x0 + w + (c < 2 && !left ? 16 : 3), y0 + 19, i)) break;
+        if (x0 >= 44 && x0 + w <= 556 && y0 >= MAP_T && y0 + 18 <= MAP_B &&
+            !boxHit(x0 - (c % 8 < 2 && left ? 16 : 3), y0 - 1, x0 + w + (c % 8 < 2 && !left ? 16 : 3), y0 + 19, i)) break;
       }
-      m.bare = c === 8;                                         // nowhere free: beside the mark after all, but without the black box (a word never hides a mark)
+      m.bare = c === 24;                                        // nowhere free: beside the mark after all, but without the black box (a word never hides a mark)
       if (m.bare) { x0 = fx; y0 = fy; }
       m.tx = x0; m.ty = y0 + 16;
       pushBox(x0 - 3, y0 - 1, x0 + w + 3, y0 + 19);
     }
   }
-  function drawMark(m, t) {
-    var x = m.x, y = m.y, sc = m.s, col = m.enemy ? C.enemy : C.team, kind = m.kind, o, q, ph;
-    if (m.firing) {                                             // rings run out from whoever is shooting at you
-      animNow = true;
-      ph = (((t - cur.shot.at) % 1200) + 1200) % 1200 / 1200;   // server clock on both sides: the glasses' own clock may be off
-      g.strokeStyle = C.enemy; g.lineWidth = W_REG;
-      for (o = 0; o < 2; o++) { q = (ph + o * 0.5) % 1; g.globalAlpha = m.a * (1 - q) * (1 - q); g.beginPath(); g.arc(x, y, E_RING + 4 + q * 24, 0, TAU); g.stroke(); if (collect) pulseDbg.push([E_RING + 4 + q * 24, m.a * (1 - q) * (1 - q)]); }
-    }
-    g.globalAlpha = m.a;
-    if (kind === 'x') xmark(x, y, col, 7 * sc);
-    else if (m.enemy) {
-      if (kind === 'now') { diamondPath(x, y, E_CORE * sc); solidFill(col); diamondPath(x, y, E_RING * sc); hollowStroke(col); }
-      else if (kind === 'last') { diamondPath(x, y, E_RING * sc); hollowStroke(col); }
-      else { cornersPath(x, y, E_CALL * sc); brokenStroke(col); }
+  function drawMark(m) {
+    var x = m.x, y = m.y, col = m.enemy ? C.enemy : C.team, kind = m.kind, k = m.k;
+    if (kind === 'x') xmark(x, y, C.label, 7 * k);              // out: quiet grey, it is no threat
+    else if (kind === 'ghost') {                                // last known 10 to 30 s ago: faint and dotted, under every live mark
+      diamondPath(x, y, E_GHOST); g.globalAlpha = m.a; g.setLineDash(DASH_GHOST); g.lineCap = 'butt'; g.lineJoin = 'miter';
+      g.lineWidth = W_GHOST; g.strokeStyle = col; g.stroke(); g.setLineDash(NODASH); g.globalAlpha = 1;
+    } else if (m.enemy) {
+      if (kind === 'now') { diamondPath(x, y, E_CORE * k); solidFill(col); }
+      else if (kind === 'last') { diamondPath(x, y, E_RING * k); enemyStroke(col); }
+      else { cornersPath(x, y, E_CALL * k); brokenStroke(col, W_HEARD_E); }
     } else {
-      if (kind === 'now') { g.beginPath(); g.arc(x, y, 8 * sc, 0, TAU); solidFill(col); }
-      else if (kind === 'last') { g.beginPath(); g.arc(x, y, 8 * sc, 0, TAU); hollowStroke(col); }
-      else { arcsPath(x, y, 9 * sc); brokenStroke(col); }
+      if (kind === 'now') { g.beginPath(); g.arc(x, y, M_R * k, 0, TAU); solidFill(col); }
+      else if (kind === 'last') { g.beginPath(); g.arc(x, y, M_R * k, 0, TAU); hollowStroke(col); }
+      else { arcsPath(x, y, M_CALL * k); brokenStroke(col, W_HEARD_M); }
     }
+  }
+  // Your sight cone: where your head points, two thin white rays 60 degrees apart and 150 px long, a step fainter each
+  // third of the way out (lines, never a fill: black stays see-through), inside the field only. It shows where YOU are
+  // looking, nothing about anyone else.
+  function cone(x, y, angDeg) {
+    var a = (angDeg - 90) * Math.PI / 180, h = CONE_HALF * Math.PI / 180, i, s, r0, r1, c, sn;
+    ctx.save(); ctx.beginPath(); ctx.rect(FB.l, FB.t, FB.r - FB.l, FB.b - FB.t); ctx.clip();
+    ctx.lineWidth = W_CONE; ctx.lineCap = 'butt';
+    for (i = 0; i < 3; i++) {
+      r0 = i === 0 ? ME_CLEAR + 2 : CONE_LEN * i / 3; r1 = CONE_LEN * (i + 1) / 3;
+      ctx.strokeStyle = 'rgba(255,255,255,' + CONE_A[i] + ')'; ctx.beginPath();
+      for (s = -1; s <= 1; s += 2) { c = Math.cos(a + s * h); sn = Math.sin(a + s * h); ctx.moveTo(x + c * r0, y + sn * r0); ctx.lineTo(x + c * r1, y + sn * r1); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // The quiet map: when nothing on the lens has changed for 5 s during a point (no new mark, no mark moved or changed
+  // kind, no lane, no message), the field dims a step; anything new brings it straight back.
+  var quiet = { key: '', since: 0, on: false }, QKEY = [];
+  function quietWatch(wall, off) {
+    var i, m;
+    QKEY.length = 0;
+    for (i = 0; i < nM + nE; i++) { m = MK[i]; QKEY.push(m.p.id, m.kind, Math.round(m.x), Math.round(m.y)); }
+    for (i = 0; i < cur.th.lanes.length; i++) QKEY.push('L' + cur.th.lanes[i].p.id);
+    QKEY.push(cur.shot ? 'S' + cur.shot.id : '', row.key || '');
+    var key = QKEY.join('|');
+    if (key !== quiet.key || off) { quiet.key = key; quiet.since = wall; }
+    quiet.on = !off && wall - quiet.since >= QUIET_MS;
   }
   function recMark(m, D) {
     (m.enemy ? D.enemies : D.mates).push([m.p.id, m.kind]);
-    D.marks.push({ id: m.p.id, team: m.p.team, kind: m.kind, x: m.x, y: m.y, a: m.a, s: m.s, tag: m.tag, tx: m.tx, ty: m.ty, bare: m.bare });
+    D.marks.push({ id: m.p.id, team: m.p.team, kind: m.kind, x: m.x, y: m.y, x0: m.x0, y0: m.y0, r: m.r, a: 1, s: 1, k: m.k, firing: m.firing, tag: m.tag, tx: m.tx, ty: m.ty, bare: m.bare });
   }
   function drawTag(m) {
     if (!m.tag) return;
-    g.globalAlpha = m.a;
     if (!m.bare) { g.fillStyle = '#000'; g.fillRect(m.tx - 4, m.ty - 17, textW(m.tag, TYPE.tag, 0) + 8, 21); }
     txt(m.tag, m.tx, m.ty, TYPE.tag, m.enemy ? C.enemyText : C.teamText, 'left', 'age');
   }
 
   // ---------- the field picture (full-field view) ----------
-  // The field, its bunkers and the side labels never move in this view, so they are drawn once and kept as a picture.
-  // It is drawn again only when the layout changes or a side label gets a new number.
-  var layer = { cv: null, g: null, key: -1, words: [], rim: [] };
+  // The field, its bunkers, ENEMY over their base and the side words never move in this view, so they are drawn once
+  // and kept as a picture. It is drawn again only when the layout or a side word changes (a count, or a mark moving it).
+  var layer = { cv: null, g: null, key: '', words: [], rim: [] };
   var RIMS = [['ENEMY', 0], ['DORITO', 90], ['HOME', 180], ['SNAKE', 270]];
   function rimColor(name) { return name === 'ENEMY' ? C.enemyText : name === 'HOME' ? '#7FE7FF' : '#BFD9DF'; }
-  function rimWord(name, n, x, y, align, list) {
-    var w = textW(name + (n ? ' ' + n : ''), TYPE.tag, 1.5), x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
-    txt(name, x0, y, TYPE.tag, rimColor(name), 'left', 'rim', 1.5, 'middle');
-    if (n) txt(String(n), x0 + textW(name + ' ', TYPE.tag, 1.5), y, TYPE.tag, C.enemy, 'left', 'rim', 1.5, 'middle');
-    list.push(n ? name + ' ' + n : name);
+  function gutterWords(gg, list) {
+    if (gg.n) txt(String(gg.n), gg.x, gg.cy, TYPE.side, C.enemyText, 'center', 'rim');
+    txt(gg.name, gg.x, gg.wy, TYPE.tag, C.label, 'center', 'rim', gg.ls);
+    list.push(gg.n ? gg.name + ' ' + gg.n : gg.name);
   }
-  function fieldLayer(sS, sD) {
-    var key = (layoutVer * 4096 + sS * 64 + sD) * 2 + (flip ? 1 : 0), L = layer, keepWords = WORDS, half, y;
+  function layerKey() { var a = GUT[0], b = GUT[1]; return layoutVer + '|' + (flip ? 1 : 0) + '|' + a.n + ',' + a.dy + ',' + a.ls + '|' + b.n + ',' + b.dy + ',' + b.ls; }
+  function fieldLayer() {
+    var key = layerKey(), L = layer, keepWords = WORDS;
     if (L.key === key && L.cv) return L.cv;
     if (!L.cv) { L.cv = document.createElement('canvas'); L.cv.width = 600; L.cv.height = 600; L.g = L.cv.getContext('2d', { alpha: false }); }
-    g = L.g; fSize = 0; fLs = -1; L.words = []; L.rim = []; WORDS = L.words; L.key = -1;
+    g = L.g; fSize = 0; fLs = -1; L.words = []; L.rim = []; WORDS = L.words; L.key = '';
     try {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 600, 600);
-      g.save(); g.beginPath(); g.rect(40, ROW_T + 8, 520, ROW_B - ROW_T - 34); g.clip();
+      g.save(); g.beginPath(); g.rect(40, MAP_T, 520, MAP_B - MAP_T); g.clip();
       worldXform(); drawFieldLens(); g.restore();
-      // SNAKE and DORITO carry how many enemies are known on that side.
-      half = F.WIDTH * T.s / 2; y = FULL_Y - F.LENGTH * T.s / 2 - 20;
-      rimWord(flip ? 'DORITO' : 'SNAKE', flip ? sD : sS, Math.min(FULL_X - 160, FULL_X - half), y, 'left', L.rim);      // the snake is on the side he sees it on
-      rimWord('ENEMY', 0, FULL_X, y, 'center', L.rim);
-      rimWord(flip ? 'SNAKE' : 'DORITO', flip ? sS : sD, Math.max(FULL_X + 160, FULL_X + half), y, 'right', L.rim);
+      gutterWords(GUT[0], L.rim);
+      txt('ENEMY', 300, ROW_T, TYPE.tag, C.enemyText, 'center', 'rim', 1.5);   // the top row's middle, over their base
+      L.rim.push('ENEMY');
+      gutterWords(GUT[1], L.rim);
       L.key = key;
     } finally { g = ctx; fSize = 0; fLs = -1; WORDS = keepWords; }
     return L.cv;
   }
 
   // ---------- small remembered texts (made when they change, not every frame) ----------
-  var tm = { clockSec: -1, clock: '', digW: 0, colW: 0, offN: -2, off: '', youKey: null, youMax: 0, you: '', incKey: null, inc: '', laneKey: null, lane: '', uavKey: -1, uav: '', leftN: -1, left: '', ver: -1, fitRaw: null, fitT: '', fitLs: 1.5 };
+  var tm = { clockSec: -1, clock: '', digW: 0, colW: 0, offN: -2, off: '', youKey: null, youMax: 0, you: '', incKey: null, inc: '', laneKey: null, lane: '', uavKey: -1, uav: '', leftN: -1, left: '', ver: -1, fitRaw: null, fitSize: 0, fitT: '', fitLs: 1.5 };
   function clockText(sec) { if (sec !== tm.clockSec) { tm.clockSec = sec; tm.clock = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); } return tm.clock; }
   function offText(wall) {
     var n = lastMsgAt ? Math.round((wall - lastMsgAt) / 1000) : -1;
@@ -1584,33 +1876,47 @@ body{display:grid;place-items:center}
   }
   function drawClock(s, color, D) {
     var i, c, w, x = EDGE_R, x0;
+    if (!s) return;                                             // between points the clock's place is empty
     clockWidth('');
     setFont(TYPE.num, 0); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
     for (i = s.length - 1; i >= 0; i--) { c = s.charAt(i); w = c === ':' ? tm.colW : tm.digW; x -= w; g.fillText(c, x + w / 2, ROW_T); }
     if (D) { x0 = x; var m = g.measureText('8'); D.words.push({ t: s, size: TYPE.num, role: 'time', box: [x0, ROW_T - m.actualBoundingBoxAscent, EDGE_R, ROW_T + m.actualBoundingBoxDescent] }); }
   }
-  var row = { key: '', text: '', color: C.text, ls: 1.5, a: 1, phase: 0, t0: 0 };
+  // ‹ and › either side of the between-points line, drawn as two 4 px strokes (not letters): the swipe it stands for.
+  function sideArrows(w) {
+    var y = ROW_B - 8, xl = 300 - w / 2 - 22, xr = 300 + w / 2 + 22;
+    ctx.lineWidth = W_HEARD_M; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = C.teamText;
+    ctx.beginPath(); ctx.moveTo(xl + 5, y - 9); ctx.lineTo(xl - 4, y); ctx.lineTo(xl + 5, y + 9);
+    ctx.moveTo(xr - 5, y - 9); ctx.lineTo(xr + 4, y); ctx.lineTo(xr - 5, y + 9); ctx.stroke();
+  }
+  // What the bottom row shows: ONE message, or between points the side hint, or the status (problems only) and your bunker.
+  var row = { key: '', text: '', color: C.text, ls: 1.5, size: TYPE.row }, rowHint = '', rowStatus = '', rowYou = null, ringLit = false, KEY = [];
 
-  // ---------- paint: draws what step() found. Returns true while something is still moving. ----------
-  function paint(t, wall) {
-    var st = cur.st, D = null, tac = view === 'tac', me = cur.me, shot = cur.shot, th = cur.th, i, p, age, isOut, ps, sS = 0, sD = 0, known = 0, shooter = null;
-    paintNo++; animNow = false;
-    if (collect) D = dbg = { noSignal: cur.offline, words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [] };
-    WORDS = D ? D.words : null; g = ctx;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  // ---------- paint ----------
+  // With keyOnly, paint settles everything the lens would show at this moment, draws nothing and returns a key of it.
+  // frame() draws again only when that key changes: a mark comes, goes or changes kind, an age ticks, the clock, a
+  // message, the shot's ring blinks, your arrow turns a degree. Without keyOnly it settles the same and draws it.
+  function paint(t, wall, keyOnly) {
+    var st = cur.st, D = null, tac = view === 'tac', me = cur.me, shot = cur.shot, th = cur.th, i, k, p, m, age, isOut, ps, sS = 0, sD = 0, known = 0, shooter = null, sub, key;
+    g = ctx;
     if (tm.ver !== layoutVer) { tm.ver = layoutVer; tm.youKey = tm.incKey = tm.laneKey = null; }
     if (cur.offline) {                                          // rule: NO SIGNAL, never an old map
+      sub = cur.slow ? 'LINK TOO SLOW' : offText(wall);
+      if (keyOnly) return 'off|' + sub;
+      paintNo++;
+      if (collect) D = dbg = { noSignal: true, words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [] };
+      WORDS = D ? D.words : null; fSize = 0; fLs = -1;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
       blank();
       glyphNoSignal(300, 196);
       txt('NO SIGNAL', 300, 300, TYPE.title, C.warn, 'center', 'nosignal', 3);
-      txt(cur.slow ? 'LINK TOO SLOW' : offText(wall), 300, 344, TYPE.row, C.label, 'center', 'nosignal', 1.5);
-      row.key = ''; row.a = 1; row.phase = 0;
-      if (D) { D.view = view; D.msg = null; D.status = null; D.you = null; D.count = null; D.time = null; D.mic = mic.state; D.micDown = micDown(wall); D.anim = false; }
-      return false;
+      txt(sub, 300, 344, TYPE.row, C.label, 'center', 'nosignal', 1.5);
+      if (D) { D.view = view; D.msg = null; D.hint = null; D.status = null; D.statusDrawn = null; D.you = null; D.count = null; D.time = null; D.mic = mic.state; D.micDown = micDown(wall); D.anim = false; D.rowAlpha = 1; D.key = 'off|' + sub; }
+      return 'off|' + sub;
     }
 
     // who is on the lens
-    nE = 0; nM = 0; ps = Array.isArray(st.players) ? st.players : NONE;
+    nE = 0; nM = 0; nG = 0; ps = Array.isArray(st.players) ? st.players : NONE;
     for (i = 0; i < ps.length; i++) {
       p = ps[i];
       if (!p || typeof p !== 'object' || !pos(p.x) || !pos(p.y)) continue;
@@ -1620,6 +1926,7 @@ body{display:grid;place-items:center}
         moved(p, wall);
         if (!isOut && age < STALE_MS) { known++; if (p.x < -F.WIDTH / 6) sS++; else if (p.x > F.WIDTH / 6) sD++; }
         if (isOut ? hasX(p, t) : age < STALE_MS) nE = keep(SE, nE, MAX_ENEMIES, p, cmpE);
+        else if (!isOut && age < GHOST_MS) nG = keep(SG, nG, MAX_ENEMIES, p, cmpG);
       } else if (p.team === 'us') {
         if (isOut ? hasX(p, t) : age < STALE_MS) nM = keep(SM, nM, MAX_MATES, p, cmpM);
       }
@@ -1633,68 +1940,97 @@ body{display:grid;place-items:center}
       if (picker) pts.push([picker.list[picker.i].x, picker.list[picker.i].y]);
       target = pts.length ? fitScale(me, pts) : 2.7;
       scaleCur = settle ? target : scaleCur + (target - scaleCur) * (1 - Math.exp(-Math.min(100, Math.max(0, wall - lastPaintWall)) / 240));
-      if (Math.abs(target - scaleCur) > 0.004) animNow = true;
+      if (Math.abs(target - scaleCur) < 0.004) scaleCur = target;
     }
     lastPaintWall = wall;
     setView(me);
 
     // ---- the words: what each line says is settled before anything is drawn ----
-    // Top row: head count and clock. Bottom row: link and your bunker, or ONE message that takes the row while it matters.
-    var left = '--:--', clockOn = false, pt = st.point, rem, sec, uavSec = 0;
-    if (pt && pt.startedAt > 0 && pt.lengthSec > 0) {
+    // Top row: head count, ENEMY, clock (none between points). Bottom row: ONE message that takes the row while it
+    // matters; else between points the side hint; else the status (only a problem: LIVE is never drawn) and your bunker.
+    var left = '--:--', clockOn = false, pt = st.point, rem, sec, uavSec = 0, between = !tac && betweenPoints();
+    if (between) left = '';
+    else if (pt && pt.startedAt > 0 && pt.lengthSec > 0) {
       rem = pt.lengthSec * 1000 - (t - pt.startedAt); sec = Math.ceil(Math.max(0, rem) / 1000);
       if (rem > -60000 && sec < 6000) { left = clockText(sec); clockOn = true; }
     }
-    // one message, by priority
-    var mk = '', mt = '', mc = C.text, mls = 1.5, fl, fitted = false;
+    // one message, by priority. Incoming fire and an open lane are the danger line: 28 px.
+    var mk = '', mt = '', mc = C.text, mls = 1.5, msz = TYPE.row, fl, fitted = false;
     if (tac && picker) { mk = 'pick'; mt = '‹ ' + fitLine(String(picker.list[picker.i].name).toUpperCase(), 230, TYPE.row, 1.5).t + ' › · TAP'; mc = '#FFFFFF'; }
     else if (tac && calStep === 'base') { mk = 'cal1'; mt = 'FACE THEIR BASE · TAP'; mc = C.team; }
     else if (tac && calStep === 'side') { mk = 'cal2'; mt = 'FACE DORITO · TAP'; mc = C.team; }
     else if (tac && flashMsg && wall < flashMsg.until) { mk = 'flash'; mt = String(flashMsg.text).toUpperCase(); mc = flashMsg.color; }
     else if (wall < nReply.until) { mk = nReply.key; mt = nReply.text; mc = nReply.color; mls = nReply.ls; fitted = true; }
-    else if (shot) { mk = 'shot'; mt = incomingText(shooter); mc = C.enemy; }
+    else if (shot) { mk = 'shot'; mt = incomingText(shooter); mc = C.enemyText; msz = TYPE.danger; }
     else if (wall < nVoice.until) { mk = nVoice.key; mt = nVoice.text; mc = nVoice.color; mls = nVoice.ls; fitted = true; }
     else if (wall < mem.leftUntil) { mk = 'left'; mt = mem.leftN === 0 ? 'POINT OVER' : mem.leftN === 1 ? 'LAST ONE' : leftText(mem.leftN); mc = C.enemyText; }
-    else if (th.alarm) { mk = 'lane'; mt = laneText(th.alarm); mc = C.enemyText; }
+    else if (th.alarm) { mk = 'lane'; mt = laneText(th.alarm); mc = C.enemyText; msz = TYPE.danger; }
     else if (cur.uav) { uavSec = Math.max(0, Math.min(9, Math.ceil((st.uavUntil - t) / 1000))); mk = 'uav'; mt = uavText(uavSec, known); mc = C.team; }
     else if (wall < noteUntil && field) { mk = 'note'; mt = field.lensNote; mc = C.warn; }
-    if (mk && !fitted) {
-      if (mt !== tm.fitRaw) { fl = fitLine(mt, EDGE_R - EDGE_L, TYPE.row, 1.5); tm.fitRaw = mt; tm.fitT = fl.t; tm.fitLs = fl.ls; }
+    if (mk && !fitted) {                                        // the letter-spacing goes first if a line would pass 512 px, then letters
+      if (mt !== tm.fitRaw || msz !== tm.fitSize) { fl = fitLine(mt, EDGE_R - EDGE_L, msz, 1.5); tm.fitRaw = mt; tm.fitSize = msz; tm.fitT = fl.t; tm.fitLs = fl.ls; }
       mt = tm.fitT; mls = tm.fitLs;
     }
-    // The row eases between "link + your bunker" and one message. The two are never on the lens together.
-    if (settle) { row.key = mk; row.a = 1; row.phase = 0; }
-    else {
-      if (row.key !== mk) {
-        if (row.phase !== 2) { row.phase = 2; row.t0 = wall - (1 - row.a) * ROW_OUT_MS; }
-        if (wall - row.t0 >= ROW_OUT_MS || wall < row.t0) { row.key = mk; row.phase = 1; row.t0 = wall; row.a = 0; }
-        else row.a = 1 - (wall - row.t0) / ROW_OUT_MS;
-      } else if (row.phase === 2) { row.phase = 1; row.t0 = wall - row.a * ROW_IN_MS; }
-      if (row.phase === 1) {
-        if (wall - row.t0 >= ROW_IN_MS || wall < row.t0) { row.a = 1; row.phase = 0; }
-        else { rem = (wall - row.t0) / ROW_IN_MS; row.a = 1 - (1 - rem) * (1 - rem); }
-      }
-      if (row.phase) animNow = true;
-    }
-    if (row.key && row.key === mk) { row.text = mt; row.color = mc; row.ls = mls; }
-    var down = micDown(wall), status, statusColor = C.warn, you = null;
+    row.key = mk; row.text = mt; row.color = mc; row.ls = mls; row.size = msz;
+    var down = micDown(wall), status, statusColor = C.warn;
     if (mode === 'demo') status = down ? 'DEMO · NO MIC' : 'DEMO';
-    else if (down) status = cur.spotterOn ? 'NO MIC' : 'NO MIC · NO SPOTTER';
+    else if (down) status = 'NO MIC';                           // one problem at a time, the worse first: Jarvis cannot hear you
     else if (!cur.spotterOn) status = 'NO SPOTTER';
     else { status = 'LIVE'; statusColor = C.team; }
-    if (!row.key) you = youText(me, Math.max(100, EDGE_R - EDGE_L - 28 - textW(status, TYPE.row, 0)));
+    // Between points: ‹ SNAKE LEFT › says what a swipe does, instead of the status and your bunker. A dead microphone
+    // still shows beside it: that matters most before a point.
+    rowHint = !mk && between ? (flip ? 'SNAKE RIGHT' : 'SNAKE LEFT') : '';
+    rowStatus = mk || status === 'LIVE' || (rowHint && status !== 'NO MIC') ? '' : status;
+    rowYou = mk || rowHint ? null : youText(me, Math.max(100, EDGE_R - EDGE_L - 28 - (rowStatus ? textW(rowStatus, TYPE.row, 0) : 0)));
 
-    // ---- the map (lens rules: 40 px safe margin, words 20 px bold or larger, strokes not fills, black = see-through) ----
-    var noCompass = compassQuiet(), rim = null, taken = null, c0x, c0y, c1x, c1y, a0x, a0y, l, k, f, id, tr, mx, my;
+    // ---- the marks, the side words, the ages, the cover label: where each one goes ----
+    var noCompass = compassQuiet(), headQ = Math.round(heading), taken = null, rim = null, c0x, c0y, c1x, c1y, a0x, a0y, l, f, id, tr, mx, my;
+    mx = sx(me.x, me.y); my = sy(me.x, me.y);
+    nG = ghosts(nG, known, between);
+    for (i = 0; i < nM; i++) prepMark(i, SM[i], false, t, stackK(SM[i], me));
+    for (i = 0; i < nE; i++) prepMark(nM + i, SE[i], true, t, stackK(SE[i], me));
+    for (i = 0; i < nG; i++) prepGhost(nM + nE + i, SG[i], t);
+    spreadMarks(nM + nE + nG, nM, mx, my, nM + nE);             // two at one bunker: side by side, every mark whole
+    markBoxes(nM + nE + nG, mx, my);
+    quietWatch(wall, between || tac);
+    if (!tac) gutters(sS, sD);
+    placeTags(nM + nE);
+    ringLit = !!(shot && shooter && ringOn(t));
+    if (nTrails) for (id in trails) { tr = trails[id]; if (!(wall - tr.at < TRAIL_MS && wall >= tr.at)) { delete trails[id]; nTrails--; } }
+    if (tac) { taken = takenBoxes(left); rim = ringRim(sS, sD, taken); }
+    if (th.cover && !shot) {                                    // while a shot is live the cover suggestion is hidden: one signal, the shooter
+      c1x = sx(th.cover.x, th.cover.y); c1y = sy(th.cover.x, th.cover.y);
+      if (tac || !th.lbl) th.lbl = coverLabel(th.cover, mx, my, c1x, c1y, taken || takenBoxes(left), rim);
+    }
+
+    // ---- the key: everything above that the ink below depends on ----
+    KEY.length = 0;
+    KEY.push(view, layoutVer, flip ? 1 : 0, sS, sD, cur.us, cur.them, left, clockOn ? 1 : 0, mk, mt, mc, msz, mls, rowHint, rowStatus, statusColor, rowYou || '-',
+      tac || !noCompass ? headQ : 'nc', Math.round(mx * 4), Math.round(my * 4), shot && shooter ? (ringLit ? 'R' : 'r') + shooter.id : '');
+    if (!tac) KEY.push(layerKey());
+    for (i = 0; i < nM + nE; i++) { m = MK[i]; KEY.push(m.p.id, m.kind, Math.round(m.x * 4), Math.round(m.y * 4), m.tag || '-', m.tag ? Math.round(m.tx) + ',' + Math.round(m.ty) + (m.bare ? 'b' : '') : '-'); }
+    for (i = nM + nE; i < nM + nE + nG; i++) { m = MK[i]; KEY.push('g' + m.p.id, Math.round(m.x * 4), Math.round(m.y * 4), m.a); }
+    KEY.push(quiet.on ? 'Q' : 'q');
+    for (i = 0; i < th.lanes.length; i++) KEY.push(th.lanes[i].p.id, th.lanes[i].fresh ? 1 : 0);
+    if (th.cover && !shot) KEY.push(th.cover.name, th.lbl ? th.lbl.t + '@' + Math.round(th.lbl.x) + ',' + Math.round(th.lbl.y) : '');
+    if (nTrails) for (id in trails) KEY.push('tr' + id);
+    if (tac) KEY.push(Math.round(heading * 10), Math.round(scaleCur * 1000), picker ? picker.i : -1, calStep || '', th.alarm ? 1 : 0, noCompass ? 1 : 0, cur.uav ? Math.floor(wall / 16) : 0);
+    key = KEY.join('|');
+    if (keyOnly) return key;
+
+    // ---- the ink (lens rules: 40 px safe margin, words 20 px bold or larger, strokes not fills, black = see-through) ----
+    paintNo++;
+    if (collect) D = dbg = { noSignal: false, words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [], laneAt: [] };
+    WORDS = D ? D.words : null; fSize = 0; fLs = -1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
     if (!tac) {
-      ctx.drawImage(fieldLayer(sS, sD), 0, 0);                  // the kept picture: black, the field, the side labels
+      if (quiet.on) { blank(); ctx.globalAlpha = QUIET_A; }      // nothing new for 5 s: the whole kept picture a step dimmer
+      ctx.drawImage(fieldLayer(), 0, 0);                        // the kept picture: black, the field, ENEMY, the side words
+      ctx.globalAlpha = 1;
       if (D) { for (i = 0; i < layer.words.length; i++) D.words.push(layer.words[i]); for (i = 0; i < layer.rim.length; i++) D.rim.push(layer.rim[i]); }
-      ctx.save(); ctx.beginPath(); ctx.rect(40, ROW_T + 8, 520, ROW_B - ROW_T - 34); ctx.clip();   // the map layer never reaches the margin
+      ctx.save(); ctx.beginPath(); ctx.rect(40, MAP_T, 520, MAP_B - MAP_T); ctx.clip();   // the map layer never reaches the margin or the rows of words
     } else {
       blank();
-      noCompass = compassQuiet();
-      taken = takenBoxes(left, mk, status, you);
-      rim = ringRim(sS, sD, taken, D);
       // The ring. Amber and dashed means the map is NOT following your head (no compass): swipe to turn it.
       ctx.lineWidth = 3; ctx.strokeStyle = noCompass ? C.warn : C.ring;
       if (noCompass) ctx.setLineDash(DASH_RING);
@@ -1717,55 +2053,60 @@ body{display:grid;place-items:center}
         else { txt(lb.t, x0, lb.y, TYPE.tag, rimColor(lb.t), 'left', 'rim', 1.5, 'middle'); txt(String(lb.n), x0 + textW(lb.t + ' ', TYPE.tag, 1.5), lb.y, TYPE.tag, C.enemy, 'left', 'rim', 1.5, 'middle'); }
       });
       ctx.save(); ctx.beginPath(); ctx.arc(CX, CY, R - 2, 0, TAU); ctx.clip();   // the map layer never reaches the margin
-      if (cur.uav) {                                            // UAV sweep: a line, no filled wedge
+      if (cur.uav) {                                            // UAV sweep (ring view only): a line, no filled wedge
         var sw = (wall % 2600) / 2600 * TAU - Math.PI / 2;
         ctx.strokeStyle = 'rgba(160,240,255,0.8)'; ctx.lineWidth = 3; ctx.lineCap = 'butt';
         ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(CX + R * Math.cos(sw), CY + R * Math.sin(sw)); ctx.stroke();
-        animNow = true;
       }
     }
-    mx = sx(me.x, me.y); my = sy(me.x, me.y);
-    for (i = 0; i < nM; i++) prepMark(i, SM[i], false, t, wall);
-    for (i = 0; i < nE; i++) prepMark(nM + i, SE[i], true, t, wall);
-    placeTags(nM + nE, mx, my);
-    // where an enemy moved from: a short tail that thins out behind the mark and fades
+    // where an enemy moved from: a short tail that thins out behind the mark, for 2.5 s (it does not fade: it is gone then)
     if (nTrails) for (id in trails) {
-      tr = trails[id]; f = 1 - (wall - tr.at) / TRAIL_MS;
-      if (!(f > 0 && f <= 1)) { delete trails[id]; nTrails--; continue; }
+      tr = trails[id];
       c0x = sx(tr.x0, tr.y0); c0y = sy(tr.x0, tr.y0); c1x = sx(tr.x1, tr.y1); c1y = sy(tr.x1, tr.y1);
+      for (k = nM; k < nM + nE; k++) if (MK[k].p.id === id) { c1x = MK[k].x; c1y = MK[k].y; break; }   // it ends at the mark as drawn
       ctx.strokeStyle = C.enemy; ctx.lineCap = 'round';
       for (k = 0; k < 4; k++) {
-        ctx.globalAlpha = f * TRAIL_A[k]; ctx.lineWidth = 2 + k * 0.7;
+        ctx.globalAlpha = TRAIL_A[k]; ctx.lineWidth = 2 + k * 0.7;
         ctx.beginPath(); ctx.moveTo(c0x + (c1x - c0x) * k / 4, c0y + (c1y - c0y) * k / 4); ctx.lineTo(c0x + (c1x - c0x) * (k + 1) / 4, c0y + (c1y - c0y) * (k + 1) / 4); ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
-    // open lanes to you
+    // open lanes to you: a dashed line from the mark (outside the shooter's ring) to the edge of your clear disc
     for (i = 0; i < th.lanes.length; i++) {
       l = th.lanes[i];
       for (k = 0; k < nE; k++) if (SE[k].id === l.p.id) break;
       if (k === nE) continue;                                   // only for an enemy that is on the lens
-      a0x = sx(l.p.x, l.p.y); a0y = sy(l.p.x, l.p.y); f = Math.hypot(mx - a0x, my - a0y);
-      if (f < E_RING + 29) continue;                            // the line runs from mark to mark and stops short of both
+      a0x = MK[nM + k].x; a0y = MK[nM + k].y; f = Math.hypot(mx - a0x, my - a0y);   // from the mark as drawn
+      k = shot && shot.id === l.p.id ? E_SHOT + 6 : E_RING + 4;
+      if (f < k + ME_CLEAR + 10) continue;                      // the line runs from mark to mark and stops short of both
       c0x = (mx - a0x) / f; c0y = (my - a0y) / f;
-      ctx.setLineDash(DASH_LANE); ctx.lineCap = 'butt'; ctx.lineWidth = l.fresh ? W_REG : W_THIN;
+      ctx.setLineDash(DASH_LANE); ctx.lineCap = 'butt'; ctx.lineWidth = l.fresh ? W_LANE : W_THIN;
       ctx.strokeStyle = l.fresh ? LANE_HOT : LANE_OLD;
-      ctx.beginPath(); ctx.moveTo(a0x + c0x * (E_RING + 2), a0y + c0y * (E_RING + 2)); ctx.lineTo(mx - c0x * 19, my - c0y * 19); ctx.stroke(); ctx.setLineDash(NODASH);
+      ctx.beginPath(); ctx.moveTo(a0x + c0x * k, a0y + c0y * k); ctx.lineTo(mx - c0x * (ME_CLEAR + 2), my - c0y * (ME_CLEAR + 2)); ctx.stroke(); ctx.setLineDash(NODASH);
+      if (D) D.laneAt.push([l.p.id, a0x + c0x * k, a0y + c0y * k]);
     }
-    // cover suggestion: a dotted path to the nearest bunker no known enemy can see, and a ring on it (steady, it does not pulse)
-    if (th.cover) {
+    // cover suggestion: a dotted path to the nearest bunker no known enemy can see, and a ring on it (steady). Not during a shot.
+    if (th.cover && !shot) {
       c1x = sx(th.cover.x, th.cover.y); c1y = sy(th.cover.x, th.cover.y);
       f = Math.hypot(c1x - mx, c1y - my); ctx.strokeStyle = C.team;
-      if (f > 36) {                                             // the path starts outside your own ring and ends at the cover's ring
-        ctx.setLineDash(DASH_COVER); ctx.lineCap = 'round'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(mx + (c1x - mx) / f * 19, my + (c1y - my) / f * 19); ctx.lineTo(c1x - (c1x - mx) / f * 14, c1y - (c1y - my) / f * 14); ctx.stroke(); ctx.setLineDash(NODASH);
+      if (f > ME_CLEAR + 24) {                                  // the path starts outside your clear disc and ends at the cover's ring
+        ctx.setLineDash(DASH_COVER); ctx.lineCap = 'round'; ctx.lineWidth = W_LANE;
+        ctx.beginPath(); ctx.moveTo(mx + (c1x - mx) / f * (ME_CLEAR + 4), my + (c1y - my) / f * (ME_CLEAR + 4)); ctx.lineTo(c1x - (c1x - mx) / f * 14, c1y - (c1y - my) / f * 14); ctx.stroke(); ctx.setLineDash(NODASH);
       }
       ctx.lineWidth = W_REG; ctx.beginPath(); ctx.arc(c1x, c1y, 14, 0, TAU); ctx.stroke();
-      if (tac || !th.lbl) th.lbl = coverLabel(th.cover, mx, my, c1x, c1y, taken || takenBoxes(left, mk, status, you), rim);
-      if (th.lbl.t) {
+      if (th.lbl && th.lbl.t) {
         knock(th.lbl.t, th.lbl.x, th.lbl.y, TYPE.tag, th.lbl.ls, 'center', 'middle');
         txt(th.lbl.t, th.lbl.x, th.lbl.y, TYPE.tag, C.team, 'center', 'cover', th.lbl.ls, 'middle');
       }
+    }
+    // Incoming fire: one ring round whoever is shooting at you, 32 out, 5 px on a 10 px black edge. A new shot blinks it
+    // three times, then it holds until the shot is over. It goes under every word and mark (its black edge cuts nothing).
+    if (ringLit) {
+      c1x = sx(shooter.x, shooter.y); c1y = sy(shooter.x, shooter.y);
+      for (k = nM; k < nM + nE; k++) if (MK[k].firing) { c1x = MK[k].x; c1y = MK[k].y; break; }   // round the mark as drawn
+      ctx.beginPath(); ctx.arc(c1x, c1y, E_SHOT, 0, TAU);
+      ctx.lineWidth = W_BOLD * 2; ctx.strokeStyle = '#000'; ctx.stroke();
+      ctx.lineWidth = W_BOLD; ctx.strokeStyle = C.enemy; ctx.stroke();
     }
     // Nothing may cover a player mark, and every mark has a black edge that cuts what is under it. So the age tags (with
     // their black boxes) come first, then you, then the marks; and as big enemy marks can overlap, the most important is
@@ -1787,21 +2128,28 @@ body{display:grid;place-items:center}
       if (th.alarm) { ctx.strokeStyle = LANE_HOT; ctx.lineWidth = W_REG; ctx.beginPath(); ctx.arc(PX, PY, 25, 0, TAU); ctx.stroke(); }
       chevron(PX, PY - 2, 0, 18, C.me, C.team);                 // heading-up: the arrow is you, facing up
     } else {
-      // Full field: the field never turns, only your own marker does. With a compass it is an arrow pointing where your
-      // head points (their base is up; the flip needs nothing more: the lens shows your own left and right). With none
-      // (not yet, or silent for 10 s) it is an amber dashed ring round a dot: it claims no direction.
-      ctx.beginPath(); ctx.arc(mx, my, 17, 0, TAU); ctx.fillStyle = '#000'; ctx.fill();   // black is see-through: the field's lines stop short of your marker
-      if (!noCompass) chevron(mx, my, heading, 15, C.me, C.team);
+      // Full field: the field never turns, only your own marker does. With a compass it is a solid white arrow, 34 px
+      // tall, pointing where your head points (their base is up; the flip needs nothing more: the lens shows your own
+      // left and right). With none (not yet, or silent for 10 s) it is an amber dashed ring round a white dot: it claims
+      // no direction. A black disc of 24 px round it keeps the field's lines off it.
+      if (!noCompass) cone(mx, my, headQ);                     // where you are looking: under everything else of yours
+      ctx.beginPath(); ctx.arc(mx, my, ME_CLEAR, 0, TAU); ctx.fillStyle = '#000'; ctx.fill();
+      if (!noCompass) chevron(mx, my, headQ, 20, C.me, null, 6);
       else {
-        ctx.setLineDash(DASH_ME); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(mx, my, 13, 0, TAU); ctx.lineWidth = W_REG; ctx.strokeStyle = C.warn; ctx.stroke(); ctx.setLineDash(NODASH);
-        ctx.beginPath(); ctx.arc(mx, my, 5, 0, TAU); edge(5); ctx.fillStyle = C.me; ctx.fill();
+        ctx.setLineDash(DASH_ME); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(mx, my, 16, 0, TAU); ctx.lineWidth = W_HEARD_M; ctx.strokeStyle = C.warn; ctx.stroke(); ctx.setLineDash(NODASH);
+        ctx.beginPath(); ctx.arc(mx, my, 6, 0, TAU); edge(5); ctx.fillStyle = C.me; ctx.fill();
       }
     }
-    pulseDbg.length = 0;
-    for (i = nM - 1; i >= 0; i--) drawMark(MK[i], t);
-    for (i = nM + nE - 1; i >= nM; i--) drawMark(MK[i], t);
+    for (i = nM + nE + nG - 1; i >= nM + nE; i--) drawMark(MK[i]);   // ghosts first: under every live mark
+    for (i = nM - 1; i >= 0; i--) drawMark(MK[i]);
+    for (i = nM + nE - 1; i >= nM; i--) drawMark(MK[i]);
     ctx.globalAlpha = 1;
-    if (D) { for (i = 0; i < nM + nE; i++) recMark(MK[i], D); D.pulse = pulseDbg.slice(); }       // the shot pulse's rings: [radius, alpha]
+    if (D) for (i = 0; i < nM + nE; i++) recMark(MK[i], D);
+    if (D) {
+      D.ghosts = []; for (i = nM + nE; i < nM + nE + nG; i++) D.ghosts.push({ id: MK[i].p.id, x: MK[i].x, y: MK[i].y, x0: MK[i].x0, y0: MK[i].y0, a: MK[i].a, r: E_GHOST });
+      D.cone = !tac && !noCompass ? { x: mx, y: my, deg: headQ, len: CONE_LEN, half: CONE_HALF } : null;
+      D.quiet = quiet.on; D.stackK = []; for (i = 0; i < nM + nE; i++) if (MK[i].k !== 1) D.stackK.push(MK[i].p.id);
+    }
     ctx.restore(); fSize = 0; fLs = -1;
 
     // ---- the two rows of words, all inside the 40 px margin; no captions (the colours say which is which) ----
@@ -1810,34 +2158,47 @@ body{display:grid;place-items:center}
     txt('v', EDGE_L + wU + 7, ROW_T, TYPE.row, C.label, 'left', 'count');
     txt(them, EDGE_L + wU + wV + 14, ROW_T, TYPE.num, hasCount ? C.enemy : C.label, 'left', 'count');
     drawClock(left, clockOn ? C.text : C.label, D);
-    ctx.globalAlpha = row.a;
-    if (row.key) txt(row.text, 300, ROW_B, TYPE.row, row.color, 'center', 'msg', row.ls);
-    else {
-      txt(status, EDGE_L, ROW_B, TYPE.row, statusColor, 'left', 'status');
-      txt(you, EDGE_R, ROW_B, TYPE.row, C.text, 'right', 'you');
+    if (row.key) {
+      if (row.size === TYPE.danger) txt(row.text, 300, ROW_B, TYPE.danger, row.color, 'center', 'msg', row.ls);
+      else txt(row.text, 300, ROW_B, TYPE.row, row.color, 'center', 'msg', row.ls);
+    } else {
+      if (rowHint) { txt(rowHint, 300, ROW_B, TYPE.row, C.teamText, 'center', 'hint', 1.5); sideArrows(textW(rowHint, TYPE.row, 1.5)); }
+      if (rowStatus) txt(rowStatus, EDGE_L, ROW_B, TYPE.row, statusColor, 'left', 'status');
+      if (rowYou) txt(rowYou, EDGE_R, ROW_B, TYPE.row, C.label, 'right', 'you');
     }
-    ctx.globalAlpha = 1;
 
     if (D) {
-      D.view = view; D.noCompass = noCompass; D.spotter = cur.spotterOn; D.me = tac || !noCompass ? 'arrow' : 'nocompass'; D.meAt = [mx, my]; D.scale = T.s; D.meAngle = tac ? 0 : Math.round(heading * 10) / 10;
+      D.view = view; D.noCompass = noCompass; D.spotter = cur.spotterOn; D.me = tac || !noCompass ? 'arrow' : 'nocompass'; D.meAt = [mx, my]; D.scale = T.s; D.meAngle = tac ? 0 : headQ;
       D.count = hasCount ? cur.us + 'v' + cur.them : null; D.time = left;
-      D.msg = row.key ? row.text : null; D.msgKey = row.key; D.rowAlpha = row.a; D.status = row.key ? null : status; D.you = you;
-      D.statusNow = status; D.at = nameOf(me).lens; D.mic = mic.state; D.micDown = down; D.anim = animNow; D.lanes = th.lanes.length; D.cover = th.cover ? th.cover.name : null;
+      D.msg = row.key ? row.text : null; D.msgKey = row.key; D.msgSize = row.key ? row.size : null; D.rowAlpha = 1;
+      D.status = row.key ? null : status; D.statusDrawn = rowStatus || null; D.you = rowYou; D.hint = rowHint || null;
+      D.hintArrows = rowHint ? (function (w) { return [[300 - w / 2 - 30, ROW_B - 21, 300 - w / 2 - 14, ROW_B + 5], [300 + w / 2 + 14, ROW_B - 21, 300 + w / 2 + 30, ROW_B + 5]]; })(textW(rowHint, TYPE.row, 1.5)) : null;
+      D.statusNow = status; D.at = nameOf(me).lens; D.mic = mic.state; D.micDown = down; D.anim = false; D.lanes = th.lanes.length; D.cover = th.cover && !shot ? th.cover.name : null;
+      D.shot = shot && shooter ? { id: shooter.id, r: E_SHOT, on: ringLit, at0: blink.at0, x: sx(shooter.x, shooter.y), y: sy(shooter.x, shooter.y) } : null;
+      if (D.shot) for (k = nM; k < nM + nE; k++) if (MK[k].firing) { D.shot.x = MK[k].x; D.shot.y = MK[k].y; break; }
+      D.crowded = spr.crowded; D.spread = spr.moved;
+      D.gutters = tac ? null : GUT.map(function (gg) { return { name: gg.name, n: gg.n, x: gg.x, dy: gg.dy, ls: gg.ls, box: gg.box.slice() }; });
+      D.key = key;
       if (rim) rim.forEach(function (lb) { (lb.show ? D.rim : D.hidden).push(!lb.n ? lb.t : lb.numFirst ? lb.n + ' ' + lb.t : lb.t + ' ' + lb.n); });
     }
-    return animNow;
+    return key;
   }
-  // The boxes of the two rows of words: side labels and the cover label keep off them.
-  function takenBoxes(left, mk, status, you) {
-    var out = [], us = cur.us >= 0 ? String(cur.us) : '–', them = cur.us >= 0 ? String(cur.them) : '–';
+  // The boxes of the rows of words (and ENEMY on top): the cover label and the ring view's labels keep off them.
+  function takenBoxes(left) {
+    var out = [], us = cur.us >= 0 ? String(cur.us) : '–', them = cur.us >= 0 ? String(cur.them) : '–', hw;
     out.push([EDGE_L - 6, ROW_T - 34, EDGE_L + textW(us, TYPE.num, 0) + textW('v', TYPE.row, 0) + 14 + textW(them, TYPE.num, 0) + 6, ROW_T + 6]);
-    out.push([EDGE_R - clockWidth(left) - 6, ROW_T - 34, EDGE_R + 6, ROW_T + 6]);
-    if (row.key) out.push(inkBox(row.text, 300, ROW_B, TYPE.row, row.ls, 'center', 6));
-    else { out.push(inkBox(status, EDGE_L, ROW_B, TYPE.row, 0, 'left', 6)); if (you) out.push(inkBox(you, EDGE_R, ROW_B, TYPE.row, 0, 'right', 6)); }
+    if (left) out.push([EDGE_R - clockWidth(left) - 6, ROW_T - 34, EDGE_R + 6, ROW_T + 6]);
+    if (view !== 'tac') out.push(inkBox('ENEMY', 300, ROW_T, TYPE.tag, 1.5, 'center', 6));
+    if (row.key) out.push(inkBox(row.text, 300, ROW_B, row.size, row.ls, 'center', 6));
+    else {
+      if (rowHint) { hw = textW(rowHint, TYPE.row, 1.5) / 2 + 28; out.push([300 - hw - 6, ROW_B - 25, 300 + hw + 6, ROW_B + 9]); }
+      if (rowStatus) out.push(inkBox(rowStatus, EDGE_L, ROW_B, TYPE.row, 0, 'left', 6));
+      if (rowYou) out.push(inkBox(rowYou, EDGE_R, ROW_B, TYPE.row, 0, 'right', 6));
+    }
     return out;
   }
   // Ring view: the side labels ride the ring and turn with you. A label gives way to any other word.
-  function ringRim(sS, sD, taken, D) {
+  function ringRim(sS, sD, taken) {
     return RIMS.map(function (lb) {
       var n = lb[0] === 'SNAKE' ? sS : lb[0] === 'DORITO' ? sD : 0, a = (lb[1] * FX - heading) * Math.PI / 180, w = textW(lb[0] + (n ? ' ' + n : ''), TYPE.tag, 1.5);
       var x = CX + Math.min(RIM_X, 258 - w / 2) * Math.sin(a), y = CY - R * Math.cos(a);
@@ -1848,11 +2209,11 @@ body{display:grid;place-items:center}
       return o;
     });
   }
-  // Where the COVER label sits: beside the ring, clear of every other word, every mark and your own marker.
+  // Where the COVER label sits: beside the ring, clear of every other word (the side words are among the boxes already),
+  // every mark and your own marker, inside the map.
   function coverLabel(cover, mx, my, c1x, c1y, taken, rim) {
-    var boxes = taken.slice(), i, p, ux = c1x - mx, uy = c1y - my, ul = Math.hypot(ux, uy) || 1, cn, tries, cb;
+    var boxes = taken.slice(), i, ux = c1x - mx, uy = c1y - my, ul = Math.hypot(ux, uy) || 1, cn, tries, cb;
     if (rim) rim.forEach(function (lb) { if (lb.show) boxes.push(lb.box); });
-    else for (i = 0; i < layer.words.length; i++) { p = layer.words[i].box; boxes.push([p[0] - 6, p[1] - 6, p[2] + 6, p[3] + 6]); }
     if (T.tac) boxes.push([PX - 44, PY - 46, PX + 44, PY + 42]);
     cn = fitLine('COVER ' + lensText(cover.name, 24), 200, TYPE.tag, 1);
     tries = [[c1x + ux / ul * 40, c1y + uy / ul * 34], [c1x, c1y - 34], [c1x, c1y + 34]];
@@ -1871,7 +2232,7 @@ body{display:grid;place-items:center}
   function windowed(draw) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.save();
     ctx.beginPath(); ctx.rect(40, 40, 520, 520); ctx.clip();
-    try { return draw(); } finally { ctx.restore(); }
+    try { return draw(); } finally { ctx.restore(); fSize = 0; fLs = -1; }
   }
   function errorScreen() {
     try { glyphError(300, 196); } catch (_) {}
@@ -1879,9 +2240,9 @@ body{display:grid;place-items:center}
     txt('WAIT OR RESTART', 300, 344, TYPE.row, C.label, 'center', 'error', 1.5);
   }
   function safePaint(t, wall) {
-    try { animating = windowed(function () { return paint(t, wall); }); errRun = 0; }
+    try { paintedKey = windowed(function () { return paint(t, wall, false); }); errRun = 0; }
     catch (err) {                                               // never leave a half-drawn map on the lens
-      paintErrors++; errRun++; animating = true; g = ctx; fSize = 0; fLs = -1; WORDS = null;
+      paintedKey = null; paintErrors++; errRun++; g = ctx; fSize = 0; fLs = -1; WORDS = null;
       if (ctx.reset) ctx.reset(); else cv.width = 600;
       blank();
       dbg = { error: String(err), words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [] };
@@ -1891,25 +2252,31 @@ body{display:grid;place-items:center}
       if (errRun === 30) jarvisSay('H U D error.', '', 0, 'huderror');
     }
   }
+  // What the lens would show now, without drawing it (null: it could not be settled, so draw, and show HUD ERROR if need be).
+  function planKey(t, wall) { try { return paint(t, wall, true); } catch (_) { return null; } }
+  // Repaint only on change. Every frame (the display's own rate) the game is followed and what the lens would show is
+  // settled; it is drawn only when that differs from the picture on the lens. A quiet point: about one paint a second
+  // (an age ticking). A shot: its blinks (7 paints), not 60 a second. The glasses show at most 30 new frames a second.
   function frame(ts) {
     raf = requestAnimationFrame(frame);
-    var p0 = performance.now(), wall = Date.now(), t = nowMs(), p1, p2, d, tick, want;
+    var p0 = performance.now(), wall = Date.now(), t = nowMs(), p1, p2, d, want, k;
     if (view === 'tac' || compass) {                            // full field: only your own marker turns
       want = targetHeading();
-      if (isFinite(want) && Math.abs(wrap(want - heading)) > 0.02) { heading = wrap(heading + wrap(want - heading) * 0.35); dirty = true; }
+      if (isFinite(want) && Math.abs(wrap(want - heading)) > 0.02) heading = wrap(heading + wrap(want - heading) * 0.35);
     }
     step(t, wall, true);
+    lastT = t; lastWall = wall;
     p1 = performance.now();
     perf.frames++; perf.stepMs += (p1 - p0 - perf.stepMs) * 0.05;
-    // Drawn at the display's own frame rate while anything moves; when nothing does, ten times a second is enough.
-    tick = Math.floor(ts / IDLE_PAINT_MS);
-    if (animating || dirty || tick !== lastTick || stVer !== paintedVer) {
-      dirty = false; lastTick = tick; paintedVer = stVer;
+    k = dirty || errRun ? null : planKey(t, wall);
+    if (k === null || k !== paintedKey) {
+      dirty = false;
       safePaint(t, wall);
       p2 = performance.now(); d = p2 - p1;
       perf.paints++; perf.paintMs += (d - perf.paintMs) * 0.05; if (d > pf.max) pf.max = d;
     }
     if (ts - pf.t >= 1000) { perf.fps = Math.round((perf.frames - pf.f) * 1000 / (ts - pf.t)); perf.pps = Math.round((perf.paints - pf.p) * 1000 / (ts - pf.t)); perf.paintMax = pf.max; pf.t = ts; pf.f = perf.frames; pf.p = perf.paints; pf.max = 0; }
+    if (barOn) barWatch();
     if (barDirty) updateBar();
   }
 
@@ -1982,10 +2349,15 @@ body{display:grid;place-items:center}
   });
   // No touch gestures on the lens either: a phone gets its controls from the bar under the lens.
 
-  // ---------- the page: the lens, and on a tall screen the phone bar under it ----------
+  // ---------- the page: the lens, and on a tall screen the phone's controls under it ----------
   // A screen smaller than the lens (a phone): the whole lens is shrunk to fit. On the glasses (600 x 600) nothing changes.
-  // A screen at least 150 px taller than the lens: the lens sits at the top and the phone bar goes under it.
-  var barOn = false, barDirty = true, lastW = 0;
+  // A screen at least 150 px taller than the lens: the lens sits at the top and the phone's controls fill the rest:
+  // who has Jarvis's voice, the link and the microphone (16 px), what was heard and said, HOLD TO TALK, SWITCH SIDES and
+  // NEW POINT, and a box to type a callout. The lens itself is the same picture as on the glasses.
+  // On the phone the microphone listens only while HOLD TO TALK is held (push to talk); the glasses listen hands-free.
+  // hud?handsfree=1 on a phone makes it listen hands-free as the glasses do (for when the glasses cannot hear him).
+  var barOn = false, barDirty = true, lastW = 0, barSig = '', HANDS_FREE_PHONE = qs.get('handsfree') === '1';
+  var ptt = { on: false, held: false, timer: 0 };
   function layoutPage() {
     var W = window.innerWidth, H = window.innerHeight, k = Math.min(1, W / 600, H / 600), lens = 600 * k, st = $('root').style, bar = $('bar');
     if (barOn && W === lastW && document.activeElement === $('say')) return;   // the phone's keyboard opened: nothing moves
@@ -1996,23 +2368,50 @@ body{display:grid;place-items:center}
       st.transform = 'translate(' + (W - lens) / 2 + 'px,' + (barOn ? 0 : (H - lens) / 2) + 'px) scale(' + k + ')';
     }
     bar.classList.toggle('hidden', !barOn);
-    if (barOn) { bar.style.left = (W - lens) / 2 + 'px'; bar.style.top = lens + 'px'; bar.style.width = lens + 'px'; barDirty = true; updateBar(); }
+    if (barOn) { bar.style.left = (W - lens) / 2 + 'px'; bar.style.top = lens + 'px'; bar.style.width = lens + 'px'; bar.style.height = (H - lens) + 'px'; barDirty = true; updateBar(); }
   }
   window.addEventListener('resize', layoutPage);
   function setText(el, s) { if (el.textContent !== s) el.textContent = s; }
+  function chip(id, text, cls) { var el = $(id), c = 'chip' + (cls ? ' ' + cls : ''); setText(el.lastChild, text); if (el.className !== c) el.className = c; }
+  // The controls change only when something they show changes (checked every frame, cheaply).
+  function barWatch() {
+    var s = screen + '|' + (screen === 'hud' && betweenPoints() ? 1 : 0) + '|' + cur.offline + cur.slow + (lastMsgAt ? 1 : 0) + mode + '|' + lead.id + lead.other + lead.deaf +
+      (lead.waitUntil && Date.now() < lead.waitUntil ? 1 : 0) + '|' + mic.state + mic.want + ptt.held + (micDown(Date.now()) ? 1 : 0) + '|' + voiceMode;
+    if (s !== barSig) { barSig = s; barDirty = true; }
+  }
   function updateBar() {
-    var b = $('micBtn'), inMap = screen === 'hud', label, cls = '';
+    var inMap = screen === 'hud', b = $('talk'), t1, t2, cls = '', dis = true, other = talkerName(lead.id);
     barDirty = false;
     if (!barOn) return;
-    if (!SR) label = 'No mic'; else if (!CALL) label = 'No voice';
-    else if (inMap && lead.deaf) label = 'Other HUD';          // the other lens in this room listens (and talks) for both
-    else if (mic.state === 'denied') { label = 'Mic blocked'; cls = 'bad'; }
-    else if (!inMap || !mic.want) label = 'Mic off';
-    else if (mic.state === 'on') { label = 'Mic on'; cls = 'on'; }
-    else { label = 'Mic …'; cls = 'bad'; }
-    if (!micCan()) cls = 'bad';
-    setText(b, label); b.className = cls; b.disabled = !inMap || !micCan();
-    b.setAttribute('aria-pressed', String(inMap && mic.want && mic.state === 'on'));
+    // who has Jarvis's voice: this phone, or the lens that talks for the room (the glasses)
+    if (!inMap) chip('cVoice', 'VOICE · PHONE', 'off');
+    else if (lead.other) chip('cVoice', 'VOICE · ' + other, '');
+    else if (speechGate(Date.now())) chip('cVoice', 'VOICE · …', 'off');
+    else chip('cVoice', voiceMode === 'silent' ? 'VOICE · QUIET' : 'VOICE · PHONE', 'me');
+    // the link to the team server
+    if (!inMap) chip('cLink', 'NO MAP YET', 'off');
+    else if (mode === 'demo') chip('cLink', 'DEMO', 'off');
+    else if (cur.offline) chip('cLink', cur.slow ? 'LINK SLOW' : lastMsgAt ? 'NO SIGNAL' : 'CONNECTING', cur.slow || lastMsgAt ? 'bad' : 'off');
+    else chip('cLink', 'LINK OK', '');
+    // the microphone
+    if (!SR) chip('cMic', 'NO MIC', 'bad');
+    else if (!CALL) chip('cMic', 'NO VOICE', 'bad');
+    else if (inMap && lead.deaf) chip('cMic', 'MIC · ' + other, 'off');         // the other lens listens for both
+    else if (mic.state === 'denied') chip('cMic', 'MIC BLOCKED', 'bad');
+    else if (inMap && micLive()) chip('cMic', 'MIC ON', 'me');
+    else if (inMap && micDown(Date.now())) chip('cMic', 'NO MIC', 'bad');
+    else chip('cMic', 'MIC OK', '');
+    // HOLD TO TALK
+    if (!inMap) { t1 = 'HOLD TO TALK'; t2 = 'pick a field first'; }
+    else if (!SR) { t1 = 'NO MICROPHONE'; t2 = 'type it below'; cls = 'bad'; }
+    else if (!CALL) { t1 = 'NO VOICE'; t2 = 'callouts did not load'; cls = 'bad'; }
+    else if (ptt.held) { t1 = micLive() ? 'LISTENING' : 'LISTENING…'; t2 = 'let go to send'; cls = 'on'; dis = false; }
+    else if (lead.deaf) { t1 = other === 'GLASSES' ? 'GLASSES HEAR YOU' : 'OTHER HUD HEARS'; t2 = 'just say it'; }
+    else if (!ptt.on) { t1 = 'HANDS-FREE'; t2 = 'this phone listens all the time'; }
+    else if (mic.state === 'denied') { t1 = 'MIC BLOCKED'; t2 = 'allow the microphone, then hold'; cls = 'bad'; dis = false; }
+    else { t1 = 'HOLD TO TALK'; t2 = 'let go to send'; dis = false; }
+    setText($('talkT'), t1); setText($('talkS'), t2); b.className = cls; b.disabled = dis; b.setAttribute('aria-pressed', String(ptt.held));
+    $('sideBtn').disabled = !inMap || !betweenPoints(); $('pointBtn').disabled = !inMap;
     $('say').disabled = !inMap || !CALL; $('send').disabled = !inMap || !CALL;
     setText($('heard'), !inMap ? 'Pick a field first' : !CALL ? 'Callouts did not load' : lastHeard ? lastHeard + (lastHeardOk ? '' : '  (no action)') : '–');
     $('heard').className = !inMap || !lastHeard || !lastHeardOk ? 'dim' : '';
@@ -2024,10 +2423,36 @@ body{display:grid;place-items:center}
     if (el.value.trim()) hear(el.value, true);
     el.value = ''; updateBar();
   });
-  $('micBtn').addEventListener('click', function () {
+  // Push to talk: the microphone listens while the button is held and stops when it is let go (stop, not abort: the
+  // last words still come in and are acted on). Never while another lens in the room listens for both.
+  function talkDown() {
+    if (!ptt.on || ptt.held || screen !== 'hud' || !micCan() || lead.deaf) return;
+    ptt.held = true; clearTimeout(ptt.timer); mic.fails = 0;
+    if (mic.state === 'denied') mic.state = 'off';
+    micStart(); barDirty = true; updateBar();
+  }
+  function talkUp() {
+    var r = mic.rec;
+    if (!ptt.held) return;
+    ptt.held = false; mic.want = false; clearTimeout(mic.timer); mic.timer = 0;
+    if (r) { try { r.stop(); } catch (_) { micStop(false); } }
+    clearTimeout(ptt.timer); ptt.timer = setTimeout(function () { if (!ptt.held && mic.rec) micStop(false); }, 3000);   // a recogniser that never ends is cut off
+    barDirty = true; updateBar();
+  }
+  (function () {
+    var talk = $('talk');
+    talk.addEventListener('pointerdown', function (e) { e.preventDefault(); try { talk.setPointerCapture(e.pointerId); } catch (_) {} talkDown(); });
+    talk.addEventListener('pointerup', talkUp); talk.addEventListener('pointercancel', talkUp); talk.addEventListener('lostpointercapture', talkUp);
+    talk.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) talkDown(); } });
+    talk.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); talkUp(); } });
+    talk.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    talk.addEventListener('click', function (e) { e.preventDefault(); });
+  })();
+  // Between points: the same as a swipe of the band. NEW POINT works any time (you are off your base until it is pressed).
+  $('sideBtn').addEventListener('click', function () { if (screen === 'hud' && betweenPoints()) sideSwipe(!flip); updateBar(); });
+  $('pointBtn').addEventListener('click', function () {
     if (screen !== 'hud') return;
-    if (mic.want && mic.state !== 'denied') micStop(false); else { mic.fails = 0; micStart(); }
-    updateBar();
+    newPoint(nowMs()); jarvisSay('New point.', 'NEW POINT', 1, 'np' + (++sideN), C.text); updateBar();
   });
 
   // ---------- screens ----------
@@ -2037,10 +2462,10 @@ body{display:grid;place-items:center}
     ROOM = ROOM_URL || (field ? cleanRoom(field.id) : 'main');
     flip = sideSaved(sideId()); FX = flip ? -1 : 1;             // which end he starts from: remembered for each field
     clearInterval(hiddenTimer); hiddenTimer = 0; if (myMe) { clearTimeout(myMe.timer); myMe = null; }
-    mem = { shotAt: 0, shotId: null, uav: false, alarm: false, them: -1, leftUntil: 0, leftN: 0, offline: false, lostSaid: false };
-    trails = {}; nTrails = 0; lastPos = {}; nPos = 0; born.clear(); losCache.at = 0;
+    mem = { shotAt: 0, shotId: null, uav: false, alarm: false, tone: false, them: -1, leftUntil: 0, leftN: 0, offline: false, lostSaid: false };
+    trails = {}; nTrails = 0; lastPos = {}; nPos = 0; losCache.at = 0; blink.id = null; blink.at = blink.at0 = 0;
     fixes = []; fixVer++; hideCallsBefore = 0; undoStack = []; track = null; countKeptAt = 0; prevSt = null; wakeAt = 0;
-    nReply.text = nVoice.text = ''; nReply.until = nVoice.until = 0; row.key = ''; row.a = 1; row.phase = 0; noteUntil = 0; flashMsg = null;
+    nReply.text = nVoice.text = ''; nReply.until = nVoice.until = 0; row.key = ''; noteUntil = 0; flashMsg = null;
     lastHeard = ''; lastHeardOk = true; lastSaid = ''; echoLog = []; speakingAt = 0;
     demo.ov = newOverlay(); demo.undo = []; demo.ovVer++; demo.c0 = -1; demo.base = null; localIds = [];
     probeStop();
@@ -2059,16 +2484,19 @@ body{display:grid;place-items:center}
     keepAwake();
     voiceInit(); lastSpoken = V ? V.last : null;
     mic.downAt = 0; mic.fails = 0;
-    micStart();                                                 // from the tap that picked the field: the browser asks for the microphone once
+    ptt.on = barOn && !HANDS_FREE_PHONE; ptt.held = false;      // a phone: push to talk
+    if (!ptt.on) micStart();                                    // from the tap that picked the field: the browser asks for the microphone once
+    else mic.want = false;
     jarvisSay('Jarvis online. ' + (field ? titleCase(field.name) + '.' : 'Demo.') + (micCan() ? '' : ' No microphone. I cannot hear you.'), '', 1, 'hello');
     if (V) { try { V.tick(); } catch (e) { modFail('voice', e); } }           // still inside the tap, so a phone lets the voice start
     // Live: the first words wait for the talker's name (see speechGate()), so a silent, empty line is spoken now, inside
     // the tap: a phone that only lets a page speak from a tap is then unlocked for the words that follow.
     if (mode === 'live') { try { var ul = new SpeechSynthesisUtterance(''); ul.volume = 0; speechSynthesis.speak(ul); } catch (_) {} }
+    audioUnlock();                                              // inside the tap: the lane tone can play later
     if (view === 'tac') jarvisSay('Face their base and tap.', '', 1, 'cal');
     $('start').classList.add('hidden'); cv.classList.remove('hidden'); cv.focus();
     history.pushState({ s: 'hud' }, '');
-    dirty = true; animating = false; layoutPage(); updateBar();
+    dirty = true; paintedKey = null; layoutPage(); updateBar();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   }
   function hush() {
@@ -2077,7 +2505,7 @@ body{display:grid;place-items:center}
     pendingSay = null;
   }
   function exitHud() {
-    screen = 'start'; cancelAnimationFrame(raf); raf = 0; disconnect(); probeStop(); leadStop(); stopSensors(); calStep = null; micStop(false); hush();
+    screen = 'start'; cancelAnimationFrame(raf); raf = 0; disconnect(); probeStop(); leadStop(); stopSensors(); calStep = null; ptt.held = false; micStop(false); hush();
     clearTimeout(compassTimer); compassTimer = 0; clearInterval(hiddenTimer); hiddenTimer = 0; if (myMe) { clearTimeout(myMe.timer); myMe = null; }
     if (wake) { try { wake.release(); } catch (_) {} wake = null; }
     blank();
@@ -2114,29 +2542,37 @@ body{display:grid;place-items:center}
   function lastField() { var id = ''; try { id = localStorage.getItem('shud.field') || ''; } catch (_) {} return FL.by[id] ? id : FL.list[0]; }
   function defaultBtn() { return $('go-' + lastField()) || startBtns[0]; }
   function pick(id) { try { localStorage.setItem('shud.field', id); } catch (_) {} enterHud('live', id); }
+  // Under the buttons: at most two notes of three words, amber when something is wrong.
   function startNote() {
-    var el = document.activeElement, id = el && el.dataset ? el.dataset.field : '', f = id ? FL.by[id] : null, lines = [], warn = false;
-    if (!micCan()) { lines.push(SR ? 'Voice commands did not load.' : 'No microphone in this browser: Jarvis cannot hear you.'); warn = true; }
-    if (f && serverOk === false) { lines.push('No team server on this link. Demo works anywhere.'); warn = true; }
-    else if (f && !f.mapped && !saved[id]) { lines.push(f.name + ': ' + f.note); warn = true; }
-    else if (el && el.id === 'goDemo') lines.push('A scripted game, to see how it works.');
-    $('note').textContent = lines.join(' '); $('note').className = warn ? 'note warn' : 'note';
+    var el = document.activeElement, id = el && el.dataset ? el.dataset.field : '', f = id ? FL.by[id] : null, lines = [], warn = false, n = $('note'), i, sp;
+    if (!micCan()) { lines.push(SR ? 'NO VOICE COMMANDS' : 'NO MICROPHONE'); warn = true; }
+    if (f && serverOk === false) { lines.push('NO TEAM SERVER'); warn = true; }
+    else if (f && !f.mapped && !saved[id]) { lines.push(f.lensNote); warn = true; }
+    else if (el && el.id === 'goDemo' && !lines.length) lines.push('A SCRIPTED GAME');
+    lines = lines.slice(0, 2);
+    if (n.textContent !== lines.join('')) { n.textContent = ''; for (i = 0; i < lines.length; i++) { sp = document.createElement('span'); sp.textContent = lines[i]; n.appendChild(sp); } }
+    n.className = warn ? 'note warn' : 'note';
   }
-  // Each field shows which side the snake is on from where he starts, as the map's top row will: SNAKE on the left and
-  // DORITO on the right, or the other way round from the other end. A swipe left or right moves them.
+  // The focused field says which side the snake is on as he stands on his base, the way the map will draw it:
+  // ‹ SNAKE LEFT › or ‹ SNAKE RIGHT › (from the other end). A swipe left or right changes it; it is kept for each field.
   function showSide(id) {
-    var b = $('go-' + id), r = sideSaved(id), l = b && b.querySelector('.sd.l'), rr = b && b.querySelector('.sd.r');
-    if (!l || !rr) return;
-    l.textContent = r ? 'DORITO' : 'SNAKE'; rr.textContent = r ? 'SNAKE' : 'DORITO';
+    var b = $('go-' + id), r = sideSaved(id), l = b && b.querySelector('.side .lbl');
+    if (!l) return;
+    l.textContent = r ? 'SNAKE RIGHT' : 'SNAKE LEFT';
     b.dataset.side = r ? 'right' : 'left';
   }
+  function chevronSvg(left) {                                   // ‹ or ›, drawn as a 4 px stroke
+    var NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    sv.setAttribute('viewBox', '0 0 14 22'); sv.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', left ? 'm10 3 l-7 8 l7 8' : 'm4 3 l7 8 l-7 8'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#7FE7FF');
+    p.setAttribute('stroke-width', '4'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    sv.appendChild(p); return sv;
+  }
   FL.list.forEach(function (id) {
-    var f = FL.by[id], b = document.createElement('button'), s = document.createElement('span');
+    var f = FL.by[id], b = document.createElement('button'), s = document.createElement('span'), side = document.createElement('span'), lbl = document.createElement('span');
     b.type = 'button'; b.className = 'btn field'; b.id = 'go-' + id; b.dataset.field = id;
     s.className = 'nm'; s.textContent = f.name; b.appendChild(s);
-    if (f.title) { s = document.createElement('span'); s.className = 'tt'; s.textContent = f.title; b.appendChild(s); }
-    s = document.createElement('span'); s.className = 'sd l'; b.appendChild(s);
-    s = document.createElement('span'); s.className = 'sd r'; b.appendChild(s);
+    side.className = 'side'; lbl.className = 'lbl'; side.appendChild(chevronSvg(true)); side.appendChild(lbl); side.appendChild(chevronSvg(false)); b.appendChild(side);
     b.addEventListener('click', function () { pick(id); });
     $('fields').appendChild(b); startBtns.push(b); showSide(id);
     fetch('layout?room=' + (ROOM_URL || cleanRoom(id)), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -2145,11 +2581,16 @@ body{display:grid;place-items:center}
   });
   startBtns.push($('goDemo'));
   $('goDemo').addEventListener('click', function () { enterHud('demo'); });
-  $('start').addEventListener('focusin', startNote);
+  // The field picked last is the big card (see .sel): it follows the focus from field to field, and stays when DEMO is focused.
+  $('start').addEventListener('focusin', function (e) {
+    var id = e.target && e.target.dataset ? e.target.dataset.field : '';
+    if (id) FL.list.forEach(function (k) { var b = $('go-' + k); if (b) b.classList.toggle('sel', k === id); });
+    startNote();
+  });
   defaultBtn().focus(); startNote(); layoutPage();
 
   // ---------- hooks for the automated checks ----------
-  // What a frame costs: the time inside step() and inside paint() (running averages, in milliseconds), the frames the
+  // What a frame costs: the time inside step() and inside the paint (running averages, in milliseconds), the frames the
   // display asked for and the paints that were needed.
   function perfNow() {
     return { fps: perf.fps, paintsPerSec: perf.pps, paintMs: Math.round(perf.paintMs * 1000) / 1000, paintMaxMs: Math.round(perf.paintMax * 1000) / 1000,
@@ -2162,13 +2603,13 @@ body{display:grid;place-items:center}
       screen: screen, mode: mode, room: ROOM, field: field ? field.id : null, layoutFrom: layoutFrom, layout: F.NAME,
       perf: perfNow(),
       mic: { state: mic.state, want: mic.want, starts: mic.starts, err: mic.err, can: micCan() }, voice: { engine: !!V, mode: voiceMode },
-      said: saidLog.slice(), heard: lastHeard, net: { posts: net.posts, refused: net.refused }, modErrors: modErrors, modLast: modLast,
+      said: saidLog.slice(), heard: lastHeard, net: { posts: net.posts, refused: net.refused }, modErrors: modErrors, modLast: modLast, tones: toneCount,
       track: track, bar: barOn, undo: mode === 'demo' ? demo.undo.length : undoStack.length,
-      side: flip ? 'right' : 'left', between: betweenPoints(), hidden: !!hiddenTimer, rtt: rtt, slow: cur.slow,
+      side: flip ? 'right' : 'left', between: betweenPoints(), hidden: !!hiddenTimer, rtt: rtt, slow: cur.slow, ptt: { on: ptt.on, held: ptt.held },
       lead: { me: lead.me, id: lead.id, mic: lead.mic, other: lead.other, deaf: lead.deaf, beating: !!lead.timer } };
   };
-  // Set the heading, the demo clock or the game state, repaint at once, hand back what was drawn. Animations are
-  // jumped to their end unless anim is asked for; Jarvis stays out of it unless voice is asked for.
+  // Set the heading, the demo clock or the game state, repaint at once, hand back what was drawn. The ring view's zoom is
+  // jumped to its end unless anim is asked for; Jarvis stays out of it unless voice is asked for.
   window.__hud.paintAt = function (o) {
     o = o || {};
     if (o.heading != null) { nudge = o.heading; heading = wrap(targetHeading()); }
@@ -2180,6 +2621,21 @@ body{display:grid;place-items:center}
     return dbg;
   };
   window.__hud.perf = perfNow;                                  // the numbers alone, without painting anything
+  // Is the picture on the lens exactly what a full paint would draw at the time of the latest frame?  It is drawn again
+  // on a spare canvas and compared pixel by pixel. 0 = it is (repaint-on-change missed nothing); else how many pixels differ.
+  var spare = null;
+  window.__hud.matches = function () {
+    var keep = ctx, keepKey = paintedKey, keepDbg = dbg, sc, a, b, i, n = 0;
+    if (screen !== 'hud' || document.hidden || !lastWall) return null;
+    if (!spare) { spare = document.createElement('canvas'); spare.width = 600; spare.height = 600; }
+    sc = spare.getContext('2d', { alpha: false });
+    ctx = sc; g = sc; fSize = 0; fLs = -1;
+    try { windowed(function () { return paint(lastT, lastWall, false); }); }
+    finally { ctx = keep; g = keep; fSize = 0; fLs = -1; paintedKey = keepKey; dbg = keepDbg; }
+    a = keep.getImageData(0, 0, 600, 600).data; b = sc.getImageData(0, 0, 600, 600).data;
+    for (i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++;
+    return n;
+  };
   window.__hud.now = nowMs;                                     // the clock the lens goes by (the server's, in live mode)
   // Exactly the path a final transcript from the microphone takes.
   window.__hud.hear = function (text) { return hear(text, false); };

@@ -62,9 +62,10 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
     window.__check = { rows: R, busy: busy, lastKey: lastKey,
                        done: ORDER.every(function (k) { return R[k] && (R[k].state === 'ok' || R[k].state === 'bad'); }) };
   }
+  // A finished line starts with PASS or FAIL in words: the green or red edge alone differs only by hue.
   function set(id, state, text, extra) {
-    var row = $(id), out = { state: state, text: text }, k;
-    row.className = 'row ' + state; row.querySelector('.res').textContent = text;
+    var row = $(id), shown = state === 'ok' ? 'PASS · ' + text : state === 'bad' ? 'FAIL · ' + text : text, out = { state: state, text: text, shown: shown }, k;
+    row.className = 'row ' + state; row.querySelector('.res').textContent = shown;
     for (k in (extra || {})) { out[k] = extra[k]; }
     R[id] = out; publish();
   }

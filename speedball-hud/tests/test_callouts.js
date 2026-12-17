@@ -111,7 +111,7 @@ function shape(r, Fx) {
     if (!r.say || !r.show) bad.push('a command needs a confirmation');
     return bad;
   }
-  if (!r.events.length || r.events.length > 6) bad.push(r.events.length + ' events');
+  if (!r.events.length || r.events.length > 8) bad.push(r.events.length + ' events');
   if (!r.say || r.say.length > 60 + 45 * r.events.length) bad.push('say "' + r.say + '"');
   if (!r.show) bad.push('no show');
   r.events.forEach((e) => {
@@ -166,7 +166,7 @@ const POS_ENEMY = [
   ["there is one in snake one", "E their S1"],
   ["there's one at home", "E their HOME"],
   ["there's someone in the snake", "E~ their S2"],
-  ["two in the snake", "E~ their S2"],
+  ["two in the snake", "E~ their S2; E~ their S2"],
   ["another one in snake two", "E their S2"],
   ["someone in D3", "E their D3"],
   ["player at dorito one", "E their D1"],
@@ -561,8 +561,8 @@ const POS_REST = [
   ["he's making a move to D2", "MV their D2"],
   ["making a move to D2", "ME D2"],
   ["made it to snake one", "ME S1"],
-  ["two dorito side", "E~ their D2"],
-  ["two snake fifty", "E their S50"]
+  ["two dorito side", "E~ their D2; E~ their D2"],
+  ["two snake fifty", "E their S50; E their S50"]
 ];
 const MANGLED = [
   ["snake 50", "E their S50"],
@@ -858,6 +858,30 @@ const SIDES = [
   ["I'm in their D2", "ME their D2"], ["Mike is in their D2", "MT their D2"], ["I'm in their snake", "ME~ their S1"], ["their D2", "E their D2"], ["their D2 is out", "O them their D2"],
   ["our D2", "NONE"], ["our snake", "NONE"]
 ];
+// A 5 v 5 game: up to five bunkers in one callout, and two or three players sharing one bunker ("two on D2" is two marks
+// there, at most three a bunker). The same for our side ("two of us in snake fifty").
+const COUNTED = [
+  ["two on D2", "E their D2; E their D2"], ["2 in the snake fifty", "E their S50; E their S50"], ["three at home", "E their HOME; E their HOME; E their HOME"],
+  ["two at their dorito one", "E their D1; E their D1"], ["a couple on D3", "E their D3; E their D3"], ["a pair on D3", "E their D3; E their D3"],
+  ["one on D2", "E their D2"], ["there are two in D2", "E their D2; E their D2"], ["there's three on the snake fifty", "E their S50; E their S50; E their S50"],
+  ["I see two guys on D2", "E their D2; E their D2"], ["I've got two at D2", "E their D2; E their D2"], ["they have two on D2", "E their D2; E their D2"],
+  ["two of them on D2", "E their D2; E their D2"], ["spotted two players behind the cake", "E their CAKE; E their CAKE"],
+  ["four on D2", "E their D2; E their D2; E their D2"], ["five on D2", "E their D2; E their D2; E their D2"],
+  ["two in the dorito", "E~ their D2; E~ their D2"], ["two on our D2", "E D2; E D2"], ["two at our home", "E HOME; E HOME"],
+  ["two on D2 and one at home", "E their D2; E their D2; E their HOME"], ["there's one on D2 and two at home", "E their D2; E their HOME; E their HOME"],
+  ["two on D2, one on D3", "E their D2; E their D2; E their D3"], ["two on D2 and D3", "E their D2; E their D3"],
+  ["three on D2, three on D3 and two at home", "E their D2; E their D2; E their D2; E their D3; E their D3; E their D3; E their HOME; E their HOME"],
+  ["snake fifty, D2, D3, home and the cake", "E their S50; E their D2; E their D3; E their HOME; E their CAKE"],
+  ["snake fifty D2 D3 home and cake", "E their S50; E their D2; E their D3; E their HOME; E their CAKE"],
+  ["I see snake fifty, D2, D3, home and cake", "E their S50; E their D2; E their D3; E their HOME; E their CAKE"],
+  ["their snake fifty, their D2, their D3, their home and their cake", "E their S50; E their D2; E their D3; E their HOME; E their CAKE"],
+  ["snake fifty and home", "E their S50; E their HOME"], ["eyes on snake fifty and home", "E their S50; E their HOME"],
+  ["one on D2, one on D3, one at home, one at the cake, one in snake fifty", "E their D2; E their D3; E their HOME; E their CAKE; E their S50"],
+  ["snake fifty, D2, D3, home and the cake are out", "O them their S50; O them their D2; O them their D3; O them their HOME; O them their CAKE"],
+  ["two of us in snake fifty", "MT S50; MT S50"], ["there are two of us in snake fifty", "MT S50; MT S50"], ["we have two in D2", "MT D2; MT D2"],
+  ["we've got two in the snake", "MT~ S2; MT~ S2"], ["a couple of us at home", "MT HOME; MT HOME"], ["three teammates in snake fifty", "MT S50; MT S50; MT S50"],
+  ["five left", "C - 5"], ["they have five left", "C - 5"], ["it's five on five", "C 5 5"], ["five of us left", "C 5 -"], ["four on five", "C 4 5"]
+];
 // Chatter, half sentences, shouting without a bunker, numbers alone, near-misses, plans, orders to teammates, doubt,
 // denial, questions without the wake word. Every one of them must come back as kind 'none'.
 const NEGATIVE = [
@@ -920,7 +944,11 @@ const NEGATIVE = [
   "lost one", "sit down at our base", "come sit down at our home", "get down at our snake", "calm down at our base", "cake is gone", "the cake is done", "the tree is toast", "home is hot", "home has one", "the middle is live", "center is pinned", "the cake is stuck", "base is locked down", "home got one",
   // without "at", an everyday word is not a bunker: "one cake" is a cake
   "one mid", "one home", "one cake", "one tree", "one base", "one brick", "walked to the middle", "moved to home", "got one home", "got him home", "one down home", "far snake fifty", "near snake fifty",
-  "made it", "that's", "it's a three", "making a move", "we lost will", "can can", "two two"
+  "made it", "that's", "it's a three", "making a move", "we lost will", "can can", "two two",
+  // counts that are not players at a bunker: six at one bunker, an everyday word without "at", "got two" (eliminations?),
+  // a list with no name that stands alone, or without "and" or a pause, or of six bunkers, or in the past
+  "six on D2", "ten on D2", "two cake", "two home", "I got two at D2", "we got two at D2", "home and the cake", "snake fifty home", "snake fifty and dorito",
+  "snake fifty, D2, D3, home, cake and tree", "there were two on D2", "maybe two on D2"
 ];
 
 // ---------- 2. callouts that lean on what is already known ----------
@@ -1038,10 +1066,11 @@ run(POS_REST, 'moves, teammates, pinned, where I am, head counts, several callou
 run(MANGLED, 'spoken forms and the usual speech-recogniser manglings');
 run(SIDES, 'side defaults: enemy callouts mean THEIR side, "I\'m in" and teammates OUR side, a spoken "our" / "their" wins');
 run(WAKE, 'questions and commands after the wake word');
+run(COUNTED, 'a 5 v 5 game: up to five bunkers in one callout, two or three at one bunker, ours too');
 
 section('the same words as different recognisers write them');
 (function () {
-  const rows = POS_ENEMY.concat(POS_SHOT, POS_OUT, POS_REST, MANGLED, SIDES, WAKE);
+  const rows = POS_ENEMY.concat(POS_SHOT, POS_OUT, POS_REST, MANGLED, SIDES, WAKE, COUNTED);
   const eq = (u, row) => { let r; try { r = C.parse(u, { F, state: null, now: NOW }); } catch (e) { return false; } return same(got(r), expectOf(row[1])); };
   const variants = [
     ['with a capital and a full stop ("Snake fifty.")', (u) => u.charAt(0).toUpperCase() + u.slice(1).replace(/[.!?]+$/, '') + '.'],
@@ -1175,7 +1204,7 @@ check('ZERO events from the whole negative set (' + NEGATIVE.length + ' utteranc
   const badC = NEGATIVE.filter((u) => C.parse(u, { F: FC, state: null, now: NOW }).kind !== 'none');
   check('... and on the custom layout (where "home", "center" and "fifty" each stand for one bunker)', badC.length === 0, badC.slice(0, 5));
   // none of the positive callouts turns into something when a question mark is on it
-  const asked = POS_ENEMY.concat(POS_SHOT, POS_OUT).filter((row) => C.parse(row[0].replace(/[.!]+$/, '') + '?', { F, state: null, now: NOW }).kind !== 'none');
+  const asked = POS_ENEMY.concat(POS_SHOT, POS_OUT, COUNTED).filter((row) => C.parse(row[0].replace(/[.!]+$/, '') + '?', { F, state: null, now: NOW }).kind !== 'none');
   check('any callout said as a question ("snake fifty?") is nothing', asked.length === 0, asked.slice(0, 5));
   // every number on its own, and pairs of numbers
   const nums = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'fifteen', 'twenty', 'thirty', 'forty', 'fifty', '0', '1', '2', '3', '4', '5', '15', '50', '51', '100'];
@@ -1460,7 +1489,7 @@ section('track(): what Jarvis remembers');
   check('... and dropped when he moves', t3.enemies['e1-1'].pinnedUntil === 0 && t3.enemies['e1-1'].spot === 'their S2');
   s2 = base(); s2.players.push({ id: 'c9', team: 'them', x: S50.x, y: S50.y, spot: 'their S50', seenAt: NOW - 1000, src: 'call' });
   t2 = C.track(null, s2, NOW);
-  check('two marks at one bunker are one enemy: the latest report stands', Object.keys(t2.enemies).length === 1 && t2.enemies.c9 && t2.enemies.c9.src === 'call');
+  check('two marks at one bunker are two enemies ("two on D2"): both kept, each with its own report', Object.keys(t2.enemies).length === 2 && t2.enemies.c9 && t2.enemies.c9.src === 'call' && t2.enemies['e1-1'] && t2.enemies['e1-1'].src === 'spot');
   s2 = base(); s2.players.push(null, 7, { team: 'them' }, { id: 'n1', team: 'them', x: NaN, y: 2, seenAt: NOW }, { team: 'them', x: 1, y: 2, seenAt: NOW }, { id: 'ok', team: 'them', x: 1, y: 2, seenAt: NOW, src: 'laser' });
   t2 = C.track(null, s2, NOW);
   check('junk marks (no id, no position) are ignored; an unknown source counts as "spot"', Object.keys(t2.enemies).sort().join() === 'e1-1,ok' && t2.enemies.ok.src === 'spot' && t2.enemies.ok.spot === '');
@@ -1561,7 +1590,7 @@ function mentioned(text, Fx) {      // the bunkers an answer names, longest name
   a = ask('who', ST([mk('e1', 'their S50', 4000), mk('e2', 'their D1', 6000), mk('e3', 'their HOME', 8000), mk('e4', 'their CAKE', 9000)], { alive: { us: 5, them: 2 }, me }));
   check('who: never more positions than enemies left (2 left, 4 old marks: the 2 freshest)', same(mentioned(a.say, F).sort(), ['their D1', 'their S50']) && !/No eyes/.test(a.say), a.say);
   a = ask('who', ST([mk('e1', 'their S50', 4000), mk('e2', 'their D1', 6000), mk('e3', 'their HOME', 8000), mk('e4', 'their CAKE', 9000)], { alive: { us: 5, them: 5 }, me }));
-  check('who: at most three positions in one answer', mentioned(a.say, F).length === 3, a.say);
+  check('who: every known position, up to five (5 left, 4 known: all four, and the fifth unseen)', mentioned(a.say, F).length === 4 && /No eyes on the other one\.$/.test(a.say), a.say);
   a = ask('who', ST([mk('e1', 'their S50', 4000, 'spot', { out: true, outAt: NOW - 2000 })], { alive: { us: 5, them: 4 }, me }));
   check('who: an eliminated enemy is not listed', a.say === 'They have four. No eyes on any of them.', a.say);
   a = ask('who', ST([mk('e1', 'their S50', 70000), mk('e2', 'their D1', 100000, 'call')], { alive: { us: 5, them: 2 }, me }));
@@ -1760,6 +1789,97 @@ function mentioned(text, Fx) {      // the bunkers an answer names, longest name
 })();
 
 // ---------- the whole loop ----------
+// ---------- a 5 v 5 game: two or three players at one bunker ----------
+section('a 5 v 5 game: two or three at one bunker are that many marks, never one');
+(function () {
+  const at = (name) => spot(F, name);
+  const said = (text, st) => C.parse(text, { F, state: st || null, now: NOW });
+  const marks = (st, name, team) => st.players.filter((q) => q.team === (team || 'them') && q.spot === name && !q.out);
+  const ids = (list) => list.map((q) => q.id);
+  const G = (id, name, age, more) => Object.assign({ id, team: 'them', x: at(name).x, y: at(name).y, spot: name, seenAt: NOW - age, src: 'spot' }, more || {});
+  let r, st, a, u, m;
+
+  r = said('two on D2');
+  check('"two on D2": two events at their D2, said "Their dorito two, two enemies, copy that.", shown "2 ENEMIES \u00b7 THEIR D2"',
+    r.events.length === 2 && r.events.every((e) => e.t === 'enemy' && e.spot === 'their D2') && r.say === 'Their dorito two, two enemies, copy that.' && r.show === '2 ENEMIES \u00b7 THEIR D2', [r.say, r.show]);
+  r = said('two of us in snake fifty');
+  check('"two of us in snake fifty": two teammate events, said "Snake fifty, two teammates, copy that.", shown "2 MATES \u00b7 S50"',
+    r.events.length === 2 && r.events.every((e) => e.t === 'mate' && e.spot === 'S50') && r.say === 'Snake fifty, two teammates, copy that.' && r.show === '2 MATES \u00b7 S50', [r.say, r.show]);
+  r = said('two on D2 and one at home');
+  check('"two on D2 and one at home": "Their dorito two, two enemies, and their home, one enemy, copy that." / "2 ENEMIES \u00b7 THEIR D2 +1"',
+    r.say === 'Their dorito two, two enemies, and their home, one enemy, copy that.' && r.show === '2 ENEMIES \u00b7 THEIR D2 +1', [r.say, r.show]);
+  r = said('two in the dorito');
+  check('a count too long for the lens drops the word: "2 \u00b7 THEIR DORITO SIDE"', r.show === '2 \u00b7 THEIR DORITO SIDE' && r.say === 'Their dorito side, two enemies, copy that.', [r.say, r.show]);
+  r = said('four on D2');
+  check('at most three at one bunker: "four on D2" is three ("Their dorito two, three enemies")', r.events.length === 3 && /three enemies/.test(r.say), r.say);
+  r = said('snake fifty, D2, D3, home and the cake');
+  check('five bunkers in one callout (a whole side): five events, "+4" on the lens', r.events.length === 5 && r.show === 'ENEMY \u00b7 THEIR S50 +4' &&
+    r.say === 'Their snake fifty, their dorito two, their dorito three, their home and their cake, enemies, copy that.', [r.say, r.show]);
+  check('... six bunkers is not one side: nothing', said('snake fifty, D2, D3, home, cake and tree').kind === 'none');
+
+  // apply: N events at one bunker leave N live marks there
+  a = C.apply(ST([]), said('two on D2').events, NOW);
+  m = marks(a, 'their D2');
+  check('apply "two on D2" on an empty game: two marks at their D2, distinct ids, the same spot, both heard (src "call")',
+    m.length === 2 && m[0].id !== m[1].id && m.every((q) => q.x === at('their D2').x && q.y === at('their D2').y && q.src === 'call' && q.seenAt === NOW), ids(m));
+  st = ST([G('e1', 'their D2', 3000)]);
+  a = C.apply(st, said('two on D2', st).events, NOW);
+  m = marks(a, 'their D2');
+  check('... with one already there: he is refreshed (id kept) and ONE new mark is added - never merged into him',
+    m.length === 2 && m.some((q) => q.id === 'e1' && q.seenAt === NOW && q.src === 'call') && m.some((q) => q.id !== 'e1'), ids(m));
+  u = C.undo(a, st, a);
+  check('... undo takes back exactly that: the new mark goes, his mark is as it was', same(u.players, st.players), u.players);
+  st = ST([G('e1', 'their D2', 5000), G('e2', 'their D2', 3000)]);
+  a = C.apply(st, said('one on D2', st).events, NOW);
+  check('a later "one on D2" with two there refreshes the NEWEST only; the other is left to age',
+    marks(a, 'their D2').length === 2 && a.players.filter((q) => q.id === 'e2')[0].seenAt === NOW && a.players.filter((q) => q.id === 'e1')[0].seenAt === NOW - 5000);
+  a = C.apply(st, said('two on D2', st).events, NOW);
+  check('"two on D2" with two there refreshes both, adds none', marks(a, 'their D2').length === 2 && marks(a, 'their D2').every((q) => q.seenAt === NOW));
+  st = ST([G('e1', 'their D2', 5000), G('e2', 'their D2', 3000), G('e3', 'their D2', 4000)]);
+  a = C.apply(st, said('two on D2', st).events, NOW);
+  check('"two on D2" with three there: the two newest are refreshed, the oldest ages', a.players.filter((q) => q.seenAt === NOW).map((q) => q.id).sort().join() === 'e2,e3');
+  st = ST([G('e1', 'their D2', 3000)]);
+  a = C.apply(st, said('three on D2', st).events, NOW);
+  u = C.undo(a, st, a);
+  check('"three on D2" with one there: three marks; undo leaves exactly the one from before', marks(a, 'their D2').length === 3 && same(u.players, st.players));
+  a = C.apply(ST([G('e1', 'their D2', 3000)]), [EV('shot', D2), EV('enemy', D2)], NOW);
+  check('two KINDS of report at one bunker ("D2 is shooting at me, enemy D2") are still one player: one mark', marks(a, 'their D2').length === 1 && a.shot.id === 'e1');
+  a = C.apply(ST([]), said('two of us in snake fifty').events, NOW);
+  check('"two of us in snake fifty": two teammate marks at S50', marks(a, 'S50', 'us').length === 2);
+  a = C.apply(ST([]), said('three on D2, three on D3 and two at home').events, NOW);
+  check('eight events in one callout are all applied (3 + 3 + 2 marks)', marks(a, 'their D2').length === 3 && marks(a, 'their D3').length === 3 && marks(a, 'their HOME').length === 2);
+
+  // a side-level count beside a known player
+  st = ST([G('e1', 'their S50', 3000)]);
+  r = said('two in the snake', st);
+  a = C.apply(st, r.events, NOW);
+  const guess = a.players.filter((q) => q.approx === true)[0];
+  check('"two in the snake" with one marked at snake fifty: he is refreshed where he is (exact), the second is a guess on the snake side beside him',
+    r.say === 'Their snake fifty and their snake side, enemies, copy that.' && a.players.filter((q) => q.id === 'e1')[0].seenAt === NOW && !a.players.filter((q) => q.id === 'e1')[0].approx &&
+    guess && guess.spot === 'their S2' && same(guess.beside, ['e1']), [r.say, a.players]);
+  check('... settle keeps both (made in the same moment)', C.settle(a).players.length === 2);
+  let later = clone(a); later.players[0].seenAt = NOW + 2000; later.players[0].src = 'spot';
+  check('... the spotter seeing HIM again does not take the guess away (he is another player)', C.settle(later).players.length === 2);
+  later = clone(a); later.players.push(G('e7', 'their S1', -2000));
+  check('... a NEW exact mark on the snake does: the guess was him', C.settle(later).players.map((q) => q.id).sort().join() === 'e1,e7');
+  check('settle: two guesses and one newer exact mark leave one guess (the newer)', ids(C.settle(ST([G('g1', 'their S2', 6000, { approx: true }), G('g2', 'their S2', 5000, { approx: true }), G('e1', 'their S50', 1000)])).players).sort().join() === 'e1,g2');
+
+  // remembered and answered
+  st = C.apply(ST([G('e1', 'their S50', 4000), G('e4', 'their HOME', 8000), G('e5', 'their CAKE', 9000)]), said('two on D2').events, NOW - 2000);
+  const tr = C.track(null, st, NOW);
+  check('track: two marks at one bunker are two enemies', Object.keys(tr.enemies).filter((k) => tr.enemies[k].spot === 'their D2').length === 2);
+  a = C.answer('who', { F, state: st, now: NOW, track: tr });
+  check('"who\'s left" with five known: all five, the two at one bunker said once: "' + a.say + '" / ' + a.show,
+    a.say === 'They have five. Their dorito two, two of them, called two seconds ago. Their snake fifty, four seconds ago. Their home, eight seconds ago. Their cake, nine seconds ago.' &&
+    a.show === '5 LEFT \u00b7 THEIR D2 +4');
+  a = C.answer('who', { F, state: Object.assign(clone(st), { alive: undefined }), now: NOW });
+  check('... with no count kept, still all five', mentioned(a.say, F).length === 4 && /two of them/.test(a.say), a.say);
+  a = C.answer('count', { F, state: ST([]), now: NOW });
+  check('count: five on five', a.say === "You're five on five, even." && a.show === 'COUNT \u00b7 5 V 5', a.say);
+  r = said('five left');
+  check('"five left" sets their count to five', r.events.length === 1 && r.events[0].t === 'count' && r.events[0].them === 5);
+})();
+
 section('said -> parsed -> applied -> remembered -> answered');
 (function () {
   let T = NOW, st = { alive: { us: 5, them: 5 }, point: { startedAt: NOW - 60000, lengthSec: 180 }, me: null, players: [], shot: null, uavUntil: 0 }, tr = null;
@@ -1844,7 +1964,8 @@ const REAL_ROWS = {
     ['temple one', 'E their TEMPLE 1'], ['temple won', 'E their TEMPLE 1'], ['pinned from temple one', 'SH their TEMPLE 1'], ['beam to', 'E their BEAM 2'], ['brick one', 'E their BRICK 1'],
     ['wing fifty', 'E their WING 50'], ['the fifty wing', 'E their WING 50'], ['one at the wing', 'E their WING'], ['cube', 'NONE'], ['one in the cube', 'E their CUBE'],
     ['s fifty', 'E their S50'], ['snake fifty', 'E their S50'], ['d four', 'E their D4'], ['d for', 'E their D4'], ["I'm in can eight", 'ME CAN 8'], ['we lost cake five', 'O us CAKE 5'],
-    ['one at center', 'E their CENTER'], ['he bumped to temple three', 'MV their TEMPLE 3'], ['our can one', 'NONE'], ['one in our can one', 'E CAN 1']
+    ['one at center', 'E their CENTER'], ['he bumped to temple three', 'MV their TEMPLE 3'], ['our can one', 'NONE'], ['one in our can one', 'E CAN 1'],
+    ['two at can three', 'E their CAN 3; E their CAN 3'], ['a couple on temple one', 'E their TEMPLE 1; E their TEMPLE 1'], ['two of us in can eight', 'MT CAN 8; MT CAN 8']
   ],
   sunol: [
     ['knuckle two', 'E their KNUCKLE 2'], ['knuckle to', 'E their KNUCKLE 2'], ['their knuckle two', 'E their KNUCKLE 2'], ['pinned from knuckle three', 'SH their KNUCKLE 3'],
@@ -1853,7 +1974,9 @@ const REAL_ROWS = {
     ['beam snake', 'E their BEAM S'], ['beam s', 'E their BEAM S'], ['their center snake', 'E their CENTER S'], ['center snake is out', 'O them their CENTER S'],
     ['mid can', 'E their MID CAN'], ['middle can', 'E their MID CAN'], ['one at the tower', 'E their TOWER'], ['tower', 'NONE'], ['box', 'NONE'], ['one at the box', 'E their BOX'],
     ["I'm in the temple", 'ME TEMPLE'], ["I'm in knuckle four", 'ME KNUCKLE 4'], ['snake corner', 'E their SC'], ['one at center', 'E their CENTER'],
-    ['he bumped to beam dorito', 'MV their BEAM D'], ['one at the can', 'E their CAN'], ['can', 'NONE'], ['one at their home', 'E their HOME']
+    ['he bumped to beam dorito', 'MV their BEAM D'], ['one at the can', 'E their CAN'], ['can', 'NONE'], ['one at their home', 'E their HOME'],
+    ['two on knuckle two', 'E their KNUCKLE 2; E their KNUCKLE 2'], ['a couple at the tower', 'E their TOWER; E their TOWER'], ['three of us in the temple', 'MT TEMPLE; MT TEMPLE; MT TEMPLE'],
+    ['snake fifty, knuckle two, the tower, mid can and the box', 'E their S50; E their KNUCKLE 2; E their TOWER; E their MID CAN; E their BOX']
   ]
 };
 run(REAL_ROWS.maui, 'Maui: names as they are called', null, FM);
@@ -1869,7 +1992,7 @@ const ECHO = { say: new Map(), show: new Map() };
 function heardBack(r, from) { if (r.say) ECHO.say.set(r.say, ECHO.say.get(r.say) || from); if (r.show) ECHO.show.set(r.show, ECHO.show.get(r.show) || from); }
 (function () {
   const fields = [['template', F], ['custom', FC], ['maui', FM], ['sunol', FS]];
-  [POS_ENEMY, POS_SHOT, POS_OUT, POS_REST, MANGLED, SIDES, WAKE].forEach((t) => t.forEach((row) => heardBack(C.parse(row[0], { F, state: null, now: NOW }), row[0])));
+  [POS_ENEMY, POS_SHOT, POS_OUT, POS_REST, MANGLED, SIDES, WAKE, COUNTED].forEach((t) => t.forEach((row) => heardBack(C.parse(row[0], { F, state: null, now: NOW }), row[0])));
   WITH_STATE.forEach((row) => heardBack(C.parse(row[0], { F, state: row[2], now: NOW }), row[0]));
   CUSTOM_ROWS.forEach((row) => heardBack(C.parse(row[0], { F: FC, state: null, now: NOW }), row[0]));
   REAL_ROWS.maui.forEach((row) => heardBack(C.parse(row[0], { F: FM, state: null, now: NOW }), row[0]));
@@ -2015,7 +2138,7 @@ function vectors() {
     const want = expectOf(row[1], FIX_FIELDS[field]), r = C.parse(row[0], { F: FIX_FIELDS[field], state: extra ? extra.state : null, now: NOW });
     v.push(Object.assign({ field, utterance: row[0], expect: Object.assign(want, { say: r.say, show: r.show, heard: r.heard, confidence: r.confidence }) }, extra || {}));
   };
-  [POS_ENEMY, POS_SHOT, POS_OUT, POS_REST, MANGLED, SIDES, WAKE].forEach((t) => t.forEach((row) => add('template', row)));
+  [POS_ENEMY, POS_SHOT, POS_OUT, POS_REST, MANGLED, SIDES, WAKE, COUNTED].forEach((t) => t.forEach((row) => add('template', row)));
   NEGATIVE.forEach((u) => add('template', [u, 'NONE']));
   WITH_STATE.forEach((row) => add('template', row, { state: row[2], note: row[3] }));
   CUSTOM_ROWS.forEach((row) => add('custom', row));
@@ -2056,7 +2179,18 @@ const APPLY_CASES = [
   ['several at once: shot, count, me, out', ST([]), [FE('shot', 'their D1'), { t: 'count', us: 4, them: 3 }, FE('me', 'D2'), { t: 'out', team: 'them', spot: null }]],
   ['junk events are skipped, the state is still a fresh copy', ST([P('e1', 'them', 'their D1', 4000)]), [null, 5, { t: 'fly' }, { t: 'enemy' }, { t: 'out', team: 'everyone' }]],
   ['40 live marks: a new one waits (a live mark is never pushed out)', ST(clone(live40)), [FE('enemy', 'their S50')]],
-  ['40 marks, one an old X: the X makes room', ST(clone(live40).map((q, i) => (i === 7 ? Object.assign(q, { out: true, outAt: NOW - 15000, seenAt: NOW - 20000 }) : q))), [FE('enemy', 'their S50')]]
+  ['40 marks, one an old X: the X makes room', ST(clone(live40).map((q, i) => (i === 7 ? Object.assign(q, { out: true, outAt: NOW - 15000, seenAt: NOW - 20000 }) : q))), [FE('enemy', 'their S50')]],
+  // several at one bunker ("two on D2"): the same event twice in one callout is two players, never one mark
+  ['"two on D2" on an empty game: two marks there, ids c... and c...-1', ST([]), [FE('enemy', 'their D2'), FE('enemy', 'their D2')]],
+  ['"two on D2" with one marked there: he is refreshed (id kept), one new mark', ST([P('e1', 'them', 'their D2', 3000, { src: 'spot' })]), [FE('enemy', 'their D2'), FE('enemy', 'their D2')]],
+  ['"one on D2" with two marked there: only the newest is refreshed, the other ages', ST([P('e1', 'them', 'their D2', 5000, { src: 'spot' }), P('e2', 'them', 'their D2', 3000, { src: 'spot' })]), [FE('enemy', 'their D2')]],
+  ['"two on D2" with three marked there: the two newest are refreshed, the oldest ages', ST([P('e1', 'them', 'their D2', 5000), P('e2', 'them', 'their D2', 3000), P('e3', 'them', 'their D2', 4000)]), [FE('enemy', 'their D2'), FE('enemy', 'their D2')]],
+  ['"three at home" with a side guess elsewhere: three marks at home, the guess untouched', ST([P('g1', 'them', 'their S2', 2000, { src: 'call', approx: true })]), [FE('enemy', 'their HOME'), FE('enemy', 'their HOME'), FE('enemy', 'their HOME')]],
+  ['"two in the snake" with one marked at snake fifty: he is refreshed, the second is a guess beside him', ST([P('e1', 'them', 'their S50', 3000, { src: 'spot' })]), [FE('enemy', 'their S50'), FE('enemy', 'their S2', { approx: true })]],
+  ['"two in the snake" with nobody there: two guesses', ST([]), [FE('enemy', 'their S2', { approx: true }), FE('enemy', 'their S2', { approx: true })]],
+  ['"D2 is shooting at me, enemy D2": two kinds of report, one player', ST([P('e1', 'them', 'their D2', 3000)]), [FE('shot', 'their D2'), FE('enemy', 'their D2')]],
+  ['"two of us in snake fifty": two teammate marks', ST([]), [FE('mate', 'S50'), FE('mate', 'S50')]],
+  ['eight events in one callout: all eight applied', ST([]), [FE('enemy', 'their D2'), FE('enemy', 'their D2'), FE('enemy', 'their D2'), FE('enemy', 'their D3'), FE('enemy', 'their D3'), FE('enemy', 'their D3'), FE('enemy', 'their HOME'), FE('enemy', 'their HOME')]]
 ].map((c) => ({ name: c[0], state: c[1], events: c[2], now: NOW, expect: C.apply(c[1], c[2], NOW) }));
 // track(prev, state, now)
 const tr1 = C.track(null, ST([P('e1', 'them', 'their S50', 4000), P('t1', 'us', 'S1', 1000), P('e2', 'them', 'their D1', 9000, { src: 'call' })]), NOW);
@@ -2066,7 +2200,7 @@ const TRACK_CASES = [
   ['a mark taken off the map is forgotten at once', tr1, ST([P('e1', 'them', 'their S50', 4000)]), NOW + 1000],
   ['older than 2 minutes: forgotten', null, ST([P('e1', 'them', 'their S50', 125000)]), NOW],
   ['pinned: held for 10 s after the pin', null, ST([P('e1', 'them', 'their S50', 2000, { pinnedAt: NOW - 2000 })]), NOW],
-  ['two marks at one bunker: the latest report stands for it', null, ST([P('e1', 'them', 'their S50', 8000), P('e2', 'them', 'their S50', 2000)]), NOW],
+  ['two marks at one bunker: two enemies there ("two on D2"), each with its own age', null, ST([P('e1', 'them', 'their S50', 8000), P('e2', 'them', 'their S50', 2000)]), NOW],
   ['an eliminated enemy is kept, as out', null, ST([P('e1', 'them', 'their S50', 3000, { out: true, outAt: NOW - 1000 })]), NOW]
 ].map((c) => ({ name: c[0], prev: c[1], state: c[2], now: c[3], expect: C.track(c[1], c[2], c[3]) }));
 // answer(question, {F, state, now, threat?, last?}): no track given, so answer() builds it from the state
@@ -2080,6 +2214,10 @@ const ANSWER_CASES = [
   ['who: a side-level guess is said as the side', 'template', 'who', ST([A('e1', 'their S2', 5000, { src: 'call', approx: true })], { alive: { us: 5, them: 2 }, me: ME_D2 })],
   ['who: an enemy in our half', 'template', 'who', ST([A('e1', 'S50', 4000)], { alive: { us: 5, them: 1 }, me: ME_D2 })],
   ['who on Sunol: real names', 'sunol', 'who', ST([], { alive: { us: 4, them: 2 } })],
+  ['who: five left, all five known, two of them at one bunker (said once)', 'template', 'who', ST([A('e1', 'their S50', 4000), A('e2', 'their D2', 2000, { src: 'call' }), A('e3', 'their D2', 2000, { src: 'call' }), A('e4', 'their HOME', 8000), A('e5', 'their CAKE', 9000)], { alive: { us: 5, them: 5 }, me: ME_D2 })],
+  ['who: five left, six marks: the five freshest', 'template', 'who', ST([A('e1', 'their S50', 4000), A('e2', 'their D1', 6000), A('e3', 'their HOME', 8000), A('e4', 'their CAKE', 9000), A('e5', 'their D2', 3000), A('e6', 'their S2', 7000)], { alive: { us: 5, them: 5 }, me: ME_D2 })],
+  ['who: two side guesses ("two in the snake")', 'template', 'who', ST([A('e1', 'their S2', 4000, { src: 'call', approx: true }), A('e2', 'their S2', 4000, { src: 'call', approx: true })], { alive: { us: 5, them: 5 }, me: ME_D2 })],
+  ['count: five on five', 'template', 'count', ST([], { alive: { us: 5, them: 5 } })],
   ['count: both known, up one', 'template', 'count', ST([], { alive: { us: 3, them: 2 } })],
   ['count: both known, down one', 'template', 'count', ST([], { alive: { us: 2, them: 3 } })],
   ['count: only theirs', 'template', 'count', ST([], { alive: { them: 3 } })],
@@ -2112,17 +2250,31 @@ const ANSWER_CASES = [
 const ub = ST([P('e1', 'them', 'their D1', 4000, { src: 'spot' })]), ua = C.apply(ub, [FE('enemy', 'their D1'), FE('enemy', 'their S50'), { t: 'out', team: 'them', spot: null }, FE('me', 'D2')], NOW);
 const uSince = clone(ua); uSince.players.push(P('e9', 'them', 'their TREE', 0, { src: 'spot' })); uSince.alive.us = 3;
 const uTouched = clone(ua); uTouched.players[0].seenAt = NOW + 500; uTouched.players[0].src = 'spot';
+const ub2 = ST([P('e1', 'them', 'their D2', 3000, { src: 'spot' })]), ua2 = C.apply(ub2, [FE('enemy', 'their D2'), FE('enemy', 'their D2'), FE('enemy', 'their D2')], NOW);
 const UNDO_CASES = [
   ['taken back right away: the new mark, the refreshed mark, the count, me', ua, ub, ua],
+  ['"three on D2" with one there, taken back: the two new marks go, the refreshed one is as it was', ua2, ub2, ua2],
   ['the spotter tapped since: his mark and his count stay, the callout goes', uSince, ub, ua],
   ['a mark seen again since the callout is left as it is now', uTouched, ub, ua]
 ].map((c) => ({ name: c[0], state: c[1], before: c[2], after: c[3], expect: C.undo(c[1], c[2], c[3]) }));
+// settle(state): what the server does with every state the spotter page sends
+const SG = (id, name, age, more) => P(id, 'them', name, age, Object.assign({ src: 'call', approx: true }, more || {}));
+const SETTLE_CASES = [
+  ['a guess, then a newer exact mark on that lane: the guess goes', ST([SG('g1', 'their S2', 5000), P('e1', 'them', 'their S50', 1000, { src: 'spot' })])],
+  ['a guess and an older exact mark: both stay', ST([SG('g1', 'their S2', 5000), P('e1', 'them', 'their S50', 9000, { src: 'spot' })])],
+  ['two guesses ("two in the snake"), one newer exact mark: one guess goes (the oldest), one stays', ST([SG('g1', 'their S2', 6000), SG('g2', 'their S2', 5000), P('e1', 'them', 'their S50', 1000, { src: 'spot' })])],
+  ['two guesses, two newer exact marks: both go', ST([SG('g1', 'their S2', 6000), SG('g2', 'their S2', 5000), P('e1', 'them', 'their S50', 1000, { src: 'spot' }), P('e2', 'them', 'their S1', 1000, { src: 'spot' })])],
+  ['a guess made beside a marked player: his newer mark does not take it; another newer exact mark does', ST([SG('g1', 'their S2', 5000, { beside: ['e1'] }), P('e1', 'them', 'their S50', 1000, { src: 'spot' })])],
+  ['... and a new exact mark on that lane takes it', ST([SG('g1', 'their S2', 5000, { beside: ['e1'] }), P('e1', 'them', 'their S50', 1000, { src: 'spot' }), P('e2', 'them', 'their S1', 500, { src: 'spot' })])],
+  ['a guess and an exact mark made in the same moment (one callout): both stay', ST([SG('g1', 'their S2', 0), P('e1', 'them', 'their S50', 0, { src: 'call' })])]
+].map((c) => ({ name: c[0], state: c[1], expect: C.settle(c[1]) }));
 const spotsOf = (Fx) => Fx.SPOTS.map((s) => ({ name: s.name, x: s.x, y: s.y, side: s.side }));
 const doc = {
   about: ['Speedball HUD v0.4: what public/callouts.js must do, as data. Generated by tests/test_callouts.js --write-fixtures; do not edit by hand.',
     'vectors: CALLOUTS.parse(utterance, {F: fields[field], state: state or null, now}) must give expect: kind, events | question | command, and the words: say, show, heard, confidence.',
     'fields: each field\'s layout and its spots (name, x, y, side), so a port needs no field model to check positions. maui = public/fields.js; sunol = the drone-photo layout, mirror only.',
-    'vocabulary: CALLOUTS.vocabulary(F) for each field. apply / track / answer / undo: inputs and the exact result (answer() gets no track: it builds one from the state).',
+    'vocabulary: CALLOUTS.vocabulary(F) for each field. apply / track / answer / undo / settle: inputs and the exact result (answer() gets no track: it builds one from the state).',
+    'Two players at one bunker are two marks: the same event twice in one callout ("two on D2") is two players. A guess may carry beside: [ids], the marks it was made next to, which settle() never lets take it.',
     'Field feet: x < 0 is the snake side, y < 0 is their half. "their X" is the mirror of our bunker X. approx: true marks a side-level guess. "now" is the clock for everything, in milliseconds.',
     'Events: enemy {spot,x,y,pinned?,approx?} | shot {spot,x,y,approx?} | out {team,spot|null,x?,y?,me?} | move {spot,x,y,from?,approx?} | mate {spot,x,y,approx?} | me {spot,x,y,approx?} | count {us?,them?}.'],
   now: NOW,
@@ -2133,12 +2285,13 @@ const doc = {
   apply: APPLY_CASES,
   track: TRACK_CASES,
   answer: ANSWER_CASES,
-  undo: UNDO_CASES
+  undo: UNDO_CASES,
+  settle: SETTLE_CASES
 };
 if (WRITE) {
   fs.mkdirSync(path.dirname(FIXTURES), { recursive: true });
   fs.writeFileSync(FIXTURES, JSON.stringify(doc, null, 1).replace(/\n {3,}/g, ' ').replace(/\n {2}([}\]])/g, ' $1') + '\n');
-  console.log('wrote ' + FIXTURES + ' (' + doc.vectors.length + ' vectors, ' + doc.apply.length + ' apply, ' + doc.track.length + ' track, ' + doc.answer.length + ' answer, ' + doc.undo.length + ' undo cases)');
+  console.log('wrote ' + FIXTURES + ' (' + doc.vectors.length + ' vectors, ' + doc.apply.length + ' apply, ' + doc.track.length + ' track, ' + doc.answer.length + ' answer, ' + doc.undo.length + ' undo, ' + doc.settle.length + ' settle cases)');
 }
 (function () {
   let file = null;
@@ -2169,6 +2322,7 @@ if (WRITE) {
   sec('track', file.track || [], (c) => C.track(c.prev, c.state, c.now));
   sec('answer', file.answer || [], (c) => C.answer(c.question, Object.assign({ F: FIX_FIELDS[c.field], state: c.state, now: c.now }, c.ctx)));
   sec('undo', file.undo || [], (c) => C.undo(c.state, c.before, c.after));
+  sec('settle', file.settle || [], (c) => C.settle(c.state));
   check('apply never changed its input: each case\'s state in the file is what went in', (file.apply || []).length > 0 && file.apply.every((c) => c.state === null || same(c.state, JSON.parse(JSON.stringify(APPLY_CASES.filter((a) => a.name === c.name)[0].state)))));
 })();
 

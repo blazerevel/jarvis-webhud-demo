@@ -169,9 +169,23 @@ async def main():
         check('landing page: "How to use it · what to say" near the top; "Add the glasses check to my glasses" (a deep link like the camera test\'s) and a plain "Glasses check" link, above the camera test; "Walk the field"',
               G['guide'] == ['guide.html', 'How to use it · what to say'] and G['chk'] == ['fb-viewapp://web_app_deep_link?appName=Glasses%20Check&appUrl=' + urllib.parse.quote(BASE + '/check.html', safe=''), 'Add the glasses check to my glasses']
               and G['here'] == ['check.html', 'Glasses check'] and G['walk'] == ['walk.html', 'Walk the field'] and o.index('guide') < o.index('add') and o.index('chk') < o.index('chkHere') < o.index('cam'), G)
+        para = await lp.evaluate("[...document.querySelectorAll('p')].map(p => p.textContent).filter(t => t.startsWith('Run this first'))[0] || ''")
+        seven = ['1 the voice', '2 the microphone', '3 voice commands', '4 the camera', '5 the compass', '6 GPS', '7 a one-minute hands-free listen']
+        check('landing page (v0.5): the glasses-check paragraph names all seven lines, the one-minute hands-free listen included, and says each starts with PASS or FAIL', all(x in para for x in seven) and 'PASS or FAIL' in para, para)
+        hf = await lp.evaluate("[document.getElementById('hf').getAttribute('href'), document.getElementById('hf').textContent]")
+        check('landing page (v0.5): a link opens the HUD on a phone that listens hands-free (for when the glasses cannot hear him)', hf[0] == 'hud?handsfree=1' and hf[1].startswith('Phone listens hands-free'), hf)
+        # the how-to page: what he needs on game day first, the one-time setup last, and what v0.4 changed
+        gd = await lp.context.new_page(); watch(gd, errors, 'guide'); await gd.goto(BASE + '/guide.html'); await gd.wait_for_timeout(300)
+        GU = await gd.evaluate("""() => { const h2 = [...document.querySelectorAll('h2')].map(h => h.id), dts = [...document.querySelectorAll('dt')], dd = (t) => { const d = dts.filter(x => x.textContent.trim() === t)[0]; return d ? d.nextElementSibling.textContent.trim() : null; };
+          const lens = document.getElementById('lens').nextElementSibling.nextElementSibling.textContent.replace(/\\s+/g, ' '); return { h2, compass: dd('5 COMPASS fails'), lens, all: document.body.innerText }; }""")
+        check('how-to page (v0.5): it opens on What to say and ends with Once, before your first game', GU['h2'][0] == 'say' and GU['h2'][-1] == 'once' and GU['h2'] == ['say', 'day', 'lens', 'map', 'once'], GU['h2'])
+        check('how-to page (v0.5): his own marker is a white arrow that points where he faces when the compass reads, and an amber dashed ring with a white dot when it does not (not "a white dot in a ring")',
+              'White arrow:' in GU['lens'] and 'points where you face when the glasses\' compass reads' in GU['lens'] and 'Amber dashed ring round a white dot:' in GU['lens'] and 'White dot in a ring' not in GU['all'], GU['lens'][:300])
+        check('how-to page (v0.5): "5 COMPASS fails" means your arrow cannot show where you face; the full-field map works anyway', GU['compass'] == 'Your arrow cannot show where you face; the full-field map works anyway.' and 'ring view' not in GU['all'], GU['compass'])
+        await gd.close()
         await lp.goto(BASE + '/?room=friday'); await lp.wait_for_timeout(300)
-        wk = await lp.evaluate("document.getElementById('walk').getAttribute('href')")
-        check('landing page with ?room=: walking the field goes to that room too', wk == 'walk.html?room=friday', wk)
+        wk = await lp.evaluate("[document.getElementById('walk').getAttribute('href'), document.getElementById('hf').getAttribute('href')]")
+        check('landing page with ?room=: walking the field and the hands-free phone go to that room too', wk == ['walk.html?room=friday', 'hud?handsfree=1&room=friday'], wk)
         L2 = await lp.evaluate("() => [document.getElementById('try').getAttribute('href'), [...document.querySelectorAll('#spot a, #edit a')].map(a => a.getAttribute('href')), document.getElementById('room').hidden]")
         check('landing page with ?room=: every link uses that room, and the page says so', L2 == ['hud?room=friday', ['spotter?room=friday', 'spotter?room=friday', 'editor?room=friday', 'editor?room=friday'], False], L2)
         await lp.click('#spot a'); await lp.wait_for_timeout(500)

@@ -1,0 +1,48 @@
+PASS  callout names  ['S1', 'S2', 'S50', 'CENTER', 'D50', 'D1', 'D2', 'D3', 'DC', 'HOME', 'SC', 'MT', 'CAKE', 'BRICK', 'TREE', 'MAYA', 'BASE']
+PASS  bunker count (template)  30
+PASS  LOS: their D1 -> D2 blocked  [False, True, False, False]
+PASS  LOS: their S2 -> D2 open
+PASS  LOS: their MT -> D2 blocked
+PASS  LOS: base to base blocked by center/home
+PASS  snap to D2  {'name': 'D2', 'x': 46, 'y': 35.5, 'side': 'us', 'd': 0.5}
+PASS  ring view: asks to face their base  {'heading': 0, 'sign': 0, 'calStep': 'base', 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 't2', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'FACE THEIR BASE · TAP', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'no
+PASS  ring view: then asks for dorito side  {'heading': 0, 'sign': 0, 'calStep': 'side', 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 't2', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'FACE DORITO · TAP', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'now'],
+PASS  ring view: normal sensor -> sign +1  {'heading': 90, 'sign': 1, 'calStep': None, 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 't2', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'COMPASS CALIBRATED', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'last']
+PASS  ring view: heading +30 after turning right 30  30.0
+PASS  ring view: nudge left 15  15.0
+PASS  ring view: tap re-aligns to 0
+PASS  ring view: no gesture leaves it (swipe up does nothing now)  tac
+PASS  ring view: flipped sensor -> sign -1  {'heading': 90, 'sign': -1, 'calStep': None, 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 'main', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'COMPASS CALIBRATED', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'now
+PASS  ring view: flipped: right 30 still reads +30  30.0
+PASS  ring view: saved calibration: one tap is enough next time  {'heading': 0, 'sign': -1, 'calStep': None, 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 'main', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'HEADING ALIGNED', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'now'], 
+PASS  ring view, no compass: skips calibration  {'heading': 0, 'sign': 0, 'calStep': None, 'compass': False, 'view': 'tac', 'screen': 'hud', 'room': 'main', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'NO COMPASS · SWIPE', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'last
+PASS  ring view, no compass: swipe turns 15  15.0
+PASS  full field (the default): no calibration step; the compass only turns your own marker; during a point the band does nothing  (None, 0, 'OPEN LANE · THEIR S2')
+PASS  live HUD: MAUI picked, the room from the address, the field's own layout until one is saved  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 't2', 'field': 'maui', 'layout': 'Maui (stand-in)', 'from': 'field', 'msg': None, 'status': 'NO SPOTTER', 'at': 'BASE', 'e': [], 'count': None}
+PASS  editor: placed a can (mirrored)  32
+PASS  editor: drag moves it  [-26, 46]
+PASS  HUD got the new layout live (the room's saved layout wins)  (32, 'room')
+PASS  spotter undo removes last mark  (4, 3)
+PASS  live HUD running on the full field: the spotter's shot is on the lens, you are where the spotter put you  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 't2', 'field': 'maui', 'layout': 'Template · NXL-size field', 'from': 'room', 'msg': 'INCOMING · THEIR S2', 'status': 'LIVE', 'at': 'D2', 'e': [['e3-41656', '
+PASS  landing page: each field's room is given that field's own map, so the spotter and the editor open on the right field  ([None, None], [['Maui (stand-in)', 120, 'maui'], ['Sunol (stand-in)', 100, 'sunol']])
+PASS  the editor for SUNOL opens on Sunol's map, not on the template  ['Sunol (stand-in)', 100]
+PASS  MAUI on the glasses + the spotter page in room "maui": linked (LIVE, the enemy is on the lens)  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 'maui', 'field': 'maui', 'layout': 'Maui (stand-in)', 'from': 'field', 'msg': None, 'status': 'LIVE', 'at': 'BASE', 'e': [['e1-49816', 'now']], 'count': '5v5'
+PASS  SUNOL on other glasses at the same time: its own room, nothing of Maui's game  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 'sunol', 'field': 'sunol', 'layout': 'Sunol (stand-in)', 'from': 'field', 'msg': 'MAP NOT MEASURED', 'status': 'NO SPOTTER', 'at': 'BASE', 'e': [], 'count': N
+PASS  a callout on the MAUI glasses is on that lens at once, next to the spotter's mark  [['cmxs1et1i', 'call'], ['e1-49816', 'now']]
+PASS  Back on the glasses: the start screen, MAUI ready for the next tap  start
+PASS  landing page: the glasses link is the HUD without a room (the field picked there names the room)  fb-viewapp://web_app_deep_link?appName=Speedball%20HUD&appUrl=http%3A%2F%2Flocalhost%3A3223%2Fhud
+PASS  landing page: a spotter link and a map link for each field, each to that field's room  ([['Spotter · Maui', 'spotter?room=maui'], ['Spotter · Sunol', 'spotter?room=sunol']], [['Map · Maui', 'editor?room=maui'], ['Map · Sunol', 'editor?room=sunol']])
+PASS  landing page: a field that is not measured yet is named as such  Sunol: Sizes and bunker positions are estimates. Fix them on site in the editor.
+PASS  landing page: "How to use it · what to say" near the top; "Add the glasses check to my glasses" (a deep link like the camera test's) and a plain "Glasses check" link, above the camera test; "Walk the field"  {'guide': ['guide.html', 'How to use it · what to say'], 'chk': ['fb-viewapp://web_app_deep_link?appName=Glasses%20Check&appUrl=http%3A%2F%2Flocalhost%3A3223%2Fcheck.html', 'Add the glasses check to my glasses'], 'here': ['check.html', 'Glasses check'], 'walk'
+PASS  landing page (v0.5): the glasses-check paragraph names all seven lines, the one-minute hands-free listen included, and says each starts with PASS or FAIL  Run this first, on the glasses. Seven lines, one tap each, and every result starts with PASS or FAIL: 1 the voice, 2 the microphone, 3 voice commands, 4 the camera, 5 the compass, 6 GPS, and 7 a one-minute hands-free listen. It also shows which keys the band s
+PASS  landing page (v0.5): a link opens the HUD on a phone that listens hands-free (for when the glasses cannot hear him)  ['hud?handsfree=1', 'Phone listens hands-freeonly if the glasses cannot hear you: keep it in a pocket']
+PASS  how-to page (v0.5): it opens on What to say and ends with Once, before your first game  ['say', 'day', 'lens', 'map', 'once']
+PASS  how-to page (v0.5): his own marker is a white arrow that points where he faces when the compass reads, and an amber dashed ring with a white dot when it does not (not "a white dot in a ring")   Solid red diamond: an enemy seen in the last second and a half. Marks are small, like a UAV dot: red is them, cyan is us. 6s Hollow diamond with seconds: last seen that long ago. At 10 seconds it turns into a ghost. 1s Broken diamond with seconds: called out 
+PASS  how-to page (v0.5): "5 COMPASS fails" means your arrow cannot show where you face; the full-field map works anyway  Your arrow cannot show where you face; the full-field map works anyway.
+PASS  landing page with ?room=: walking the field and the hands-free phone go to that room too  ['walk.html?room=friday', 'hud?handsfree=1&room=friday']
+PASS  landing page with ?room=: every link uses that room, and the page says so  ['hud?room=friday', ['spotter?room=friday', 'spotter?room=friday', 'editor?room=friday', 'editor?room=friday'], False]
+PASS  landing page: the spotter link opens the spotter in that room  http://localhost:3223/spotter?room=friday
+
+44/44 passed
+errors: none
+exit 0

@@ -1,4 +1,8 @@
-# Speedball HUD — v0.4
+# Speedball HUD — v0.5
+
+**New in v0.5** (details: `docs/REVIEW-BRIEF-v0.5.md`): small UAV-style marks (red enemies, cyan teammates, a step
+smaller when doubled up), ghosts for enemies last known 10 to 30 s ago (never counted as live), a faint sight cone
+from your arrow, a rising tone when an enemy gets an open lane on you, and a map that dims when nothing is changing.
 
 A hands-free, full-field minimap and a voice coach ("Jarvis") for **Meta Ray-Ban Display** glasses, for speedball at
 **Maui Paintball (Olowalu)** and **Sunol Paintball**. Around it: a **spotter page** for a friend on the sideline, a

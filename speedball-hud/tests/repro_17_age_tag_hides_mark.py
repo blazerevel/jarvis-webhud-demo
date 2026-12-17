@@ -17,7 +17,7 @@ from reprolib import *
 
 ORANGE = """(a) => { const t = __hud.now();
   const count = (d, id) => { const m = d.marks.filter(m => m.id === id)[0]; if (!m) return -1; const px = document.getElementById('hud').getContext('2d').getImageData(Math.round(m.x) - 12, Math.round(m.y) - 12, 25, 25).data; let c = 0;
-    for (let i = 0; i < px.length; i += 4) if (px[i] > 230 && px[i + 1] > 70 && px[i + 1] < 110 && px[i + 2] < 60) c++; return c; };
+    for (let i = 0; i < px.length; i += 4) if (px[i] > 230 && px[i + 1] > 105 && px[i + 1] < 150 && px[i + 2] < 95) c++;     // the enemy orange of v0.5, #FF8040 return c; };
   const old = Object.assign({ team: 'them', seenAt: t - 5000 }, a.old), fresh = Object.assign({ team: 'them', seenAt: t + 5000 }, a.fresh);
   const st = (players) => ({ alive: { us: 3, them: 3 }, me: a.me, players });
   let d = __hud.paintAt({ heading: a.heading, state: st([fresh]) }); const alone = count(d, fresh.id);

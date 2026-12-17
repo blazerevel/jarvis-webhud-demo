@@ -1,4 +1,5 @@
-"""Glasses check page (public/check.html): six one-tap tests that say what the browser really offers.
+"""Glasses check page (public/check.html): seven one-tap tests that say what the browser really offers. Every finished line
+   starts with PASS or FAIL in words (v0.5: before, only the green or red edge said it, and those differ by hue alone).
    python3 tests/test_check_page.py     Starts its own team server on a test port. Takes about two minutes
    (two of the cases wait out the page's own 20-second give-up limit on purpose)."""
 import asyncio, os, sys
@@ -168,9 +169,14 @@ async def main():
         b, pg, errors, reqs = await page(p, FAKE, ['camera', 'microphone', 'geolocation'] + SENSORS, [SPEAK_OK, HEAR_OK, LONG_OK],
                                          geo={'latitude': 20.8, 'longitude': -156.6, 'accuracy': 7})
         for rid in ('spk', 'mic', 'stt', 'cam', 'cmp', 'gps', 'lis'):
+            if rid == 'cmp': await pg.evaluate(ORI)          # a compass that sends readings, so this run is all seven passing
             await pg.focus('#' + rid); await pg.keyboard.press('Enter'); await wait_row(pg, rid, 25000)
         check('all seven done', await pg.evaluate("window.__check.done && window.__check.busy === null"))
         await pg.screenshot(path=SHOTS + '/check-1-all-pass.png')
+        RES = "[...document.querySelectorAll('.row')].map(r => { const e = r.querySelector('.res'); return [r.id, e.textContent, window.__check.rows[r.id].text, window.__check.rows[r.id].shown, e.scrollWidth <= e.clientWidth + 1]; })"
+        res_ = await pg.evaluate(RES)
+        check('every finished line starts with PASS in words (here all seven), then the result; the result itself is kept as it was', all(x[1] == 'PASS · ' + x[2] and x[3] == x[1] for x in res_), res_)
+        check('every result line fits on the 600 px screen (nothing cut short)', all(x[4] for x in res_), [x[:2] for x in res_ if not x[4]])
         t = await pg.evaluate(TEXT)
         check('all seven results inside the margin, 20 px bold, no scrolling', not t['small'] and not t['outside'] and not t['light'] and await pg.evaluate("document.documentElement.scrollHeight <= 600"), t)
         check('no page errors (all-pass run)', not errors, errors)
@@ -218,6 +224,8 @@ async def main():
         await pg.focus('#cmp'); await pg.keyboard.press('Enter'); r = await wait_row(pg, 'cmp')
         check('refused: cmp says BLOCKED', r['state'] == 'bad' and 'COMPASS BLOCKED' in r['text'], r)
         await pg.screenshot(path=SHOTS + '/check-2-refused.png')
+        res_ = await pg.evaluate("[...document.querySelectorAll('.row')].filter(r => r.classList.contains('bad')).map(r => [r.id, r.querySelector('.res').textContent])")
+        check('every refused line starts with FAIL in words', len(res_) == 5 and all(x[1].startswith('FAIL · ') for x in res_), res_)
         t = await pg.evaluate(TEXT)
         check('refusal lines stay inside the margin, 20 px bold', not t['small'] and not t['outside'], t)
         check('fits 600 x 600 with no scrolling (refused)', await pg.evaluate("document.documentElement.scrollWidth <= 600 && document.documentElement.scrollHeight <= 600"))
@@ -235,6 +243,8 @@ async def main():
         for rid in ('spk', 'mic', 'stt', 'cam', 'cmp', 'gps', 'lis'):
             await pg.focus('#' + rid); await pg.keyboard.press('Enter'); r = await wait_row(pg, rid, 3000)
             check('missing: %s says %s' % (rid, want[rid]), r['state'] == 'bad' and r['text'] == want[rid], r)
+        shown = await pg.evaluate("[...document.querySelectorAll('.row .res')].map(e => e.textContent)")
+        check('missing: each line reads FAIL · and the missing piece', shown == ['FAIL · ' + want[k] for k in ('spk', 'mic', 'stt', 'cam', 'cmp', 'gps', 'lis')], shown)
         check('no page errors (missing run)', not errors, errors)
         await b.close()
 
@@ -259,7 +269,7 @@ async def main():
         await pg.wait_for_timeout(18000)
         check('unanswered: still waiting at 18 s', (await row(pg, 'mic'))['state'] == 'run')
         r = await wait_row(pg, 'mic', 4000)
-        check('unanswered: gives up at 20 s with a clear line', r['state'] == 'bad' and r['text'] == 'NO ANSWER IN 20 S', r)
+        check('unanswered: gives up at 20 s with a clear line (FAIL · NO ANSWER IN 20 S)', r['state'] == 'bad' and r['text'] == 'NO ANSWER IN 20 S' and r['shown'] == 'FAIL · NO ANSWER IN 20 S', r)
         check('unanswered: other lines can run again', await pg.evaluate("window.__check.busy === null"))
         await pg.wait_for_timeout(3500)
         check('unanswered: the stream that arrived late was closed', await pg.evaluate("window.__late.stopped") == 1)

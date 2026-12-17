@@ -517,6 +517,34 @@ async function main() {
   await post('n3', { me: { x: 1, y: 2, spot: 'TOWER' } }); await post('n3', { call: { newPoint: true } }); st = await state('n3');
   check('the base is the base of the room\'s own field', same(st.me, { x: 0, y: 67, spot: 'BASE' }), st.me);
 
+  section('a 5 v 5 game: two at one bunker are two marks (server.js unchanged: callouts.js does it)');
+  r = await call('dd', [E('enemy', 'their D2'), E('enemy', 'their D2')]);
+  st = await state('dd');
+  const dd = st ? st.players.filter((p) => p.spot === 'their D2') : [];
+  check('"two on D2" (the same event twice in one post): two marks at their D2, two ids', r.status === 204 && dd.length === 2 && dd[0].id !== dd[1].id, st);
+  await sleep(5);
+  await call('dd', [E('enemy', 'their D2')]);
+  st = await state('dd');
+  const dd2 = st.players.filter((p) => p.spot === 'their D2').sort((a, b) => b.seenAt - a.seenAt);
+  check('a later "one on D2" refreshes one of them, the other is left to age (still two marks)', dd2.length === 2 && dd2[0].seenAt > dd2[1].seenAt, dd2);
+  push = clone(st); push.players.push(spotMark('e5-5', 'their HOME'));
+  r = await post('dd', { state: push }); st = await state('dd');
+  check('a spotter push keeps both (settle never merges two marks at one bunker)', st.players.filter((p) => p.spot === 'their D2').length === 2 && st.players.length === 3, st.players);
+  await call('dd', [E('enemy', 'their D3'), E('enemy', 'their D3'), E('enemy', 'their D3')]);
+  r = await undo('dd'); st = await state('dd');
+  check('"three on D3", then "scratch that": all three come off, nothing else changes', st.players.length === 3 && !st.players.some((p) => p.spot === 'their D3'), st.players);
+  await post('ds', { state: { alive: { us: 5, them: 5 }, me: null, players: [spotMark('e1-1', 'their S50', { seenAt: Date.now() - 3000 })], shot: null } });
+  await call('ds', [E('enemy', 'their S50'), E('enemy', 'their S2', { approx: true })]);
+  st = await state('ds');
+  const beside = st.players.filter((p) => p.approx === true)[0];
+  check('"two in the snake" beside a marked player: he is refreshed, the second is a guess that names him (beside)', st.players.length === 2 && !!beside && same(beside.beside, ['e1-1']), st.players);
+  push = clone(st); push.players.forEach((p) => { if (p.id === 'e1-1') { p.seenAt = Date.now() + 50; p.src = 'spot'; } });
+  await post('ds', { state: push }); st = await state('ds');
+  check('... the spotter seeing him again (a newer exact mark) does NOT take the guess away', st.players.length === 2 && st.players.some((p) => p.approx === true), st.players);
+  push = clone(st); push.players.push(spotMark('e2-2', 'their S1', { seenAt: Date.now() + 100 }));
+  await post('ds', { state: push }); st = await state('ds');
+  check('... a new exact mark on the snake does (the guess was that player)', st.players.length === 2 && !st.players.some((p) => p.approx === true), st.players);
+
   section('REVIEW\'s server fixes, kept');
   r = await request('GET', '/time'); m = JSON.parse(r.text || '{}');
   check('GET /time answers {serverNow} on the server clock', r.status === 200 && Math.abs(m.serverNow - Date.now()) < 100 && Object.keys(m).length === 1, r.text);

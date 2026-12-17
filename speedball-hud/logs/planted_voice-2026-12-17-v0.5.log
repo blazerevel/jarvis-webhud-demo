@@ -1,0 +1,170 @@
+CAUGHT  1. hype is allowed in tactical mode  (3 checks failed)
+           demo: in tactical mode the same loop has no hype line, and everything else  got ["lane_cover:","shot_cover:","lane_cover:","enemy_lost:","uav:","enemy_down:","hype_kill:"]  wanted ["la
+CAUGHT  2. silent mode still returns lines from update()  (2 checks failed)
+           demo: in silent mode update() returns nothing for the whole demo  got ["0.1 lane_cover: Their snake two, open lane on you. Move to dorito one.","10.0 shot_cover: Their snake two, shoot
+CAUGHT  3. in silent or tactical mode the queue speaks whatever it is given  (8 checks failed)
+           queue: tactical mode refuses a hype line even if it is handed to say()  got [true,true,true]  wanted [false,false,true]
+CAUGHT  4. no gap between two lines  (36 checks failed)
+           demo, spoken: what actually comes out of the speaker in the first 40 s, and when  got ["0.0 Their snake two, open lane on you. Move to dorito one.","10.0 Their snake two, shooting at y
+CAUGHT  5. two lines at once: the next line starts while one is being spoken  (53 checks failed)
+           demo, spoken: what actually comes out of the speaker in the first 40 s, and when  got ["0.0 Their snake two, open lane on you. Move to dorito one.","10.0 Their snake two, shooting at y
+CAUGHT  6. a danger line does not cut in  (13 checks failed)
+           demo, spoken: what actually comes out of the speaker in the first 40 s, and when  got ["0.0 Their snake two, open lane on you. Move to dorito one.","10.0 Their snake two, shooting at y
+CAUGHT  7. a line that was cut by danger never comes back  (3 checks failed)
+           queue: ...and the event line is said again, whole, afterwards  got ["Their snake two, open lane on you. Move to dorito one."]  wanted ["Their snake two, open lane on you. Move to dorit
+CAUGHT  8. the queue is first come, first served: danger and IGL lines wait behind the announcer  (12 checks failed)
+           queue: danger, then IGL, then events in the order they came, then hype  got ["Hype line.","Event line.","Second event.","I G L line.","I G L line.","I G L line.","I G L line.","I G L l
+CAUGHT  9. the same key is repeated at once  (5 checks failed)
+           queue: the voice is asked for rate 0.95, pitch 1, volume 1 (and the rules are a 350 ms gap and 8 s for the same key)  got [0.95,1,1,350,0]  wanted [0.95,1,1,350,8000]
+CAUGHT 10. stale lines are still spoken  (8 checks failed)
+           queue: a line that is stale when its turn comes is dropped (1 s of life behind a 4 s line); a line with 8 s is said  got ["Their snake two, open lane on you. Move to dorito one.","Thei
+CAUGHT 11. hype is spoken although a tactical line came in between  (5 checks failed)
+           queue: danger, then IGL, then events in the order they came, then hype  got ["Danger line.","I G L line.","Event line.","Second event.","Hype line."]  wanted ["Danger line.","I G L lin
+CAUGHT 12. an utterance that never ends blocks the queue for ever  (9 checks failed)
+           queue: an utterance that never ends (no "end" from the engine) is cancelled after a time worked out from its length, and the next line is said  got [["This one never ends."],0,0,false]
+CAUGHT 13. a stalled utterance is not cancelled before the next line (two voices at once)  (4 checks failed)
+           queue: an utterance that never ends (no "end" from the engine) is cancelled after a time worked out from its length, and the next line is said  got [["This one never ends.","Next line.
+CAUGHT 14. after speak() throws, the queue stalls  (3 checks failed)
+           queue: speak() throws: that line is dropped, the queue goes on, the error is counted  got [[],1,null]  wanted [["This one is fine."],1,"This one is fine."]
+CAUGHT 15. the late "end" of a line that was cut ends the line that replaced it  (1 check failed)
+           engine: a line that was cut sends its "error" and "end" late: they do not end the danger line that replaced it  got [false,"Move to dorito one.",0]  wanted [true,"Move to dorito one.",
+CAUGHT 16. the voice is fast again (rate 1.15)  (4 checks failed)
+           queue: the voice is asked for rate 0.95, pitch 1, volume 1 (and the rules are a 350 ms gap and 8 s for the same key)  got [1.15,1,1,350,8000]  wanted [0.95,1,1,350,8000]
+CAUGHT 17. everything on the map is announced when the HUD opens  (17 checks failed)
+           first load: the HUD opens in the middle of a busy point (a shot, a sweep, an X, a lost enemy): update(null, state) says nothing  got [{"id":"shot_cover","variant":0,"text":"Their snake
+CAUGHT 18. enemies already unseen when the HUD opens are reported as lost  (7 checks failed)
+           first load: ...once: the next 15 s of the same state add nothing  got [{"id":"enemy_lost","variant":0,"text":"No eyes on their M T. Thirty seconds. Assume still there.","show":"NO EYES
+CAUGHT 19. a room with no spotter is announced as "spotter gone" on opening  (1 check failed)
+           first load: a room with no spotter is not announced as "spotter gone"  got [{"id":"spotter_gone","variant":0,"text":"Spotter is off. Call what you see.","show":"NO SPOTTER","pri":1,"ke
+CAUGHT 20. numbers are spoken as digits  (52 checks failed)
+           library: numbers are spoken as words  got ["0","1","2","5","10","11","15","20","21","45","50","99","100","120"]  wanted ["zero","one","two","five","ten","eleven","fifteen","twenty","tw
+CAUGHT 21. lens text is not cut to 28 characters  (4 checks failed)
+           library: lens text is upper case and at most 28 characters  got ["OPEN LANE · THEIR S50|21","OPEN LANE · BIG BRICK 12|24","NO EYES · ABCDEFGHIJ 12 · 20 S|30","LINK BACK|9"]  wanted ["O
+CAUGHT 22. more than two lines for one update  (3 checks failed)
+           limit: an open lane, an elimination, a new enemy and a sweep in one message: two lines, danger first  got [["Their snake two, open lane on you. Move to dorito one.","Enemy down in the 
+CAUGHT 23. the same wording can come twice in a row  (38 checks failed)
+           demo: the 32 s demo of hud.html, two loops and a bit, frame by frame: exactly these lines, in this order  got ["0.1 lane_cover: Their snake two, open lane on you. Move to dorito one.",
+CAUGHT 24. an elimination call does not carry the new count  (26 checks failed)
+           first load: the first real change after loading is announced  got ["Enemy down on the dorito side.","Good hit. Keep the pressure on."]  wanted ["Enemy down on the dorito side. That lea
+CAUGHT 25. a change of the lead is not said (always "N left")  (10 checks failed)
+           game 1: enemy out, 5 on 4: the call carries the new numbers, then hype  got ["Enemy down on the dorito side. That leaves four.","Good hit. Keep the pressure on."]  wanted ["Enemy down 
+CAUGHT 26. streak hype for any two eliminations, however far apart  (7 checks failed)
+           game 1: enemy out, 2 on 2 (40 s after the last one: no streak)  got ["They lost one. Even now, two on two.","Three in a row! Their line is thin."]  wanted ["They lost one. Even now, tw
+CAUGHT 27. hype when a teammate goes out  (12 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["hype_last_alive#1","hype_last_alive#2","hype_last_alive#3","hype_last_alive#4","hype_last_alive#5"]
+CAUGHT 28. "no eyes" is said again and again  (11 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["enemy_found#1","enemy_found#2"]
+CAUGHT 29. "no eyes" is said while a danger line is waiting  (2 checks failed)
+           demo, late lanes: what update() offered to the queue (the fifty line is offered, "no eyes" is held back)  got ["lane_cover","shot","cover_go","enemy_fifty","lane_cover","enemy_lost","u
+CAUGHT 30. an enemy your team has pinned is reported as lost  (1 check failed)
+           lost: an enemy your team has pinned is not reported as lost (20 s), only after the pin  got [["No eyes on their dorito one. Twenty seconds. Assume still there."],[]]  wanted [[],["No e
+CAUGHT 31. "link lost" is said on every frame while the link is down  (3 checks failed)
+           link: ...and not again while it stays down for 30 s  got ["No signal. Map is off. Play what you see.","Link lost. Map is off. Play what you see.","No signal. Map is off. Play what you 
+CAUGHT 32. what changed while the link was down is announced as if it just happened  (2 checks failed)
+           link: back: said once, with the count; what changed meanwhile (an elimination, a new enemy) is not announced as if it just happened  got ["Link is back, four on two.","Enemy down on th
+CAUGHT 33. a mark older than 10 s is announced as an enemy seen now  (5 checks failed)
+           game 1: enemy out, 2 on 1: nobody has seen the last one  got ["One enemy down. That leaves one.","Their home, their last one. Close it out."]  wanted ["One enemy down. That leaves one.
+CAUGHT 34. your own callout is told back to you as "enemy seen"  (4 checks failed)
+           sweep: with every bunker name of 4 fields (the template field, a field with odd names, maui (fields.js), sunol (fields.js)), measured or not, and every count 0 to 10, every line is say
+CAUGHT 35. an open lane is called again every time the alarm flickers  (18 checks failed)
+           first load: ...once: the next 15 s of the same state add nothing  got [{"id":"lane_cover","variant":1,"text":"Their snake two, open lane on you. Get to dorito one.","show":"OPEN LANE ·
+CAUGHT 36. "lane closed" is said when a mark just gets old  (14 checks failed)
+           demo: the 32 s demo of hud.html, two loops and a bit, frame by frame: exactly these lines, in this order  got ["0.1 lane_cover: Their snake two, open lane on you. Move to dorito one.",
+CAUGHT 37. a shot and the lane of the same enemy give two danger lines  (6 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["cover_go#1","cover_go#2","cover_go_map#1","cover_go_map#2"]
+CAUGHT 38. a heard-only enemy is stated as a fact ("open lane on you")  (4 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["lane_heard_cover#1","lane_heard_cover#2","lane_heard_cover_map#1","lane_heard_cover_map#2","lane_hea
+CAUGHT 39. a new mark id at a bunker that already held an enemy is announced as a new enemy  (7 checks failed)
+           moves: a new id where an enemy already was (the camera lost and found him): nothing  got ["Their dorito corner, enemy seen."]  wanted []
+CAUGHT 40. pickVoice accepts joke and whisper voices  (2 checks failed)
+           pickVoice: only joke and whisper voices: null  got Whisper  wanted null
+CAUGHT 41. pickVoice ignores the known good voices  (4 checks failed)
+           pickVoice: every voice named in the brief ranks above a plain en-US voice  got ["Plain Voice","Plain Voice","Plain Voice","Plain Voice","Plain Voice","Plain Voice","Plain Voice","Plain
+CAUGHT 42. pickVoice accepts voices that are not English  (1 check failed)
+           pickVoice: only voices that are not English: null (the engine then picks its own English default)  got Google Deutsch  wanted null
+CAUGHT 43. voices that arrive late are never used  (2 checks failed)
+           engine: the voices arrive later (voiceschanged): the next line uses the picked voice  got undefined  wanted Samantha
+CAUGHT 44. the voice is not woken when the page comes back  (1 check failed)
+           engine: the page was hidden and is back: the engine is resumed and the dead line is let go at once  got [false,true,2]  wanted [true,false,1]
+CAUGHT 45. an engine that goes idle without saying "end" is waited for until the long time-out  (1 check failed)
+           engine: "end" never fires but the engine has gone idle: the line is taken as over and the next one is said  got [["The end never comes."],0]  wanted [["The end never comes.","Next."],0
+CAUGHT 46. an enemy in YOUR half is named as if it were in theirs  (1 check failed)
+           moves: into YOUR half: the name says so  got ["Dorito three, enemy pushed up."]  wanted ["Your dorito three, enemy pushed up."]
+CAUGHT 47. "point is live" is said about a point that started long ago  (5 checks failed)
+           demo: the 32 s demo of hud.html, two loops and a bit, frame by frame: exactly these lines, in this order  got ["0.1 lane_cover: Their snake two, open lane on you. Move to dorito one.",
+CAUGHT 48. "you lost the side" is said without knowing where the other teammates are  (4 checks failed)
+           game 1: teammate out, 4 on 3: no hype for that  got ["One teammate down. Your snake side is open. Still up, four on three."]  wanted ["One teammate down on the snake side. Still up, fo
+CAUGHT 49. "Jarvis, repeat" is blocked by the 8 s rule  (2 checks failed)
+           queue: "Jarvis, repeat": v.repeat() says it again although 8 s have not passed (v.say(v.last) does the same)  got [false,1,true,2]  wanted [true,2,true,3]
+CAUGHT 50. a danger line cuts into another danger line  (5 checks failed)
+           demo, spoken: what actually comes out of the speaker in the first 40 s, and when  got ["0.0 Their snake two, open lane on you. Move to dorito one.","10.0 Their snake two, shooting at y
+CAUGHT 51. an IGL line cuts into an event line  (4 checks failed)
+           queue: an IGL line does not cut into an event line: it waits its turn  got [["Lane closed. No known lane on you.","Enemy down on the snake side. That leaves two."],1]  wanted [["Enemy 
+CAUGHT 52. news about a bunker is not held for the lanes: it starts, and the danger line then has to cut it  (9 checks failed)
+           queue: a line that is held (news about a bunker waits 400 ms for the lanes) does not hold up the line behind it  got [["Their snake one, enemy seen.","Sweep. One seen."],10,true]  want
+CAUGHT 53. a danger line does not replace the waiting news about the same bunker (the bunker is named twice)  (2 checks failed)
+           queue: a danger line that names a bunker replaces the news about that bunker that was still waiting; news about another bunker stays  got ["Their snake fifty, open lane on you. Move to
+CAUGHT 54. a "no eyes" line that stopped being true while it waited is still spoken  (2 checks failed)
+           queue: a "no eyes" line still waiting when that enemy is seen again is taken back, not spoken late  got [["enemy_lost","enemy_found"],1,-1]  wanted [["enemy_lost"],1,-1]
+CAUGHT 55. "no eyes" does not wait for the lanes after a move (it can go out just before the danger line)  (2 checks failed)
+           demo: the 32 s demo of hud.html, two loops and a bit, frame by frame: exactly these lines, in this order  got ["0.1 lane_cover: Their snake two, open lane on you. Move to dorito one.",
+CAUGHT 56. after an elimination, lines about that bunker that were still waiting are spoken anyway  (1 check failed)
+           queue: news about a bunker still waiting when the enemy there goes out is taken back  got [["enemy_seen held 400","enemy_down","hype_kill"],["Enemy down on the snake side. That leaves 
+CAUGHT 57. an engine that refuses the picked voice makes every line fail  (1 check failed)
+           engine: an utterance that will not take the picked voice: the line is spoken with the engine's own voice, and so are the next ones  got [[],{"name":"Samantha","lang":"en-US","localServ
+CAUGHT 58. several enemies unseen at the same moment are not put in one line (the others are never asked about)  (2 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["enemies_lost#1","enemies_lost#2"]
+CAUGHT 59. "seen again" is said long after the question  (1 check failed)
+           lost: an enemy marked again long after the question is not announced (the map shows it)  got ["Their snake one, eyes on again."]  wanted []
+CAUGHT 60. "enemy seen" lines that are waiting are not put together (the late ones go stale and are dropped)  (4 checks failed)
+           queue: five enemies marked a second apart: the first is named, those that had to wait are said together by side, nobody is left out  got ["Their snake one, enemy seen.","Their dorito o
+CAUGHT 61. "no eyes" lines come as fast as every 2 s  (4 checks failed)
+           danger: a shot report that arrives 4 s old is not called as happening now  got ["Their snake two, seen again."]  wanted []
+CAUGHT 62. he can hear the same wording twice running when the one in between was dropped  (4 checks failed)
+           queue: five enemies marked a second apart: the first is named, those that had to wait are said together by side, nobody is left out  got ["Their snake one, enemy seen.","Three enemies 
+CAUGHT 63. every return from a hidden page says "link lost" and then "link is back"  (3 checks failed)
+           link: back from a hidden page the link gets 3 s to return: no "link lost" for the stale moment...  got ["Link lost. Map is off. Play what you see."]  wanted []
+CAUGHT 64. a point start re-timed by the server (a few ms later in the next message) is taken for a new point: the news in that message is lost  (2 checks failed)
+           jitter: every message re-timed by up to 0.4 s, as the server does: the same lines (no second "point is live", shot or sweep; no false "seen again")  got ["Point is live, five on five."
+CAUGHT 65. a shot re-timed by the server is called again with every message  (2 checks failed)
+           jitter: every message re-timed by up to 0.4 s, as the server does: the same lines (no second "point is live", shot or sweep; no false "seen again")  got ["Point is live, five on five."
+CAUGHT 66. a sweep re-timed by the server is announced again with every message  (2 checks failed)
+           jitter: every message re-timed by up to 0.4 s, as the server does: the same lines (no second "point is live", shot or sweep; no false "seen again")  got ["Point is live, five on five."
+CAUGHT 67. lines about the old point are still spoken after the board is cleared for a new point  (1 check failed)
+           queue: lines of the old point still waiting when a new point is set up are taken back  got [["enemy_lost"],2]  wanted [["enemy_lost"],1]
+CAUGHT 68. update() throws on a state it cannot read  (3 checks failed)
+           load: with no engine and no arguments at all nothing throws  got TypeError: Cannot read properties of null (reading 'now')  wanted ["Hello.",[],[]]
+CAUGHT 69. self-echo: the count after an elimination is said the way a player shouts it ("Two left.")  (12 checks failed)
+           first load: the first real change after loading is announced  got ["Enemy down on the dorito side. Two left.","Good hit. Keep the pressure on."]  wanted ["Enemy down on the dorito side
+CAUGHT 70. self-echo: the place stands alone as a sentence ("Their snake two. Shooting at you.")  (8 checks failed)
+           library: no wording leaves a place or a bunker alone as a sentence or after a comma ("Their snake two.", "Cover, dorito one.")  ["shot: {enemy}. Shooting at you.","shot: {enemy}. Firin
+CAUGHT 71. self-echo: an elimination nobody marked uses the "where" wordings without a place ("Enemy down.")  (9 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["enemy_counted#1","enemy_counted#2"]
+CAUGHT 72. self-echo: the bunker to take is left alone after a comma ("Cover, dorito one.")  (5 checks failed)
+           library: no wording leaves a place or a bunker alone as a sentence or after a comma ("Their snake two.", "Cover, dorito one.")  ["cover_go: Cover, {cover}."]
+CAUGHT 73. self-echo: the head count of a new point is a sentence of its own ("Five on five.")  (3 checks failed)
+           game 1: the spotter starts the clock  got ["Point is live. Five on five."]  wanted ["Point is live, five on five."]
+CAUGHT 74. an empty slot after a comma leaves ",." in the text ("Link is back,.")  (2 checks failed)
+           fuzz: ...and every line it returned was well formed  [["bad spacing or doubled punctuation",{"id":"link_back","variant":1,"text":"Signal is back,.","show":"LINK BACK","pri":1,"key":"li
+CAUGHT 75. a map never measured is spoken as if it were measured (mapped: false ignored)  (4 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["shot_cover_map#1","shot_cover_map#2","lane_cover_map#1","lane_cover_map#2","lane_open_map#1","lane_o
+CAUGHT 76. a map nobody said anything about is hedged as if never measured (mapped undefined)  (24 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["shot_cover#1","shot_cover#2","lane_cover#1","lane_cover#2","lane_open#1","lane_open#2","lane_heard_c
+CAUGHT 77. "lane closed" is said as certain on a map never measured  (3 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["lane_clear_map#1","lane_clear_map#2"]
+CAUGHT 78. the bunker to take after a shot is said as certain on a map never measured  (3 checks failed)
+           sweep: update() can reach every line and every wording of the library (49 lines)  ["cover_go_map#1","cover_go_map#2"]
+CAUGHT 79. lens text keeps any character (".", ",", "!", lower-case accents)  (2 checks failed)
+           lens: text handed to say() is made fit for the lens: upper case, other characters become spaces, at most 28  got ["ENEMY! S50, (DORITO) 2/3 OK.|28","INCOMING · THEIR S50 +1|23","IT'S 3
+CAUGHT 80. a teammate down: the side is never said  (6 checks failed)
+           game 1: teammate out, 4 on 3: no hype for that  got ["One teammate down. Still up, four on three."]  wanted ["One teammate down on the snake side. Still up, four on three."]
+CAUGHT 81. "no eyes": the age is never said  (15 checks failed)
+           demo: the 32 s demo of hud.html, two loops and a bit, frame by frame: exactly these lines, in this order  got ["0.1 lane_cover: Their snake two, open lane on you. Move to dorito one.",
+CAUGHT 82. lens: a streak shows 4 words ("3 IN A ROW"), over the user's 3-word rule  (2 checks failed)
+           library: every lens text is at most 3 words (a place or a count is one word, "·" is not a word)  ["hype_run: {N} IN A ROW"]
+CAUGHT 83. lens: an enemy in the open shows as two chunks ("OPEN LANE · OPEN · SNAKE SIDE")  (1 check failed)
+           lens: every lens text of every line the sweep made (15229) is at most 3 words: a place or a count is one word, "·" is not a word  [["the template field","enemy_seen","ENEMY · OPEN · SN
+CAUGHT 84. the same key waiting twice: the older wording keeps its place and the newer one is lost  (3 checks failed)
+           queue: the same key waiting twice is said once, in its newer wording, and keeps its place in the line  got ["First wording.","Other news."]  wanted ["Second wording.","Other news."]
+PLANTED BUGS CAUGHT: 84 of 84
+exit 0

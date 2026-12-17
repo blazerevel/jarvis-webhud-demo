@@ -1,0 +1,31 @@
+CAUGHT  11. marks are kept for 20 s  [marks]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  15. teammates are arrows again  [facing]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  45. a called mark has an unbroken outline (it looks like a last-seen mark)  [called]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  49. enemy marks big again (v0.5: small, like a UAV dot)  [marks]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  72. a mark fades over its last second again (drawn fainter frame by frame, and the lens does not know to draw it again)  [perf]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  107. item 1 (v0.5): the enemy back in orange, not red  [look]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  125. item 6: heard marks 3 px again  [look]
+CAUGHT  126. item 6: an X in the team's colour again (an orange X looks like a live enemy)  [look]
+PLANTED BUGS CAUGHT: 2 of 2
+CAUGHT  137. players at one bunker drawn on top of each other (nothing keeps marks apart)  [crowd]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  143. a heard enemy taken for the smaller seen-enemy shape when marks are kept apart  [crowd]
+PLANTED BUGS CAUGHT: 1 of 1
+CAUGHT  147. a ghost is counted as live on its side (SNAKE / DORITO)  [v05]
+CAUGHT  148. ghosts are not capped by the players they have left  [v05]
+MISSED  149. ghosts last 60 s  [v05]
+CAUGHT  150. ghosts all at one opacity (no steps: no way to tell how old)  [v05]
+CAUGHT  151. a ghost drawn like a live mark (solid, full strength)  [v05]
+CAUGHT  152. players at one bunker drawn full size (no stack step)  [v05]
+CAUGHT  153. the sight cone filled in  [v05]
+CAUGHT  154. the lane tone on every step while the lane is open  [v05]
+CAUGHT  155. the map never goes quiet  [v05]
+PLANTED BUGS CAUGHT: 8 of 9
+149 re-run after the test fix:
+CAUGHT  149. ghosts last 60 s  [v05]

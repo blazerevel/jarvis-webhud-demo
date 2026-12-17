@@ -37,7 +37,9 @@ b{color:var(--text)}
 
   <a class="btn primary" id="add" href="#">Add the HUD to my glasses</a>
   <a class="btn" id="try" href="hud">Try the HUD in this browser</a>
-  <p>On the glasses you pick the field. That is the only tap: after it, you talk. Each field shows <b>SNAKE</b> on the side the snake is on as you stand on your base; if it is on the other side, swipe left or right on the field before you tap. It is remembered for each field.</p>
+  <p>On the glasses you pick the field. That is the only tap: after it, you talk. The field you pick shows <b>‹ SNAKE LEFT ›</b>: the side the snake is on as you stand on your base. If it is on your right, swipe right before you tap. It is remembered for each field.</p>
+  <p>On your phone the same page is a remote: hold <b>HOLD TO TALK</b> to say a callout, or type it; between points <b>SWITCH SIDES</b> and <b>NEW POINT</b>. The glasses listen hands-free.</p>
+  <a class="btn" id="hf" href="hud?handsfree=1">Phone listens hands-free<small>only if the glasses cannot hear you: keep it in a pocket</small></a>
 
   <h2>For your spotter</h2>
   <p>A friend on the sideline opens this page on their phone and taps the field you are playing. What they mark shows up on your lens.</p>
@@ -61,10 +63,10 @@ b{color:var(--text)}
     <dt>"Jarvis, quiet"</dt><dd>he stops talking by himself ("Jarvis, full" brings him back)</dd>
   </dl>
   <p>If the lens says <b>NO MIC</b>, Jarvis cannot hear you: go back and allow the microphone before the point starts.</p>
-  <p>The HUD open on the glasses and on your phone at the same time: one of them listens and talks, the other only shows the map. Typing on the phone always works.</p>
+  <p>The HUD open on the glasses and on your phone at the same time: one of them listens and talks, the other only shows the map. Holding TALK or typing on the phone always works.</p>
 
   <h2>Glasses check</h2>
-  <p>Run this first, on the glasses. One line at a time it tries what the HUD needs: the voice, the microphone, voice commands, the camera, the compass and GPS, and it shows which keys the band sends.</p>
+  <p>Run this first, on the glasses. Seven lines, one tap each, and every result starts with PASS or FAIL: 1 the voice, 2 the microphone, 3 voice commands, 4 the camera, 5 the compass, 6 GPS, and 7 a one-minute hands-free listen. It also shows which keys the band sends.</p>
   <a class="btn" id="chk" href="#">Add the glasses check to my glasses</a>
   <a class="btn" id="chkHere" href="check.html">Glasses check</a>
 
@@ -114,6 +116,7 @@ b{color:var(--text)}
   document.getElementById('cam').href = 'fb-viewapp://web_app_deep_link?appName=' + encodeURIComponent('Camera Test') + '&appUrl=' + encodeURIComponent(location.origin + '/camtest.html');
   document.getElementById('chk').href = 'fb-viewapp://web_app_deep_link?appName=' + encodeURIComponent('Glasses Check') + '&appUrl=' + encodeURIComponent(location.origin + '/check.html');
   if (own) document.getElementById('walk').href = 'walk.html?room=' + encodeURIComponent(own);
+  if (own) document.getElementById('hf').href = 'hud?handsfree=1&room=' + encodeURIComponent(own);
   fields.forEach(function (f) {
     button('spot', 'spotter?room=' + roomOf(f), 'Spotter · ' + nice(f.name));
     button('edit', 'editor?room=' + roomOf(f), 'Map · ' + nice(f.name), f.mapped ? 'measured' : 'not measured yet');

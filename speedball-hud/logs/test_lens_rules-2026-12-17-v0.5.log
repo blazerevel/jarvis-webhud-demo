@@ -1,0 +1,402 @@
+PASS  code: the type scale has no size under 20  [20, 24, 28, 30, 38, 44]
+PASS  code: every word is drawn in a size from the type scale (22 places)
+PASS  code: one place sets the font, always bold (700)  ['fontOf(size)']
+PASS  code: text reaches the canvas in two places only (words, and the clock digits)  2
+PASS  code: the only arrow on the lens is your own marker (the ring view's, and the full field's when a compass reads)  ['chevron(PX, PY - 2, 0, 18, C.me, C.team);                 // heading-up: the arrow is you, facing up', 'if (!noCompass) chevron(mx, my, headQ, 20, C.me, null, 6);']
+PASS  code: no gradient, no glow, no facing field
+PASS  code: no touch or pointer gesture is wired to the lens: the only pointer handlers are on the phone's HOLD TO TALK button (no touch handlers at all)  [('talk', 'pointerdown'), ('talk', 'pointerup'), ('talk', 'pointercancel'), ('talk', 'lostpointercapture')]
+PASS  code: nothing is saved but the compass sign, the last field, the side of each field and the last map of each room (no saved view)  ['shud.field', 'shud.layout.', 'shud.side.', 'shud.sign']
+PASS  code: every picture (the map, NO SIGNAL, HUD ERROR) is drawn through the 520 x 520 window inside the margin; the one call that only settles the picture (a key, no ink) draws nothing  ['t, wall, false', 't, wall, true', 'lastT, lastWall, false']
+PASS  code: every lens message the page writes is three words or fewer (a bunker name is one word, "·" is none), the status included: one problem at a time  65
+PASS  code: nothing is drawn over a player mark but a more important mark: the shooter's ring, the age tags (with their black boxes) and your own marker come first, then the marks  (140638, 141220, 143305, [142099, 142895, 142802])
+PASS  code (item 1): the palette, one meaning each: the whole map #6E9DAA, enemy marks #FF6152 and their words #FF8A7D, team cyan, you white, warnings amber, quiet words #8FB7C2  
+    line: '#6E9DAA', bunker: '#6E9DAA', ring: '#6E9DAA',
+    team: '#00D8FF', teamText: '#7FE7FF', enemy: '#FF6152', enemyText: '#FF8A7D',
+    me: '#FFFFFF', warn: '#FFC400', label: '#8FB7C2', text: '#E8F7FA'
+  
+PASS  code (item 9): nothing eases, fades or cross-fades any more, and nothing is redrawn on a timer: the lens is drawn when the key of what it shows changes
+PASS  code: the "no compass" check of a Start is cancelled by the next Start and by Back
+PASS  start screen: exactly MAUI, SUNOL and a smaller DEMO; the focused field is the big card (130 px), the other 84 px, DEMO 54 px and narrower  [['go-maui', 'MAUIS', 130, 476], ['go-sunol', 'SUNOL', 84, 476], ['goDemo', 'DEMO', 54, 230]]
+PASS  start screen: no voice or compass buttons, no key hints but the one TAP TO START line  JARVIS
+MAUI
+SNAKE LEFT
+SUNOL
+DEMO
+
+TAP TO START
+PASS  start screen: every line bold and 20 px or larger  []
+PASS  start screen: inside the 40 px margin  []
+PASS  start screen, as drawn: nothing lit in the margin, no filled areas (largest solid block 10 px)  {'margin': 0, 'total': 17656, 'big': 10}
+PASS  start screen (item 7): every line three words or fewer (6 lines), JARVIS 30 px and no "SPEEDBALL HUD", no subtitles, no corner words  ['JARVIS', 'MAUI', 'SNAKE LEFT', 'SUNOL', 'DEMO', 'TAP TO START']
+PASS  start screen (item 7): the focused field: a 4 px #00D8FF edge, its name 46 px white, and one line ‹ SNAKE LEFT › (20 px #7FE7FF, the two chevrons drawn 4 px); the other field: a 3 px #6E9DAA edge, its name 36 px #B9D3DA, no side line; DEMO the same quiet edge  {'maui': ['rgb(0, 216, 255)', '4px', '46px', 'rgb(255, 255, 255)'], 'sunol': ['rgb(110, 157, 170)', '3px', '36px', 'rgb(185, 211, 218)'], 'demo': ['rgb(110, 157, 170)', '3px', 'rgb(185, 211, 218)', '24px'], 'side': ['SNAKE LEFT', 
+PASS  start screen (item 7): at the bottom one line TAP TO START (20 px #8FB7C2); a measured field (MAUI here) has no note  (['', 'rgb(143, 183, 194)', '20px'], ['TAP TO START', 'rgb(143, 183, 194)', '20px'])
+PASS  start screen in sun (item 7): every option still shows: the quiet card edges add 30% and 30% of full white (v0.4: 8%), the option names 62% and 62%  {'sunolEdge': [110, 157, 170], 'demoEdge': [110, 157, 170], 'sunolName': [185, 211, 218], 'demoName': [185, 211, 218]}
+PASS  start screen: the first field is focused; up and down move the focus and stop at the ends  ['go-maui', 'go-sunol', 'goDemo', 'goDemo', 'go-sunol', 'go-maui', 'go-maui', 'go-sunol']
+PASS  start screen: a swipe right on a field says the snake is on your right (‹ SNAKE RIGHT ›, remembered), a swipe left puts it back; the focus stays  ([['go-maui', 'SNAKE LEFT', None], ['go-sunol', 'SNAKE LEFT', None]], [['go-maui', 'SNAKE LEFT', None], ['go-sunol', 'SNAKE RIGHT', 'R']], [['go-maui', 'SNAKE LEFT', None], ['go-sunol', 'SNAKE LEFT', 'L']], 'go-sunol', 'go-sunol')
+PASS  start screen: a field that is not measured says MAP NOT MEASURED in amber under DEMO; a measured one says nothing  (['MAP NOT MEASURED', 'note warn', 'rgb(255, 196, 0)'], ['', 'note'])
+PASS  start screen: the focus on DEMO moves nothing (the field last focused stays the big card) and the note says A SCRIPTED GAME  ('{"x":185,"y":358,"width":230,"height":54,"top":358,"right":415,"bottom":412,"left":185}', ['goDemo', '{"x":185,"y":358,"width":230,"height":54,"top":358,"right":415,"bottom":412,"left":185}', 84, 'A SCRIPTED GAME'])
+PASS  start screen: a mouse click on DEMO while MAUI is focused starts the demo (the focus moving to DEMO does not move it from under the pointer)  ['hud', 'demo']
+PASS  Enter picks the focused field: live map, room named after the field, the field's own layout  ['hud', 'live', 'sunol', 'sunol', 'full', 'Sunol (stand-in)']
+PASS  the system Back action returns to the start screen, the field just used focused  ['start', 'go-sunol', 'none']
+PASS  next visit: the last field used is focused, so one tap starts it  ('go-sunol', ['hud', 'sunol'])
+PASS  focus lost: a tap still starts the last field used  ['hud', 'sunol']
+PASS  ?room= in the address wins over the field's own room  ['t4own', 'maui']
+PASS  no team server on this link: the start screen says NO TEAM SERVER (the field stays focused)  ['NO TEAM SERVER', 'go-maui']
+PASS  map up: no key of the band changes anything (11 keys; the picture stays the same to the pixel)  ["full",null,0,"hud",null,"OPEN LANE · THEIR S2",null,[["e2","now"],["e1","now"]],[["t2","now"],["t1","now"]]]
+PASS  map up: no tap, swipe, click or wheel on the lens changes anything (touch, mouse and pen)  ["full",null,0,"hud",null,"OPEN LANE · THEIR S2",null,[["e2","now"],["e1","now"]],[["t2","now"],["t1","now"]]]
+PASS  map up: the band's keys are swallowed, so the browser does nothing with them either  [True, True, True, True, True, True]
+PASS  map up: the system Back action is the way out
+PASS  phone: taps and swipes on the lens do nothing (its controls are in the bar under the lens)  (['full', None, 0, 'hud', None], ['full', None, 0, 'hud', None], 'OPEN LANE · THEIR S2')
+PASS  demo, full field, 128 moments: nothing lit in the 40 px margin (128 paints)
+PASS  demo, full field, 128 moments: every word 20 px or larger  sizes [20, 24, 28, 30, 38]
+PASS  demo, full field, 128 moments: words inside the margin
+PASS  demo, full field, 128 moments: no word on top of another
+PASS  demo, full field, 128 moments: no filled areas (largest solid block 13 px, limit 20; 6.1% of the lens lit)
+PASS  demo, full field, 128 moments: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  demo, full field, 128 moments: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  demo: every kind of message came up  ['OPEN LANE · THEIR S#', 'INCOMING · THEIR S#', 'OPEN LANE · THEIR S##', 'UAV #:##', '# LEFT']
+PASS  demo: every message on the lens is three words or fewer (a bunker name is one word)  ['OPEN LANE · THEIR S#', 'INCOMING · THEIR S#', 'OPEN LANE · THEIR S##', 'UAV #:##', '# LEFT']
+PASS  the map is the full field; with no compass reading your own marker claims no direction  (['full'], ['nocompass'])
+PASS  your marker with no compass, as drawn: a white dot inside an amber dashed ring (the same from every side: it claims no direction)  (True, {'centre': True, 'gaps': 8, 'on': 0.6319444444444444}, 39, {'centre': True, 'gaps': 0, 'on': 0})
+PASS  demo, frames caught in the middle of an animation: nothing lit in the 40 px margin (24 paints)
+PASS  demo, frames caught in the middle of an animation: every word 20 px or larger  sizes [20, 24, 28, 30, 38]
+PASS  demo, frames caught in the middle of an animation: words inside the margin
+PASS  demo, frames caught in the middle of an animation: no word on top of another
+PASS  demo, frames caught in the middle of an animation: no filled areas (largest solid block 13 px, limit 20; 5.7% of the lens lit)
+PASS  demo, frames caught in the middle of an animation: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  demo, frames caught in the middle of an animation: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  a ring view saved by an older version is ignored: full field, no compass step  ['full', 'nocompass', None, False]
+PASS  ?view=ring in the address opens the ring view (your marker is the arrow there)  ['tac', 'arrow']
+PASS  ring view, demo, 13 moments x 120 headings: nothing lit in the 40 px margin (1560 paints)
+PASS  ring view, demo, 13 moments x 120 headings: every word 20 px or larger  sizes [20, 24, 28, 38]
+PASS  ring view, demo, 13 moments x 120 headings: words inside the margin
+PASS  ring view, demo, 13 moments x 120 headings: no word on top of another
+PASS  ring view, demo, 13 moments x 120 headings: no filled areas (largest solid block 14 px, limit 20; 6.9% of the lens lit)
+PASS  ring view, demo, 13 moments x 120 headings: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  ring view, demo, 13 moments x 120 headings: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  ring view, demo: every kind of message came up  ['OPEN LANE · THEIR S#', 'INCOMING · THEIR S#', 'OPEN LANE · THEIR S##', 'UAV #:##', '# LEFT']
+PASS  ring view, quiet moment: all four side labels are on the ring at 360 of 360 headings (a label gives way only to another word)
+PASS  bunker picker (ring view): nothing lit in the 40 px margin (3 paints)
+PASS  bunker picker (ring view): every word 20 px or larger  sizes [20, 24, 38]
+PASS  bunker picker (ring view): words inside the margin
+PASS  bunker picker (ring view): no word on top of another
+PASS  bunker picker (ring view): no filled areas (largest solid block 14 px, limit 20; 5.3% of the lens lit)
+PASS  bunker picker (ring view): at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  bunker picker (ring view): no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  bunker picker (ring view): names the bunker and how to set it  14
+PASS  bunker picker (ring view): confirms with YOU · name  YOU · D3
+PASS  drawn text as the browser saw it: all bold, all 20 px or larger  [(20, 'bold'), (24, 'bold'), (28, 'bold'), (30, 'bold'), (38, 'bold'), (44, 'bold')]
+PASS  phone (390 x 844): the whole lens is shrunk to the width of the screen, at the top  [0, 0, 390, 390, 390, 844]
+PASS  phone (item 10): the controls sit right under the lens, as wide as it, filling the screen below it; on 390 x 844 all of them fit without scrolling  ([0, 390, 390, 454], [454, 454])
+PASS  phone turned sideways: still the whole lens, centred, and no bar  [227, 0, 390, 390, 844, 390, False]
+PASS  phone, lens drawn at full size inside: nothing lit in the 40 px margin (12 paints)
+PASS  phone, lens drawn at full size inside: every word 20 px or larger  sizes [20, 24, 28, 30, 38]
+PASS  phone, lens drawn at full size inside: words inside the margin
+PASS  phone, lens drawn at full size inside: no word on top of another
+PASS  phone, lens drawn at full size inside: no filled areas (largest solid block 13 px, limit 20; 6.0% of the lens lit)
+PASS  phone, lens drawn at full size inside: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  phone, lens drawn at full size inside: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  lens-size screen (600 x 600): nothing is scaled and there is no bar  ['', 'none']
+PASS  the phone controls appear only when the screen is at least 150 px taller than the lens (10 screen sizes; never at 600 x 600)  []
+PASS  controls on the start screen: nothing to type into or hold yet (HOLD TO TALK says pick a field first); the box reads "Type a callout…"  [True, True, True, 'Type a callout…', 'pick a field first']
+PASS  phone controls (item 10): a strip of chips at 16 px bold, 36 px tall, 2 px edges: who has Jarvis's voice (VOICE · PHONE), the link (DEMO: no link) and the microphone (MIC OK)  [['VOICE · PHONE', '16px', '700', 36, '2px', 'chip me'], ['DEMO', '16px', '700', 36, '2px', 'chip off'], ['MIC OK', '16px', '700', 36, '2px', 'chip']]
+PASS  phone controls (item 10): one HOLD TO TALK button, full width x 116 px, 26 px bold, a 3 px #00D8FF edge (every word on it 16 px or more); Heard and Jarvis at 16 px; SWITCH SIDES and NEW POINT 56 px; the type box and Send last, 52 px  {'chips': [['VOICE · PHONE', '16px', '700', 36, '2px', 'chip me'], ['DEMO', '16px', '700', 36, '2px', 'chip off'], ['MIC OK', '16px', '700', 36, '2px', 'chip']], 'talk': ['HOLD TO TALK', 'let go to send', '26px', '700', 116, 358, 
+PASS  push to talk (item 10): on the phone the microphone is not listening until the button is held, and the lens does not call that NO MIC  [0, False, {'on': True, 'held': False}, 'DEMO', False]
+PASS  hold to talk: held, the phone listens (LISTENING, MIC ON); what is said is acted on at once; let go, it stops listening (HOLD TO TALK, MIC OK)  ([True, 'on', True, 'LISTENING', 'MIC ON', 'on'], True, 0, 1, 'ENEMY · THEIR D2', [True, 'off', False, False, 'HOLD TO TALK', 'MIC OK'])
+PASS  typing a callout and pressing Enter marks the enemy (same path as the microphone)  ('ENEMY · THEIR S50', ['snake fifty', 'Enemy, their snake fifty.', '', 'full'])
+PASS  the Send button does the same; "Heard" and "Jarvis" each show the last line  ('5 V 5', '5v5', ['jarvis count', ''])
+PASS  typing works while Jarvis is speaking (only the microphone waits for him): marked (Jarvis keeps it) and confirmed  (2, ['call'], 'ENEMY · THEIR D3')
+PASS  junk typed in does nothing on the lens; the controls show it was heard and not acted on  ([9, 5], [9, 5], 'what a lovely day  (no action)')
+PASS  SWITCH SIDES is off during a point (a point is on in the demo); NEW POINT works at any time: the lens says NEW POINT and you are back on your base  ([True, False, 'left'], 'NEW POINT', 'BASE')
+PASS  keys typed in the box go to the box, not to the lens  d2
+PASS  live, between points: the strip says LINK OK; SWITCH SIDES turns the map as a swipe would (SNAKE ON RIGHT, said, kept for the field)  (['LINK OK', False, True], ['right', 'SNAKE ON RIGHT', 'R'])
+PASS  live, 7 enemies and 8 teammates sent: 5 and 4 drawn (a team is five: with you, five blue)  (['e7', 'e1', 'e2', 'e3', 'e4'], ['t3', 't4', 't6', 't5'])
+PASS  live: the shooter is always one of the five, then the freshest  ['e7', 'e1', 'e2', 'e3', 'e4']
+PASS  live: a teammate who is out never pushes out one who is in  ['t3', 't4', 't6', 't5']
+PASS  live, crowded field: nothing lit in the 40 px margin (4 paints)
+PASS  live, crowded field: every word 20 px or larger  sizes [20, 24, 28, 30, 38]
+PASS  live, crowded field: words inside the margin
+PASS  live, crowded field: no word on top of another
+PASS  live, crowded field: no filled areas (largest solid block 13 px, limit 20; 5.6% of the lens lit)
+PASS  live, crowded field: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  live, crowded field: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  ring view, live, crowded field, 72 headings: nothing lit in the 40 px margin (72 paints)
+PASS  ring view, live, crowded field, 72 headings: every word 20 px or larger  sizes [20, 24, 28, 38]
+PASS  ring view, live, crowded field, 72 headings: words inside the margin
+PASS  ring view, live, crowded field, 72 headings: no word on top of another
+PASS  ring view, live, crowded field, 72 headings: no filled areas (largest solid block 14 px, limit 20; 6.8% of the lens lit)
+PASS  ring view, live, crowded field, 72 headings: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  ring view, live, crowded field, 72 headings: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  marks: seen now = solid, last seen = hollow with its age  ([['now', 'now'], ['last', 'last'], ['xnew', 'x']], ['4s', '3s'])
+PASS  marks, as drawn: the solid one is lit through; the hollow one is an unbroken outline around a dark centre  ({'centre': True, 'gaps': 0, 'on': 1}, {'centre': False, 'gaps': 0, 'on': 1})
+PASS  marks: older than 10 s is not drawn  ([['now', 'now'], ['last', 'last'], ['xnew', 'x']], [['mlast', 'last'], ['mnow', 'now']])
+PASS  marks: an X shows for 10 s after the elimination, and never without a time  [['now', 'now'], ['last', 'last'], ['xnew', 'x']]
+PASS  marks: teammates follow the same rule  ([['mlast', 'last'], ['mnow', 'now']], ['4s', '3s'])
+PASS  marks: the side label counts only enemies known now (DORITO 1; the 11 s old one on the snake side is not counted)  (['SNAKE', 'ENEMY', 'DORITO 1'], [])
+PASS  enemy marks (seen now, last seen, called) are small and clear, like a UAV dot: 20 to 32 px across in red, on both fields' scales (colour, not size, tells them from the grey-blue bunkers)  [{'bunker': [32, 32, 'S1'], 'marks': {'now': [22, 22], 'last': [26, 25], 'call': [28, 28]}, 'scale': 2.875}, {'bunker': [37, 37, 'S1'], 'marks': {'now': [22, 22], 'last': [26, 26], 'call': [28, 28]}, 'scale': 3.3230769230769233}]
+PASS  overlapping marks: a live enemy is drawn whole and on top: beside an older and a called mark 5 to 7 ft away; in a cluster of three older ones and their age tags; with you 8 ft away (every lit pixel of it stays)  [(1, 231, ['c', 'o']), (1, 231, ['o2', 'o3', 'o1']), (1, 231, [])]
+PASS  marks: 9 s later the 3 s old sighting and the X have both gone  [['now', 'now']]
+PASS  marks 10 ft apart, with ages: every age is beside its own mark, none sits on a mark or on another age  {'n': 7, 'tags': 6, 'bad': [], 'ink': [188, 168, 165, 305, 288, 294, 231], 'bare': 0}
+PASS  eight marks in one bunch 8 ft apart (closer than players get): every age is still there and no mark is wiped by one  {'n': 8, 'tags': 6, 'bad': [], 'ink': [187, 165, 174, 222, 349, 298, 325, 295], 'bare': 0}
+PASS  called marks: both teams are drawn as "call", with an age from the first frame (0s)  ([['k1', 'now'], ['c1', 'call'], ['s1', 'last']], [['s2', 'last'], ['c2', 'call']], ['3s', '0s', '0s', '3s'])
+PASS  called marks, as drawn: a broken outline (4 gaps) around a dark centre; a last-seen mark has none  ({'centre': False, 'gaps': 4, 'on': 0.6805555555555556}, {'centre': False, 'gaps': 4, 'on': 0.6527777777777778}, {'centre': False, 'gaps': 0, 'on': 1}, {'centre': False, 'gaps': 0, 'on': 1})
+PASS  called marks follow the 10 s rule: still whole at 9.5 s (nothing fades out), gone at 10.2 s  ({'id': 'c1', 'team': 'them', 'kind': 'call', 'x': 213.75, 'y': 217.75, 'x0': 213.75, 'y0': 217.75, 'r': 16, 'a': 1, 's': 1, 'k': 1, 'firing': False, 'tag': '9s', 'tx': 172.001953125, 'ty': 224.75, 'bare': False}, {'e': [['k1', 'n
+PASS  called marks follow the 5 + 4 rule: 6 and 6 called, 5 and 4 drawn  [5, 4, True]
+PASS  a called shooter is still only heard: broken outline with its age, INCOMING on the row, a lane to you  [[['c9', 'call']], 'INCOMING · THEIR S2', '0s', 1]
+PASS  a called mark that is only a guess at a side (approx) says so: a question mark on its age, and it is named as the side, not as a bunker  [[['g1', 'call']], '2s?', 'INCOMING · THEIR SNAKE SIDE']
+PASS  the same mark seen by the spotter afterwards is solid again (the newest source wins)  [['c9', 'now']]
+PASS  teammates carry no facing: two games that differ only in which way teammates face draw the same picture  46174
+PASS  glasses clock -7 s off the server: the shot draws, ages are right, nothing breaks; the shooter's ring blinks on the server's clock (on 0-167 ms, off, on, off, on, off, then on until the shot is over at 3 s)  (0, [], 'INCOMING · THEIR S2', [['e1', 'now'], ['e2', 'last']], ['5s'], [1, 0, 1, 0, 1, 0, 1, 1, 1, -1])
+PASS  glasses clock +7 s off the server: the shot draws, ages are right, nothing breaks; the shooter's ring blinks on the server's clock (on 0-167 ms, off, on, off, on, off, then on until the shot is over at 3 s)  (0, [], 'INCOMING · THEIR S2', [['e1', 'now'], ['e2', 'last']], ['5s'], [1, 0, 1, 0, 1, 0, 1, 1, 1, -1])
+PASS  full field, 600 random and malformed game states: every one paints, no junk text
+PASS  full field, ...and still: nothing in the margin, words 20 px+, at most 5 and 4  (0, 20, 5, 3)
+PASS  full field, ...and the map never runs onto the rows of words above and below it (only the words are lit there)  (0, None)
+PASS  ring view, 600 random and malformed game states: every one paints, no junk text
+PASS  ring view, ...and still: nothing in the margin, words 20 px+, at most 5 and 4  (0, 20, 5, 3)
+PASS  a mark with no position (null, "", [], true) is not drawn and raises nothing  [0, None, None]
+PASS  a bunker name with letters that hang below the line (and any other odd character) lights nothing in the margin, and no word reaches into it  ([0, 'INCOMING · GJPQY, Q', None, 0, 'YOU · GJPQY, Q'], [])
+PASS  a 16,000-letter bunker name does not hold the lens up (2 ms for the frame) and stays on the line  [2, 0, 25, None]
+PASS  a mark that jumps to the end of the number line: no HUD ERROR, nothing in the margin  [0, None, 0]
+PASS  a fault in the middle of a frame: the lens shows HUD ERROR alone, never a half-drawn map  ({'err': 'Error: planted fault', 'roles': ['error', 'error'], 'n': 33}, 0, 0, {'margin': 0, 'worst': None, 'total': 7551, 'big': 8})
+PASS  fault gone: the whole map is back on the next frame  (None, 9072)
+PASS  no spotter yet: no head count; you are on your base (between points: the row says which side the snake is on, the status NO SPOTTER is kept, not drawn)  ({'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'statusNow': 'NO SPOTTER', 'msg': None, 'you': None, 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at': 'BAS
+PASS  spotter sends the game: LIVE, head count 3v2  {'noSignal': False, 'count': '3v2', 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at': 'D2', 'vie
+PASS  spotter silent for 7 s: NO SPOTTER, head count hidden (the map stays)  {'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'statusNow': 'NO SPOTTER', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at':
+PASS  one "still here" from the spotter: LIVE and the head count are back  {'noSignal': False, 'count': '3v2', 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at': 'D2', 'vie
+PASS  link up: map with the enemy on it  {'noSignal': False, 'count': '3v2', 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1', 'now']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO 1'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', '
+PASS  link cut: still the map at 2.0 s, NO SIGNAL by 4.2 s  (False, True)
+PASS  NO SIGNAL shows no map at all: only its sign and its two lines of words  (['nosignal', 'nosignal'], 0, 0, {'margin': 0, 'worst': None, 'total': 6388, 'big': 10})
+PASS  NO SIGNAL: a callout is not marked (and he is told so); still no map  ('No signal. Not marked.', [], ['nosignal', 'nosignal'])
+PASS  link back: the map returns by itself  {'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'statusNow': 'NO SPOTTER', 'msg': None, 'you': 'YOU · D2', 'e': [['e1', 'now']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO 1'], 'hidden': [], 'noCompass': True, 'me': 'no
+PASS  the link answered with an error page for a while (a host restarting): NO SIGNAL meanwhile, and the map still comes back afterwards  (True, False)
+PASS  yesterday's game is still on the server (5v1 saved to disk)
+PASS  ...but a fresh HUD does not show it as live: no head count, no old enemy, NO SPOTTER  {'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'statusNow': 'NO SPOTTER', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at':
+PASS  spotter page open: the HUD says LIVE  {'noSignal': False, 'count': None, 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': None, 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at': 'BASE', 'view': '
+PASS  spotter taps an enemy: solid on the HUD  {'noSignal': False, 'count': '5v5', 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1-20530', 'now']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO 1'], 'hidden': [], 'noCompass': True, 'me': 'nocompa
+PASS  3 s later: hollow with its age  {'noSignal': False, 'count': '5v5', 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1-20530', 'last']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO 1'], 'hidden': [], 'noCompass': True, 'me': 'nocomp
+PASS  spotter presses UAV: solid again, UAV countdown on the lens  {'noSignal': False, 'count': '5v5', 'status': None, 'statusNow': 'LIVE', 'msg': 'UAV 0:08', 'you': None, 'e': [['e1-20530', 'now']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO 1'], 'hidden': [], 'noCompass': True, 'me': 'nocompass
+PASS  2.8 s into the UAV: hollow again (a UAV does not make an old sighting look live)  {'noSignal': False, 'count': '5v5', 'status': None, 'statusNow': 'LIVE', 'msg': 'UAV 0:06', 'you': None, 'e': [['e1-20530', 'last']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO 1'], 'hidden': [], 'noCompass': True, 'me': 'nocompas
+PASS  spotter marks him out: X on the HUD  {'noSignal': False, 'count': '5v4', 'status': None, 'statusNow': 'LIVE', 'msg': 'ENEMY DOWN', 'you': None, 'e': [['e1-20530', 'x']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass',
+PASS  spotter page still open 13 s on: still LIVE (it says "still here" every 2 s)  {'noSignal': False, 'count': '5v4', 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [['e1-20530', 'x']], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass',
+PASS  10 s after the elimination the X has gone  {'noSignal': False, 'count': '5v4', 'status': 'LIVE', 'statusNow': 'LIVE', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at': 'D2', 'vie
+PASS  spotter page closed: NO SPOTTER within 7.5 s  {'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'statusNow': 'NO SPOTTER', 'msg': None, 'you': 'YOU · D2', 'e': [], 'm': [], 'rim': ['SNAKE', 'ENEMY', 'DORITO'], 'hidden': [], 'noCompass': True, 'me': 'nocompass', 'at':
+PASS  ring view, compass working: normal ring
+PASS  ring view, compass goes quiet (head held still): the map holds its heading, it does not snap back  (30.0, 30.0, 30.0)
+PASS  ring view, quiet for more than 10 s: the ring turns amber and dashed  1773
+PASS  ring view, compass back: normal ring again
+PASS  ring view, junk from the compass sensor is ignored: heading unchanged, map still drawn  (29.98020076922751, 0, 8773)
+PASS  ring view, no compass at all: amber dashed ring, swipes turn the map  {'noSignal': False, 'count': '5v5', 'status': 'DEMO', 'statusNow': 'DEMO', 'msg': None, 'you': 'YOU · D2', 'e': [['e1', 'last'], ['e3', 'now'], ['e4', 'now'], ['e2', 'last'], ['e5', 'last']], 'm': [['t4', 'now'], ['t3', 'now'], ['
+PASS  ring view, no compass, 4 moments x 24 headings: nothing lit in the 40 px margin (96 paints)
+PASS  ring view, no compass, 4 moments x 24 headings: every word 20 px or larger  sizes [20, 24, 28, 38]
+PASS  ring view, no compass, 4 moments x 24 headings: words inside the margin
+PASS  ring view, no compass, 4 moments x 24 headings: no word on top of another
+PASS  ring view, no compass, 4 moments x 24 headings: no filled areas (largest solid block 14 px, limit 20; 6.1% of the lens lit)
+PASS  ring view, no compass, 4 moments x 24 headings: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  ring view, no compass, 4 moments x 24 headings: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  full field: no compass step (no prompt, nothing to tap); the sensor is read for your own marker only  (None, True, 'arrow', 'OPEN LANE · THEIR S2')
+PASS  full field: your arrow turns the way your head turns, from either end (30 degrees right reads +30; after "switch sides" their base is the other way: facing it from the new end reads 0, and 30 degrees right +30 again)  (0, 30, 'right', -150, -0.0, 30)
+PASS  full field: between points a tap of the band says "I face their base now" (the arrow points up, HEADING ALIGNED); during a point a tap does nothing  (0, 'HEADING ALIGNED', 30, 30)
+PASS  full field: turning your head turns only your own marker and your sight cone: the field and every mark stay where they are  (['[["t4",415,464],["t3",300,484],["t2",248,415],["t1",152,376],["e1",152,261],["e3",403,144],["e4",427,144],["e2",346,175],["e5",220,255]]', 0], ['[["t4",415,464],["t3",300,484],["t2",248,415],["t1",152,376],["e1",152,261],["e3",
+PASS  picking the field starts Jarvis: the tap unlocks speech, and the greeting follows once the talker is known (this server names none: after 2.5 s)  ['Jarvis online. Maui.', 1]
+PASS  hear, an event: understood, and on the lens at once as a called mark with its age  ({'parse': {'kind': 'event', 'events': [{'t': 'enemy', 'spot': 'their S50', 'x': -51.4, 'y': -5}], 'heard': 'snake fifty', 'say': 'Enemy, their snake fifty.', 'show': 'ENEMY · THEIR S50', 'confidence': 0.9}, 'said': 'Enemy, their 
+PASS  hear, an event: confirmed on the bottom row  ('ENEMY · THEIR S50', 1)
+PASS  hear, an event: sent to the server as {sentAt, call: {at, events}} for the room, "at" being when he said it on the server's clock  ([{'url': 'state?room=t4voice', 'body': {'call': {'at': 1797541776421, 'events': [{'t': 'enemy', 'spot': 'their S50', 'x': -51.4, 'y': -5}]}, 'sentAt': 1797541776424}, 'status': 204, 'at': 1797541776424}], 1797541776419)
+PASS  hear, an event: the confirmation is spoken
+PASS  the server's copy of the callout arrives under its own id: the lens's own mark gives way to it, still one mark, and it does not ease in again  ('c1-76421', 'cmxs1ynfp', [{'id': 'cmxs1ynfp', 'team': 'them', 'kind': 'call', 'x': 152.225, 'y': 295.625, 'x0': 152.225, 'y0': 289.625, 'r': 16, 'a': 1, 's': 1, 'k': 1, 'firing': False, 'tag': '1s', 'tx': 172.225, 'ty': 302.625, 
+PASS  hear, a question: answered on the row and by voice, nothing marked, nothing sent  ('3 left. their dorito one, 0 seconds ago. their snake two, 0 seconds ago. their snake fifty, 2 seconds ago.', '3 LEFT · 3 KNOWN', '3 LEFT · 3 KNOWN', [2, 5], [2, 5])
+PASS  Jarvis keeps his own memory of the enemies (CALLOUTS.track every frame): one entry for each, also for the called one  [['their D1', 'spot', 'number'], ['their S2', 'spot', 'number'], ['their S50', 'call', 'number']]
+PASS  the threat summary reaches CALLOUTS.answer: the open lane on you and the cover to take  ('Yes. their snake two has a lane on you. Cover, dorito one.', 'OPEN · THEIR S2')
+PASS  hear, junk: nothing at all. Not understood, nothing said, nothing shown, nothing sent, the picture unchanged  ({'parse': {'kind': 'none', 'events': [], 'heard': 'nice shot dude what a lovely day', 'say': '', 'show': '', 'confidence': 0}, 'said': '', 'shown': ''}, [2, 4, 4], [2, 4, 4, True])
+PASS  hear, a command: quiet, tactical and full set the voice mode  ('silent', 'tactical', 'full', 'QUIET')
+PASS  no voice command opens the ring view: "ring" and "field" are ignored (nothing said, nothing shown)  (['full', 7], ['full', 7], {'parse': {'kind': 'command', 'command': 'ring', 'heard': 'jarvis ring', 'say': 'Ring view.', 'show': 'RING VIEW', 'confidence': 0.9}, 'said': '', 'shown': '', 'ignored': True})
+PASS  undo: the last callout's mark is gone from the lens at once  ('UNDONE', [['e2', 'now'], ['e1', 'now']])
+PASS  undo holds when the server sends its copy of that mark again, and Jarvis has forgotten it too  ([['e2', 'now'], ['e1', 'now']], ['their D1', 'their S2'])
+PASS  undo with nothing left to undo says so  {'parse': {'kind': 'command', 'command': 'undo', 'heard': 'jarvis undo', 'say': 'Undone.', 'show': 'UNDONE', 'confidence': 0.9}, 'said': 'Nothing to undo.', 'shown': 'NOTHING TO UNDO'}
+PASS  calling the same bunker again after an undo marks it again  ({'parse': {'kind': 'event', 'events': [{'t': 'enemy', 'spot': 'their S50', 'x': -51.4, 'y': -5}], 'heard': 'snake fifty', 'say': 'Enemy, their snake fifty.', 'show': 'ENEMY · THEIR S50', 'confidence': 0.9}, 'said': 'Enemy, their 
+PASS  "I'm in dorito three": your marker moves there and the server is told  ('YOU · D3', 'D3', {'t': 'me', 'spot': 'D3', 'x': 42, 'y': 19.5})
+PASS  no spotter: the head count is hidden until he calls it himself ("three on two")  (None, '3v2')
+PASS  "snake fifty down": an X where the mark was, one enemy fewer  ('Enemy down, their snake fifty.', '3v1', [['e2', 'now'], ['e1', 'now'], ['cmxs1z3lq', 'x']], [152.225, 289.625])
+PASS  undo of an elimination: the mark is alive again and the head count is back  ('3v2', [['e2', 'now'], ['cmxs1z3lq', 'call'], ['e1', 'now']])
+PASS  undo: the server is asked to take the callout back ({call: {at, undo: true}}); a server that cannot is told the head count as it was (with "at" too)  [[{'at': 1797541810170, 'events': [{'t': 'out', 'team': 'them', 'spot': 'their S50'}]}, 204], [{'at': 1797541814287, 'undo': True}, 200]]
+PASS  undo with a callouts module that has no undo() of its own: the X is gone and the count is back all the same  ('3v1', '3v2', [['e2', 'now'], ['e1', 'now']])
+PASS  new point: called marks are cleared, you are back on your base, the count and Jarvis' memory start over  ('NEW POINT', [['e2', 'now'], ['e1', 'now']], 'BASE', ['spot', 'spot'])
+PASS  new point: the server is told ({call: {at, newPoint: true, events: [you on your base]}})  {'at': 1797541819553, 'newPoint': True, 'events': [{'t': 'me', 'spot': 'BASE', 'x': 0, 'y': 72}]}
+PASS  "Jarvis" ... then the question: without the name it is nothing; after the name alone it is answered  ('none', {'parse': {'kind': 'none', 'events': [], 'heard': 'jarvis', 'say': '', 'show': '', 'confidence': 0, 'wake': True}, 'said': '', 'shown': ''}, 'their dorito one, 0 seconds ago. their snake two, 0 seconds ago.')
+PASS  "Jarvis, repeat" says the last line again  ('their dorito one, 0 seconds ago. their snake two, 0 seconds ago.', 'their dorito one, 0 seconds ago. their snake two, 0 seconds ago.')
+PASS  microphone: a final transcript is acted on; an interim one is not (demo mode keeps the callout itself)  (0, 0, 1, 'ENEMY · THEIR D2')
+PASS  demo mode: the called mark keeps its id from frame to frame (one enemy in Jarvis' memory, not a new one each time)  ['c1-26727', 'c1-26727']
+PASS  microphone: Jarvis' own words coming back through the microphone are not a callout  {'parse': None, 'said': '', 'shown': '', 'echo': True}
+PASS  microphone: nothing it hands back while Jarvis is speaking is acted on (a recogniser can cut his line at a comma and hand back "their snake fifty")  (True, {'parse': None, 'said': '', 'shown': '', 'held': True})
+PASS  ...nor for a second after he stops (0.5 s: held; 1.2 s: acted on)  ({'parse': None, 'said': '', 'shown': '', 'held': True}, None, 'event')
+PASS  ...and once he has finished, the same words are a callout again  {'parse': {'kind': 'event', 'events': [{'t': 'enemy', 'spot': 'their D2', 'x': 46, 'y': -35.5}], 'heard': 'dorito two', 'say': 'Enemy, their dorito two.', 'show': 'ENEMY · THEIR D2', 'confidence': 0.9}, 'said': 'Enemy, their dorit
+PASS  demo mode: undo takes its callouts back one at a time  [2, 2, 1, 0]
+PASS  demo mode: "I'm in snake two" moves you, "new point" puts you back on your base  ('S2', 'BASE')
+PASS  VOICE: tick() is called every frame, and update() on every frame once the link is up  (1, 84, 87, 85)
+PASS  VOICE: update() gets the state before and after, and ctx {F, now, track, threat, spotterOn, lost}  {'creates': 1, 'updates': 84, 'ticks': 87, 'frames': 85, 'keys': ['F', 'flip', 'lost', 'mapped', 'mode', 'now', 'offline', 'snake', 'spotterOn', 'threat', 'track'], 'F': True, 'now': 'number', 'track': 'object', 'threat': [True, '
+PASS  VOICE: the threat summary has the shape of SPEC.md (lanes [{spot, fresh, ageSec}], alarm and cover as bunker names)  [True, 'their S2', 'D1', [['their S2', True, 'number']]]
+PASS  a spoken line with lens text takes the bottom row while it is spoken, then the row goes back  ('ENEMY DOWN', None, 'LIVE')
+PASS  an enemy nobody has seen for 20 s is handed to VOICE as lost (and only that one)  ['e1']
+PASS  VOICE: the engine is made once, also when the map is opened again  1
+PASS  where the browser takes a grammar, the recogniser is primed with this field's words (CALLOUTS.vocabulary: the wake word, the bunkers as said)  [1, "data:application/xml,#JSGF V1.0; grammar speedball; public <phrase> = jarvis | snake one | snake two | snake fifty | center | dorito fifty | dorito one | dorito two | dorito three | dorito corner | home | snake corner | m t |
+PASS  microphone on: listening continuously in English from the field tap; the lens shows nothing extra (item 4: LIVE is kept in the debug data but not drawn: the status corner is dark)  ([1, [True, False, 'en-US'], 'on'], 'LIVE', None, 0)
+PASS  recognition ends by itself (silence): it is started again, and the lens never said NO MIC  ([2, 'on'], 'LIVE', 'LIVE')
+PASS  recognition keeps failing: retried more and more slowly (not in a tight loop), and after 3 s the lens says NO MIC in amber  (4, 5, 'LIVE', 'NO MIC', [568, 0])
+PASS  recognition works again: listening, and the NO MIC goes away by itself  ('on', 'NO SPOTTER')
+PASS  page hidden: the microphone stops and the lens is wiped; page back: it listens again  ([True, 'off'], 0, [True, 'on'])
+PASS  page back after 4 s: the map is there again, and Jarvis does not announce a lost link that was only the page being hidden  (False, 'Jarvis online. Maui.')
+PASS  Back: the microphone stops  [True, 'off', False]
+PASS  a browser with no grammars: nothing is primed and the microphone works as before  [1, 'on', False]
+PASS  microphone denied: the lens says NO MIC at once (one problem at a time: NO MIC before NO SPOTTER), and it is not asked for again and again  ('NO MIC', [1, 'denied'], {'margin': 0, 'big': 10, 'min': 20, 'out': [], 'e': 0, 'm': 0, 'err': None, 'n': 0})
+PASS  microphone denied, spotter on: NO MIC instead of LIVE, in amber  ('NO MIC', [568, 0])
+PASS  no speech recognition in this browser: the start screen says so (NO MICROPHONE), the lens says NO MIC, Jarvis says he cannot hear  ('NO MICROPHONE', 'NO MIC', 'Jarvis online. Maui. No microphone. I cannot hear you.')
+PASS  demo with no microphone: DEMO · NO MIC  DEMO · NO MIC
+PASS  demo with no microphone: nothing lit in the 40 px margin (5 paints)
+PASS  demo with no microphone: every word 20 px or larger  sizes [20, 24, 28, 30, 38]
+PASS  demo with no microphone: words inside the margin
+PASS  demo with no microphone: no word on top of another
+PASS  demo with no microphone: no filled areas (largest solid block 12 px, limit 20; 6.0% of the lens lit)
+PASS  demo with no microphone: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  demo with no microphone: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  SUNOL with no layout saved on the server: its own room, the field's own layout  ['sunol', 'sunol', 'field', 'Sunol (stand-in)', 100, 130]
+PASS  a field that is not measured: the lens says so on the bottom row at first (MAP NOT MEASURED)  ('MAP NOT MEASURED', {'margin': 0, 'big': 10, 'min': 20, 'out': [], 'e': 0, 'm': 0, 'err': None, 'n': 0})
+PASS  ...for the first 4 seconds, then the row goes back (here between points: ‹ SNAKE LEFT ›; the status NO SPOTTER is kept, not drawn)  (None, 'NO SPOTTER', None, 'SNAKE LEFT')
+PASS  a smaller field with marks in every corner: the lens rules hold  {'margin': 0, 'big': 12, 'min': 20, 'out': [], 'e': 4, 'm': 4, 'err': None, 'n': 0}
+PASS  the room is given the field's own map (marked as built in), so the spotter page of that room shows the same field as the lens  (['Sunol (stand-in)', 100, 'sunol'], ['Sunol (stand-in)', 100, 130, 16], ['Sunol (stand-in)', 100, 130, 16])
+PASS  a room that only holds an older built-in map gets the current one (it still counts as the field's own, estimate note and all)  (200, ['field', 'Sunol (stand-in)', 100], ['Sunol (stand-in)', 100, 'sunol'], 'MAP NOT MEASURED')
+PASS  MAUI (measured): its own room and layout, no note on the lens  (['maui', 'maui', 'field', 'Maui (stand-in)'], None)
+PASS  a layout saved in the room wins over the field's own, and the "estimate" note is not shown for it  (200, ['t4lay', 'sunol', 'room', 'Fixed on site', 110], None, '')
+PASS  VOICE is told whether the map is measured (ctx.mapped): SUNOL false, MAUI true, a map saved in the room true, the demo not known (undefined)  [False, True, True, 'undefined']
+PASS  CALLOUTS.answer is told too ("am I open" on SUNOL: mapped false; on MAUI: true)  [False, True]
+PASS  no fields.js: the page loads, MAUI / SUNOL / DEMO are there, the map and the demo draw, the lens rules hold  ([], ['go-maui', 'go-sunol', 'goDemo'], {'margin': 0, 'total': 19226, 'big': 10}, {'margin': 0, 'big': 12, 'min': 20, 'out': [], 'e': 2, 'm': 2, 'err': None, 'n': 0}, {'layout': 'Template · NXL-size field', 'voice': True, 'mod': 0
+PASS  no fields.js: both fields use the practice template, and the lens and the start screen say that it is not the real map  ('Template · NXL-size field', ['PRACTICE MAP ONLY'], 'PRACTICE MAP ONLY')
+PASS  no fields.js: a callout is still understood, marked and confirmed  ('Enemy, their snake fifty.', 'ENEMY · THEIR S50')
+PASS  no callouts.js: the page loads, MAUI / SUNOL / DEMO are there, the map and the demo draw, the lens rules hold  ([], ['go-maui', 'go-sunol', 'goDemo'], {'margin': 0, 'total': 19473, 'big': 10}, {'margin': 0, 'big': 12, 'min': 20, 'out': [], 'e': 2, 'm': 2, 'err': None, 'n': 0}, {'layout': 'Maui (stand-in)', 'voice': True, 'mod': 0, 'mic': F
+PASS  no callouts.js: nothing can be said to Jarvis, so the lens says NO MIC; hearing something does nothing  ('NO MIC', {'parse': None, 'said': '', 'shown': ''}, ['NO VOICE COMMANDS'])
+PASS  no voice.js: the page loads, MAUI / SUNOL / DEMO are there, the map and the demo draw, the lens rules hold  ([], ['go-maui', 'go-sunol', 'goDemo'], {'margin': 0, 'total': 17656, 'big': 10}, {'margin': 0, 'big': 12, 'min': 20, 'out': [], 'e': 2, 'm': 2, 'err': None, 'n': 0}, {'layout': 'Maui (stand-in)', 'voice': False, 'mod': 0, 'mic': 
+PASS  no voice.js: a callout is still understood, marked and confirmed  ('Enemy, their snake fifty.', 'ENEMY · THEIR S50')
+PASS  no voice.js: the plain voice takes over (it greets, and confirms callouts when callouts.js is there)  Jarvis online. Maui. | Open lane, their snake two. Cover, dorito one | Enemy, their snake fifty.
+PASS  no voice.js: the plain voice still calls a shot  Jarvis online. Maui. | Open lane, their snake two. Cover, dorito one | Enemy, their snake fifty. | Open lane, their snake two. Cover, dorito one | Shot. their snake two
+PASS  no fields.js, callouts.js, voice.js: the page loads, MAUI / SUNOL / DEMO are there, the map and the demo draw, the lens rules hold  ([], ['go-maui', 'go-sunol', 'goDemo'], {'margin': 0, 'total': 21043, 'big': 10}, {'margin': 0, 'big': 12, 'min': 20, 'out': [], 'e': 2, 'm': 2, 'err': None, 'n': 0}, {'layout': 'Template · NXL-size field', 'voice': False, 'mod': 
+PASS  no fields.js, callouts.js, voice.js: both fields use the practice template, and the lens and the start screen say that it is not the real map  ('Template · NXL-size field', ['NO VOICE COMMANDS', 'PRACTICE MAP ONLY'], 'PRACTICE MAP ONLY')
+PASS  no fields.js, callouts.js, voice.js: nothing can be said to Jarvis, so the lens says NO MIC; hearing something does nothing  ('NO MIC', {'parse': None, 'said': '', 'shown': ''}, ['NO VOICE COMMANDS', 'PRACTICE MAP ONLY'])
+PASS  no fields.js, callouts.js, voice.js: the plain voice takes over (it greets, and confirms callouts when callouts.js is there)  Jarvis online. Maui. No microphone. I cannot hear you. | Open lane, their snake two. Cover, dorito one | Jarvis online. Demo. No microphone. I cannot hear you.
+PASS  no fields.js, callouts.js, voice.js: the plain voice still calls a shot  Jarvis online. Maui. No microphone. I cannot hear you. | Open lane, their snake two. Cover, dorito one | Jarvis online. Demo. No microphone. I cannot hear you. | Shot. their snake two
+PASS  a voice module that throws on every frame: the lens keeps drawing, the plain voice takes over  ([0, True, False, None], {'margin': 0, 'big': 10, 'min': 20, 'out': [], 'e': 5, 'm': 4, 'err': None, 'n': 0})
+PASS  the repo's own modules: the start screen shows the fields of FIELDS.list and keeps the lens rules  (['go-maui', 'go-sunol'], {'margin': 0, 'total': 19375, 'big': 10})
+PASS  the repo's own modules: every field opens and the lens rules hold with marks, a callout and a question on it  [('go-maui', True, None, 0, 13), ('go-sunol', True, None, 0, 13)]
+PASS  the repo's own modules: on every field an enemy mark is a small red mark, 20 to 32 px across as drawn  [{'bunker': [23, 37, 'BEAM 1'], 'marks': {'now': [22, 22], 'last': [26, 26], 'call': [28, 28]}, 'scale': 3.3230769230769233, 'field': 'go-maui'}, {'bunker': [32, 32, 'S1'], 'marks': {'now': [22, 22], 'last': [26, 26], 'call': [28,
+PASS  the repo's own modules, demo: nothing lit in the 40 px margin (22 paints)
+PASS  the repo's own modules, demo: every word 20 px or larger  sizes [20, 24, 28, 30, 38]
+PASS  the repo's own modules, demo: words inside the margin
+PASS  the repo's own modules, demo: no word on top of another
+PASS  the repo's own modules, demo: no filled areas (largest solid block 12 px, limit 20; 6.0% of the lens lit)
+PASS  the repo's own modules, demo: at most 5 enemies and 4 teammates (5 v 5 with you)  (5, 4)
+PASS  the repo's own modules, demo: no mark on another mark, on you or on the shooter's ring (every outline whole)
+PASS  the repo's own modules: no page error, no paint error, no module error  ([], [0, 0, ''])
+PASS  a new mark is there at once, whole (no ease-in: nothing on the lens moves that he could take for motion)  [[1, 1], [1, 1], [1, 1], [1, 1]]
+PASS  the bottom row switches from your bunker to a message at once, whole, and never shows both  [[True, False, 1, '3 V 3'], [True, False, 1, '3 V 3'], [True, False, 1, '3 V 3'], [True, False, 1, '3 V 3'], [True, False, 1, '3 V 3'], [True, False, 1, '3 V 3'], [True, False, 1, '3 V 3']]
+PASS  ...and back the same way when the message is over  [[False, True, 1, None], [False, True, 1, None], [False, True, 1, None], [False, True, 1, None], [False, True, 1, None], [False, True, 1, None], [False, True, 1, None]]
+PASS  nothing blinks: an open-lane alarm with its cover suggestion is the same picture for 3 s (30 frames)  [1, 'OPEN LANE · THEIR S2', 'D1', 1, False]
+PASS  a message whose words change (the UAV countdown) stays put: only its digits change  [3, True, 'UAV 0:08']
+PASS  a mark stays whole until 10 s and is then gone at once (and so is an X): no last-second fade  [[1, 1], [1, 1], [1, 1], [1, 1], [None, None]]
+PASS  an enemy that moved leaves a tail where it came from: the same picture for 2.5 s, then gone at once (no fade)  [[True, None], [True, True], [True, True], [True, True], [False, False]]
+PASS  the cost of a frame is measured and shown in __hud().perf (1.69 ms a paint, 0.07 ms a step, 60 frames/s, here)  {'fps': 60, 'paintsPerSec': 0, 'paintMs': 1.689, 'paintMaxMs': 0, 'stepMs': 0.066, 'frames': 303, 'paints': 5}
+PASS  a lens on which nothing changes is not drawn again: 0 paints in 121 frames over 2 s (v0.4: about 20)  (0, 121)
+PASS  nothing is measured twice: no text is measured in a steady frame (0 calls in 2 s)  (0, {'measureText': 26, 'fillText': 33, 'stroke': 132, 'fill': 10, 'drawImage': 3, 'createLinearGradient': 0, 'save': 11})
+PASS  in play, one age on the lens: drawn once a second, when the age ticks: 3 paints in 181 frames over 3 s  (3, 181)
+PASS  the field is not redrawn stroke by stroke: one picture, 5 strokes and 10 words a paint  (10.0, 5.0, 1.0)
+PASS  a shot, from start to end (3.4 s): the ring's blinks and the start and end of the shot are drawn, nothing else: 9 paints in 206 frames (v0.4: every frame, about 200)  (9, 206)
+PASS  never a stale picture: at every frame of 12 s of the demo (721 frames, 27 paints) and 5 s of a live point with a shot (301 frames, 22 paints) the lens showed exactly what a full paint draws  ({'n': 721, 'bad': 0, 'worst': 0, 'paints': 27, 'frames': 721}, {'n': 301, 'bad': 0, 'worst': 0, 'paints': 22, 'frames': 301})
+PASS  between points (no point clock, nobody marked, you on your base) a swipe right says the snake is on your right: the map turns, the lens and Jarvis say so, it is remembered for the field; a swipe left puts it back  (True, {'side': 'right', 'between': True, 'rim': ['DORITO', 'ENEMY', 'SNAKE'], 'msg': 'SNAKE ON RIGHT', 'rimAt': [['DORITO', 83], ['ENEMY', 300], ['SNAKE', 516]], 'marks': [], 'me': [300, 511], 'keep': 'R'}, 'Snake on your right.'
+PASS  during a point (a point clock, a mark on the lens, or you off your base) a swipe left or right changes nothing: same picture to the pixel, nothing said  []
+PASS  between points "switch sides" works without the wake word, both ways  ('Switched. Snake on your right.', 'right', 'Switched. Snake on your left.', 'left')
+PASS  mid-point "switch sides" without "Jarvis" is ignored: nothing changes, nothing is said  ({'parse': {'kind': 'command', 'command': 'flip', 'heard': 'switch sides', 'say': 'Switching sides.', 'show': 'SWITCH SIDES', 'confidence': 0.9}, 'said': '', 'shown': '', 'ignored': True}, True, 0)
+PASS  mid-point "Jarvis, switch sides" turns the map, says so and is remembered  ('Switched. Snake on your right.', 'right', 'R')
+PASS  everything follows: every mark and your own marker are drawn at their mirror image (x -> 600 - x), at the same height  ([['t1', 415, 447.8], ['e1', 151.9, 263.8], ['e2', 417.9, 147.3]], [['t1', 185, 447.8], ['e1', 448.1, 263.8], ['e2', 182.1, 147.3]], [432.3, 404.6], [167.8, 404.6])
+PASS  ...the side labels swap places and keep their own counts (the enemy on the snake side is counted on SNAKE, now on the right)  (['SNAKE 1', 'ENEMY', 'DORITO 1'], ['DORITO 1', 'ENEMY', 'SNAKE 1'], {'SNAKE': 83, 'ENEMY': 300, 'DORITO': 516}, {'DORITO': 83, 'ENEMY': 300, 'SNAKE': 516})
+PASS  ...the field itself is drawn as its mirror image (6330 lit pixels, 61 differ from the mirror)  (6297, [6330, 61])
+PASS  CALLOUTS.parse and VOICE.update are told which side the snake is on (ctx.snake, ctx.flip)  ['right', True, 'right', 'right']
+PASS  remembered for each field: the start screen shows MAUI with the snake on the right, SUNOL as before; MAUI opens turned from the first frame, SUNOL does not  ([['go-maui', 'SNAKE RIGHT'], ['go-sunol', 'SNAKE LEFT']], 'right', ['DORITO', 'ENEMY', 'SNAKE 1'], 'left', ['SNAKE 1', 'ENEMY', 'DORITO'])
+PASS  from the other end a piece on the 50 that is not on the line is on the other side of it and turned around; the pieces the model mirrors stay as they are  (200, [['can', 0, 50, 0, False], ['temple', 20, -8, -20, True], ['maya', -20, -4, 170, True], ['dorito', 40, 30, 0, False]], [['can', 0, 50, 0, False], ['temple', 20, 8, 20, True], ['maya', -20, 4, 10, True], ['dorito', 40, 30, 0,
+PASS  start screen: the focused field says ‹ SNAKE LEFT › under its name, inside its card; a swipe right on SUNOL makes it ‹ SNAKE RIGHT ›; on DEMO a swipe does nothing; SUNOL then opens turned  ([['go-maui', 'SNAKE LEFT'], ['go-sunol', 'SNAKE LEFT']], [], [['go-maui', 'SNAKE LEFT'], ['go-sunol', 'SNAKE RIGHT']], 'go-sunol', [['go-maui', 'SNAKE LEFT'], ['go-sunol', 'SNAKE RIGHT']], 'goDemo', 'right', ['DORITO', 'ENEMY', '
+PASS  ring view from the other end: DORITO on the left of the ring and SNAKE on the right; turned 40 degrees one way it is the exact mirror image of the near end turned 40 degrees the other way (each from facing their base)  ([['ENEMY', 300], ['DORITO', 101], ['HOME', 300], ['SNAKE', 501]], True, 9)
+PASS  ring view, compass calibrated from the other end (dorito side on his left): this sensor is read as normal, and a turn to the right still reads as a turn to the right  ('side', [1, None], 30.0)
+PASS  two lenses started in one room: only the talker says the start line ("Jarvis online"); the other one has not said a word (both taps unlocked speech)  (['Jarvis online. Maui.'], [])
+PASS  each lens says "I am here" every 2 s, as {lead: {id, mic}} with mic = its recogniser is running (answered 204)  (['state?room=t4lead', '{"lead":{"id":"gyes778r33dm8","mic":true}}', 204], [2.0, 2.0])
+PASS  the lens that is not the talker says for a few seconds who talks for it (VOICE · GLASSES, in words of 20 px or more)  VOICE · GLASSES
+PASS  two lenses in one room: the first is the talker; the second (the phone) is a lens only, its recogniser stopped, and its status row does not say NO MIC (the talker hears)  ({'me': 'gyes778r33dm8', 'id': 'gyes778r33dm8', 'mic': 'on', 'other': False, 'deaf': False, 'beating': True, 'leadMic': True, 'status': 'NO SPOTTER', 'msg': None, 'live': True, 'spoken': ['Jarvis online. Maui.'], 'beats': 3, 'bar'
+PASS  the talker says what happened; the other lens says nothing but shows the line's words on its own lens  (['Enemy down. 2 left.'], [], 'ENEMY DOWN')
+PASS  the lens only does not act on what its microphone would hear (it is not listening, and a stray result is dropped): the same shout is never posted twice  ({'parse': None, 'said': '', 'shown': '', 'deaf': True}, False, 0)
+PASS  typing in the phone bar still works on the lens only: marked, shown, and sent  ('ENEMY · THEIR S50', 1)
+PASS  the talker goes away: within 6 s or so the other lens takes over, listens again and speaks again  ({'me': 'popmariaz3fzl', 'id': 'popmariaz3fzl', 'mic': 'on', 'other': False, 'deaf': False, 'beating': True, 'leadMic': True, 'status': 'LIVE', 'msg': '2 LEFT', 'live': True, 'spoken': [], 'beats': 4, 'bar': 'MIC ON', 'talk': ['HA
+PASS  a lens with no microphone says so with a real false in every "I am here" (never missing, never a string)  [False, False]
+PASS  ...and the glasses, no longer the talker, say VOICE · PHONE  VOICE · PHONE
+PASS  a talker with no microphone (mic: false) is replaced by a lens that has one: that one listens and talks; the glasses show the map, stay quiet and do not say NO MIC  ('NO MIC', True, True, 'NO SPOTTER', True, [])
+PASS  the phone (push to talk) beside glasses that listen: it never starts its own microphone, its HOLD TO TALK is off and says GLASSES HEAR YOU, its strip says VOICE · GLASSES and MIC · GLASSES; the glasses talk and listen  ({'me': 'pi72zlvhh3tag', 'id': 'gg2k76m0v3qx1', 'mic': 'off', 'other': True, 'deaf': True, 'beating': True, 'leadMic': True, 'status': 'NO SPOTTER', 'msg': 'VOICE · GLASSES', 'live': False, 'spoken': [], 'beats': 1, 'bar': 'MIC · 
+PASS  everything arrives 4 s late: the lens says NO SIGNAL · LINK TOO SLOW, never LIVE, and draws nothing as "seen now" or past 10 s  [(0.7, True, None, None, [4068, True]), (3.4, True, None, None, [4068, True]), (6.0, True, None, None, [4064, True]), (8.6, True, None, None, [4064, True]), (11.2, True, None, None, [4059, True]), (13.8, True, None, None, [4059, T
+PASS  a live link whose first answer takes 5 s (a host waking up) is waited for: the map is up by itself after 7.5 s, the link opened once  (False, 1)
+PASS  a link with no delay is never called slow (12 looks over 3 s)  [[False, False], [False, False], [False, False], [False, False], [False, False], [False, False], [False, False], [False, False], [False, False], [False, False], [False, False], [False, False]]
+PASS  Start in live mode, the link never lost: "Link back" is not said  ['Jarvis online. Maui.']
+PASS  display off (page hidden): the lens is black, the microphone is off, and Jarvis still says what happens: the shot and the count (the link stays open)  (0, ['their snake two. Shooting at you.', 'Enemy down. 2 left.'], [True, 'off'])
+PASS  display on again (the server up the whole time): the map at once, no NO SIGNAL, no "No signal" or "Link back", the microphone back on  (False, [['e1', 'last']], [], [False, 'on'])
+PASS  the server restarts without its data file: the lens keeps his field (not the template, not the stand-in), and the server is given it back  (200, ['Kept map', 110, 'room'], ['Kept map', 110, 'room'], ['Kept map', 110])
+PASS  "I'm in dorito three", his own post lost once and the spotter's older copy (D2) arriving after it: the lens stays on D3, and the server has D3 a moment later  ('YOU · D3', 'D3', 'D3', 'D3', 2)
+PASS  repro 17, full field and ring view (head turned 90 degrees): a live enemy 10 ft from a 5 s old mark is drawn whole; the old one keeps its age tag  [('full', {'kept': 1, 'lit': 230, 'e': [['f1', 'now'], ['o1', 'last']], 'tags': ['o1']}), ('ring', {'kept': 1, 'lit': 220, 'e': [['f2', 'now'], ['o2', 'last']], 'tags': ['o2']})]
+PASS  the plain voice: one shot sent four times, its time moved a little each time, is called once; a shot 4 s later is called again  (['Shot. their snake two'], ['Shot. their snake two', 'Shot. their snake two'])
+PASS  ring view, Start, Back and Start again within 2.5 s: the first Start's "no compass" check does not cut the second one short  (['base', 'FACE THEIR BASE · TAP'], [None, 'NO COMPASS · SWIPE'])
+PASS  two fingers on a phone's lens (a pinch, a thumb resting on it): nothing turns, flips or opens, in the full field or the ring view  [True, True]
+PASS  item 1, the map as drawn: all of it in one quiet colour (#6E9DAA): the outline and low bunkers 2.5 px, tall bunkers 3 px (one stroke each: 20), the 50 line 2 px in dashes of 10 px and gaps of 7 px; the base bars 5 px, theirs red, ours cyan  ([(2, (10, 7)), (2.5, ()), (3, ())], [], 20, [20, 10], [('#00d8ff', 5), ('#ff6152', 5)])
+PASS  item 1, the map on the pixels: its brightest pixels are #6E9DAA (4218 of them), none in v0.4's cyan or pale blue  {'#6E9DAA': 4218}
+PASS  item 1 (v0.5: small red marks), an enemy last seen: a hollow diamond 11 out in #FF6152, its outline 4 px (4.05 px measured on the pixels), its black edge 8.5 px; its age in #FF8A7D  ([4], [5, 8.5], 4.05, 172, 79)
+PASS  item 1 (v0.5), an enemy seen now: a solid red diamond 12 out (11.99 on the pixels, from its area), nothing of it past its edge (0.0 px² beyond 13.4), no outline round it; the only solid red  (11.987493482792805, 287.4, 0.0, 1, [])
+PASS  item 6 (v0.5), an enemy heard (called out): the broken outline 4 px (4.68 px on the pixels), black edge 8.5 px, the gaps kept  ([4], [5, 8.5], 4.68)
+PASS  item 6, teammates: last seen 3.5 px (black edge 8), heard 4 px (3.96 px on the pixels, black edge 8.5)  ([3.5], [4], 3.96)
+PASS  item 6, out: an X in the quiet grey #8FB7C2 (not the enemy red, not cyan), 3 px (3.03 px on the pixels), 14 px across, for either team  ([3], 3.03, {'#354448': 1, '#577076': 3, '#111618': 1, '#37474B': 1, '#101415': 1, '#192022': 2, '#8FB7C2': 74, '#81A5AF': 5, '#141A1C': 2, '#50666D': 1, '#607A82': 2, '#7FA3AD': 1, '#4F666C': 4, '#3C4D52': 2, '#161C1E': 7, '#83A8
+PASS  item 1 (v0.5: red), light (the share of full white each adds over the turf): enemy marks 30.4%, more than the map's 30.3%; their words 40.9% (v0.4: enemies 28.7%)  {'#6E9DAA': 30.33121793707345, '#FF6152': 30.418584617075233, '#FF8A7D': 40.91762626327882, '#FF5A1F': 28.671257790062437}
+PASS  item 2, before the shot: an open lane and a cover suggestion (dotted path, ring, COVER label) are on the lens  ('D1', 1)
+PASS  item 2, a shot: one message, INCOMING · THEIR S2, the danger line at 28 px in #FF8A7D, letter-spaced (it fits 512 px); the lane to you stays; the cover path, ring and label are gone  ('INCOMING · THEIR S2', [{'t': 'INCOMING · THEIR S2', 'size': 28, 'role': 'msg', 'box': [148.37890625, 533, 451.056640625, 555]}], 1801, 302.677734375, 278.7421875, 1, None)
+PASS  item 2 (v0.5), the shooter: one ring 22 px out, 5 px (19.5 to 24.0 on the pixels), on a 10 px black edge (dark at 18 and 26 px), nothing further out (no running pulse rings)  ({'id': 'e1', 'r': 22, 'on': True, 'at0': 1797542117825, 'x': 151.9375, 'y': 263.75}, [19.5, 20, 20.5, 21, 21.5, 22, 22.5, 23, 23.5, 24], [0.04, 0, 0], [0, 0, 0.02], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+PASS  item 2, the ring as the lens shows it, frame by frame: on, then three flashes at 3 Hz (167 ms on, 167 ms off), then on until the shot is over at 3 s: changes at [179, 346, 513, 679, 846, 1012, 3014] ms (wanted [167, 333, 500, 667, 833, 1000, 3000], each within 60 ms); 9 paints in those 214 frames  ([179, 346, 513, 679, 846, 1012, 3014], 213)
+PASS  item 3, with a compass: your marker is a solid white arrow 34 px tall and 28 px wide (34 x 29 wanted; 377 px² of white, v0.4 about 214), no cyan rim, a 6 px black edge, and nothing else lit within 23 px of it (the black disc clears the map)  ({'w': 28, 'h': 34, 'cyan': 0, 'other': 0}, 377.8, [6])
+PASS  item 3, no compass: an amber dashed ring 16 px out, 4 px (3.9 px on the pixels), in dashes of 7 and gaps of 5 (8 gaps round it), a white dot 6 px out (5.9), and the map cleared to 24 px  ({'centre': True, 'gaps': 8, 'on': 0.6319444444444444}, [4.0, 4.0, 4.0, 3.5, 4.0, 4.0], 5.874080422270214, 0)
+PASS  item 4, steady play: LIVE is not drawn (the status corner is dark) but kept in the debug data; YOU · D2 in the quiet #8FB7C2, not the bright #E8F7FA  ('LIVE', None, 0, {'#151B1C': 1, '#212A2D': 2, '#1E2729': 2, '#8FB7C2': 388, '#5A737A': 4, '#6C8A93': 1, '#8BB1BC': 2, '#0F1314': 4, '#283336': 5, '#6F8E97': 2, '#8AB1BB': 5, '#7FA3AD': 2, '#556D73': 3, '#090C0C': 1, '#7FA2AC': 16
+PASS  item 4, one problem at a time: with no spotter (and the microphone fine) the corner says NO SPOTTER  ('NO SPOTTER', 'NO SPOTTER')
+PASS  item 8, between points: the bottom row is ‹ SNAKE LEFT › (24 px #7FE7FF, centred, the chevrons drawn 4 px), instead of the status and YOU; the clock's place is empty, not --:--  ('SNAKE LEFT', [{'t': 'SNAKE LEFT', 'size': 24, 'role': 'hint', 'box': [223.734375, 536, 374.89453125, 555]}], 764, 78, 78, [{'k': 'stroke', 'c': '#7fe7ff', 'w': 4, 'd': [], 'a': 1, 'on': 'lens'}], '', 0)
+PASS  item 8, a swipe right between points: SNAKE ON RIGHT, then the row says ‹ SNAKE RIGHT ›  ('SNAKE ON RIGHT', 'SNAKE RIGHT')
+PASS  item 8, during a point there is no hint: the row is back to YOU · D2  (None, 'YOU · D2')
+PASS  item 4 and 8: no microphone and no spotter: one problem, NO MIC (the worse); between points it stays beside ‹ SNAKE LEFT ›, the two clear of each other  ('NO MIC', 'NO MIC', 'SNAKE LEFT', [])
+PASS  item 5, MAUI real map (100): the field box 345 x 432, top 88, bottom 520: scale 3.323 (wanted 3.323), the map drawn from y 87 to 520  {'scale': 3.3230769230769233, 'W': 100, 'L': 130, 'top': 87, 'bot': 520, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, 'snake': {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': 
+PASS  item 5, MAUI (repo): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': [52.42112379807692, 207, 120.17503004807692, 223]}, {'t': 'DORITO', 'size': 20, 'role': 'r
+PASS  item 5, SUNOL real map (120): the field box 345 x 432, top 88, bottom 520: scale 2.861 (wanted 2.861), the map drawn from y 87 to 520  {'scale': 2.8609271523178808, 'W': 120, 'L': 151, 'top': 87, 'bot': 520, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, 'snake': {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': 
+PASS  item 5, SUNOL (repo): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': [49.67023230546357, 207, 117.42413855546357, 223]}, {'t': 'DORITO', 'size': 20, 'role': 'r
+PASS  item 5, MAUI stand-in (120): the field box 345 x 432, top 88, bottom 520: scale 2.875 (wanted 2.875), the map drawn from y 87 to 520  {'scale': 2.875, 'W': 120, 'L': 150, 'top': 87, 'bot': 520, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, 'snake': {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': [49.248046875
+PASS  item 5, MAUI (doubles): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': [49.248046875, 207, 117.001953125, 223]}, {'t': 'DORITO', 'size': 20, 'role': 'rim', 'box'
+PASS  item 5, SUNOL stand-in (100): the field box 345 x 432, top 88, bottom 520: scale 3.323 (wanted 3.323), the map drawn from y 87 to 520  {'scale': 3.3230769230769233, 'W': 100, 'L': 130, 'top': 87, 'bot': 520, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, 'snake': {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': 
+PASS  item 5, SUNOL (doubles): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': 'ENEMY', 'size': 20, 'role': 'rim', 'box': [264.134765625, 57, 335.982421875, 72]}, {'t': 'SNAKE', 'size': 20, 'role': 'rim', 'box': [52.42112379807692, 207, 120.17503004807692, 223]}, {'t': 'DORITO', 'size': 20, 'role': 'r
+PASS  item 5, both fields (the real maps and the stand-ins), both ends, 172 states (every enemy and team bunker, the edges, shots from the edge, between points, UAV): nothing lit in the 40 px margin, no word outside it, no word on another word or on a mark, no mark on another mark  [('repo', 'maui', 'L', 27, ['0,0']), ('repo', 'maui', 'R', 27, ['0,0']), ('repo', 'sunol', 'L', 25, ['0,0']), ('repo', 'sunol', 'R', 25, ['0,0']), ('doubles', 'maui', 'L', 19, ['0,0']), ('doubles', 'maui', 'R', 19, ['0,0']), ('dou
+PASS  crowd: "two on D2" (two heard enemies at one bunker), and two seen at one bunker: two marks side by side across the field, centred on the bunker, both outlines whole on the pixels, nothing touching, on both maps from both ends  [('maui', 'L', 29.5), ('maui', 'R', 29.5), ('sunol', 'L', 29.5), ('sunol', 'R', 29.5)]
+PASS  crowd: from the other end the pair is the mirror image (the same player keeps their side of the bunker as the field turns over)  [True, True, True, True]
+PASS  crowd: three at one bunker (seen now, 2 s ago, heard): three whole marks round it, none on another  [('maui', 'L', [('e1', -12.4, -5.7), ('e3', 0.0, 11.3), ('e2', 12.4, -5.7)])]
+PASS  crowd: a teammate in your own bunker is drawn beside you, clear of your marker (both whole on the pixels); two of them go one each side  [('maui', 'L', [-33.2, 33.2]), ('maui', 'R', [33.2, -33.2])]
+PASS  crowd: an X and a live enemy at one bunker (the bunker taken again after an elimination): both whole, side by side  []
+PASS  crowd: an open lane runs from the enemy's mark as drawn (also when it was moved aside), 10 lanes, 2 from a moved mark  [('maui', 'L', 1, 'e1', 28.0, 28, 20.8), ('maui', 'L', 4, 'e2', 28.0, 28, 0.0), ('maui', 'L', 5, 'e2', 15.0, 15, 0.0)]
+PASS  crowd: ten dots (5 enemies, 4 teammates and you) with players doubled and tripled up, shots, heard marks and an X, 20 states on both maps from both ends: nothing in the margin, no word outside it or on a mark, no mark on another mark, every outline whole on the pixels  [('maui', 'L', 0, '5v5'), ('maui', 'L', 1, '5v5')]
+PASS  crowd, the spotter's page: an enemy tapped twice on one bunker stays one mark (its page counts a second tap as "seen again": two live enemies on one bunker need a change there)  [['e1-42914', 'now']]
+PASS  crowd, the spotter's page: the bunker of an eliminated enemy tapped again is a new enemy beside the X, and a teammate tapped in your bunker is drawn beside you; every mark whole, none touching  ([['e2-44361', 'now'], ['e1-42914', 'x']], [['t3-44645', 'now']], [], [])
+PASS  crowd, the demo: a point at 5 v 5 with ten dots (five enemies, two of them doubled up in their D1, drawn side by side a step smaller; four teammates and you), every mark whole; at 28 s one enemy is out: 5 v 4  ('5v5', [['e1', 'last'], ['e3', 'now'], ['e4', 'now'], ['e2', 'last'], ['e5', 'last']], [['t4', 'now'], ['t3', 'now'], ['t2', 'now'], ['t1', 'now']], [{'id': 'e3', 'team': 'them', 'kind': 'now', 'x': 403.15, 'y': 144.4375, 'x0': 4
+PASS  v0.5 ghosts: an enemy last known 10 to 30 s ago is a ghost, not a live mark: 12 s, 20 s and 26 s old give three ghosts a step fainter each (0.72, 0.52, 0.34); 31 s old is gone; a teammate older than 10 s is simply gone  ([['e1', 'now'], ['e2', 'last']], [{'id': 'g1', 'x': 253.80923076923077, 'y': 152.1353846153846, 'x0': 253.80923076923077, 'y0': 152.1353846153846, 'a': 0.72, 'r': 9}, {'id': 'g2', 'x': 285.04615384615386, 'y': 176.06153846153848,
+PASS  v0.5 ghosts, as drawn: a small dotted diamond (3 px in dashes of 4, the enemy red, no black edge, no age written), at its own opacity  [('#ff6152', 3, (4, 4), 0.34), ('#ff6152', 3, (4, 4), 0.52), ('#ff6152', 3, (4, 4), 0.72)]
+PASS  v0.5 ghosts are never counted: SNAKE and DORITO count the live enemies only (DORITO 1, SNAKE 1; the ghost in their TEMPLE 2 is not counted)  (['SNAKE 1', 'ENEMY', 'DORITO 1'], [])
+PASS  v0.5 ghosts end at 30 s: with room for every ghost, 29 s old is still a ghost (the faintest step); 31 s and 45 s old are gone  [{'id': 'h1', 'x': 253.80923076923077, 'y': 152.1353846153846, 'x0': 253.80923076923077, 'y0': 152.1353846153846, 'a': 0.34, 'r': 9}]
+PASS  v0.5 ghosts are never live: an enemy in their CAN 8 with an open lane on you raises the lane (OPEN LANE · THEIR CAN 8); the same player 12 s old is only a ghost, no lane, no message, no cover  ('their CAN 8', 0, 'MAP NOT MEASURED', [{'id': 'x1', 'x': 253.47692307692307, 'y': 289.04615384615386, 'x0': 253.47692307692307, 'y0': 289.04615384615386, 'a': 0.72, 'r': 9}])
+PASS  v0.5 ghosts: never more enemy marks than players they have left (3 left, 2 live: one ghost, the freshest); none on a bunker a live mark holds  ([['e1', 'now'], ['e2', 'last']], [{'id': 'g1', 'x': 253.80923076923077, 'y': 152.1353846153846, 'x0': 253.80923076923077, 'y0': 152.1353846153846, 'a': 0.72, 'r': 9}])
+PASS  v0.5 ghosts: none between points  []
+PASS  v0.5 ghosts: two ghosts at one bunker are laid side by side like any doubled-up pair, never on each other or on a live mark  [{'id': 'g1', 'x': 242.55923076923077, 'y': 152.1353846153846, 'x0': 253.80923076923077, 'y0': 152.1353846153846, 'a': 0.72, 'r': 9}, {'id': 'g2', 'x': 265.0592307692308, 'y': 152.1353846153846, 'x0': 253.80923076923077, 'y0': 152
+PASS  v0.5: two or more at one bunker are drawn a step smaller (0.8): the pair in their D1 and the teammate in your own bunker; a player alone is full size  {'t1': 0.8, 't2': 1, 'e1': 0.8, 'e3': 1, 'e2': 0.8}
+PASS  v0.5 sight cone: with the compass, two thin white rays from your arrow where you look (2 px, fainter in three steps, 150 px, 60 degrees apart), lines only; without a compass none  (None, {'x': 426.60923076923075, 'y': 460.1846153846154, 'deg': 0, 'len': 150, 'half': 30}, [{'k': 'stroke', 'c': 'rgba(255, 255, 255, 0.5)', 'w': 2, 'd': [], 'a': 1, 'on': 'lens'}, {'k': 'stroke', 'c': 'rgba(255, 255, 255, 0.32)'
+PASS  v0.5 sight cone: the lens rules still hold with it (no filled area, nothing in the margin)  {'margin': 0, 'big': 13, 'min': 20, 'out': [], 'e': 1, 'm': 0, 'err': None, 'n': 0}
+PASS  v0.5 lane tone: a rising beep once when an enemy gets an open lane on you, not again while it stays, again for a new one  (0, 1, 1, 2)
+PASS  v0.5 quiet map: during a point, nothing new for 5 s dims the field a step; a new mark brings it straight back  (False, True, False)
+PASS  no page errors
+TOTAL 390 / 390
+exit 0

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#05090B">
+<link rel="icon" href="data:,">
+<title>Field layout editor</title>
+<style>
+:root{--bg:#05090B;--panel:#0E171B;--line:#1F3239;--text:#E8F7FA;--sub:#8FB7C2;--team:#00D8FF;--enemy:#FF5A1F;--warn:#FFC400}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Roboto,"Noto Sans",system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:12px 12px 32px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:20px;letter-spacing:.14em}
+.status{font-size:14px;color:var(--sub)}
+.status.dirty{color:var(--warn)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label{font-size:14px;color:var(--sub);display:flex;align-items:center;gap:6px}
+input,textarea{font:inherit;font-size:15px;color:var(--text);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:6px 8px}
+input[type=number]{width:72px}
+#name{flex:1;min-width:160px}
+.pal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+button{font:inherit;font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--text);background:var(--panel);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:6px 8px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--team);background:#08303A}
+button:disabled{opacity:.4}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+canvas{width:100%;display:block;border-radius:12px;background:#000;touch-action:none}
+.sel{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.sel b{font-size:16px}
+.hint{font-size:14px;color:var(--sub);line-height:1.45;margin:0}
+textarea{width:100%;min-height:110px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+.hidden{display:none}
+a{color:var(--team)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FIELD LAYOUT</h1>
+    <span class="status" id="status">loading…</span>
+  </header>
+  <div class="row">
+    <input id="name" aria-label="Layout name" maxlength="48">
+    <label>W <input id="w" type="number" min="40" max="300" step="5" aria-label="Field width in feet"></label>
+    <label>L <input id="l" type="number" min="60" max="400" step="5" aria-label="Field length in feet"></label>
+  </div>
+  <div class="pal" id="pal" role="group" aria-label="Tap to place"></div>
+  <canvas id="map" aria-label="Field. Tap to place or select a bunker, drag to move it."></canvas>
+  <div class="sel hidden" id="sel">
+    <b id="selName"></b>
+    <div class="grid3">
+      <button id="rotL">Rotate −15°</button>
+      <button id="rotR">Rotate +15°</button>
+      <button id="mid">On the 50: off</button>
+      <button id="label">Name…</button>
+      <button id="del">Delete</button>
+      <button id="done">Done</button>
+    </div>
+  </div>
+  <div class="grid3">
+    <button id="save">Save to room</button>
+    <button id="template">Use template</button>
+    <button id="clear">Clear all</button>
+    <button id="export">Copy JSON</button>
+    <button id="importBtn">Paste JSON</button>
+    <a class="hint" id="back" href="spotter" style="display:flex;align-items:center;justify-content:center">Back to spotter</a>
+  </div>
+  <textarea id="json" class="hidden" aria-label="Layout JSON"></textarea>
+  <button id="loadJson" class="hidden">Load this JSON</button>
+  <p class="hint">Build <b>your half</b> (bottom) — the other half mirrors automatically. Pieces near the center line can sit <b>on the 50</b> instead. Distances are in feet; the dots are every 10 ft. Names like S1, D2 are worked out from position, or set your own with <b>Name…</b>. Save, and every HUD in this room updates live.</p>
+</main>
+<script src="field.js"></script>
+<script src="fields.js"></script>
+<script>
+(function () {
+  'use strict';
+  var F = window.FIELD, $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search);
+  var ROOM = ((qs.get('room') || 'main').replace(/[^\w-]/g, '') || 'main').slice(0, 32);
+  var KEY = 'shud.layout.' + ROOM;
+  $('back').href = 'spotter?room=' + encodeURIComponent(ROOM);
+  // A room named after one of the two fields (maui, sunol) starts from that field's map, not the practice template.
+  var FS = window.FIELDS, FIELD_OF_ROOM = FS && FS.list && FS.list.indexOf(ROOM) >= 0 ? FS[ROOM] : null;
+  function startLayout() { return F.validate(FIELD_OF_ROOM ? FIELD_OF_ROOM.layout : F.TEMPLATE); }
+  var L = startLayout(), sel = -1, tool = 'move', dirty = false, drag = null;
+  if (FIELD_OF_ROOM) $('template').textContent = 'Use ' + FIELD_OF_ROOM.name + ' map';
+  var cv = $('map'), ctx = cv.getContext('2d'), M = 22, sc = 4, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  var pal = [['move', 'Select']].concat(Object.keys(F.TYPES).map(function (k) { return [k, F.TYPES[k].name.replace('Medium ', 'Med. ')]; }));
+  pal.forEach(function (p) {
+    var b = document.createElement('button'); b.textContent = p[1]; b.dataset.t = p[0]; b.setAttribute('aria-pressed', String(p[0] === tool));
+    b.addEventListener('click', function () { tool = p[0]; document.querySelectorAll('#pal button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); });
+    $('pal').appendChild(b);
+  });
+
+  function setDirty(d) { dirty = d; $('status').textContent = d ? 'unsaved changes' : 'saved to room ' + ROOM; $('status').classList.toggle('dirty', d); }
+  function apply() { L = F.load(L); $('name').value = L.name; $('w').value = L.width; $('l').value = L.length; size(); showSel(); }
+  function changed() { L = F.load(L); setDirty(true); draw(); showSel(); try { localStorage.setItem(KEY + '.draft', JSON.stringify(L)); } catch (_) {} }
+
+  function size() {
+    var w = cv.clientWidth; sc = (w - 2 * M) / F.WIDTH;
+    var h = Math.round(F.LENGTH * sc + 2 * M);
+    cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); draw();
+  }
+  function toWorld(ev) {
+    var r = cv.getBoundingClientRect();
+    return [(ev.clientX - r.left - M) / sc - F.WIDTH / 2, (ev.clientY - r.top - M) / sc - F.LENGTH / 2];
+  }
+  function snap(v) { return Math.round(v * 2) / 2; }
+  function hit(x, y) {
+    var best = -1, bd = 5;
+    L.pieces.forEach(function (p, i) {
+      [p.y, p.mid ? null : -p.y].forEach(function (py) {
+        if (py === null) return;
+        var d = Math.hypot(p.x - x, py - y); if (d < bd) { bd = d; best = i; }
+      });
+    });
+    return best;
+  }
+  function place(p, x, y) {
+    p.x = Math.max(-F.WIDTH / 2, Math.min(F.WIDTH / 2, snap(x)));
+    var ay = Math.abs(y);
+    if (p.mid) p.y = 0; else p.y = Math.max(0, Math.min(F.LENGTH / 2, snap(ay)));
+  }
+
+  cv.addEventListener('pointerdown', function (ev) {
+    var w = toWorld(ev), i = hit(w[0], w[1]);
+    if (i >= 0 && tool === 'move') { sel = i; drag = { id: ev.pointerId }; cv.setPointerCapture(ev.pointerId); draw(); showSel(); return; }
+    if (i >= 0 && tool !== 'move') { sel = i; draw(); showSel(); return; }
+    if (tool === 'move') { sel = -1; draw(); showSel(); return; }
+    if (L.pieces.length >= 40) { $('status').textContent = 'max 40 pieces per half'; return; }
+    var p = { type: tool, x: 0, y: 0, rot: tool === 'snake' ? 90 : 0 };
+    if (Math.abs(w[1]) <= 3) p.mid = true;
+    place(p, w[0], w[1]); L.pieces.push(p); sel = L.pieces.length - 1; changed();
+  });
+  cv.addEventListener('pointermove', function (ev) {
+    if (!drag || sel < 0 || ev.pointerId !== drag.id) return;
+    var w = toWorld(ev); place(L.pieces[sel], w[0], w[1]); L = F.load(L); setDirty(true); draw();
+  });
+  function endDrag() { if (drag) { drag = null; changed(); } }
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+  function showSel() {
+    var on = sel >= 0 && L.pieces[sel];
+    $('sel').classList.toggle('hidden', !on); if (!on) return;
+    var p = L.pieces[sel], spot = F.SPOTS.filter(function (s) { return s.side === 'us'; })[sel];
+    $('selName').textContent = (spot ? spot.name + ' · ' : '') + F.TYPES[p.type].name + ' at ' + p.x + ', ' + p.y + ' ft';
+    $('mid').textContent = 'On the 50: ' + (p.mid ? 'on' : 'off');
+  }
+  $('rotL').addEventListener('click', function () { if (sel >= 0) { L.pieces[sel].rot = (L.pieces[sel].rot || 0) - 15; changed(); } });
+  $('rotR').addEventListener('click', function () { if (sel >= 0) { L.pieces[sel].rot = (L.pieces[sel].rot || 0) + 15; changed(); } });
+  $('mid').addEventListener('click', function () { if (sel >= 0) { var p = L.pieces[sel]; p.mid = !p.mid; if (p.mid) p.y = 0; else p.y = Math.max(p.y, 6); changed(); } });
+  $('label').addEventListener('click', function () {
+    if (sel < 0) return; var v = prompt('Callout name (blank = automatic)', L.pieces[sel].label || '');
+    if (v === null) return; if (v.trim()) L.pieces[sel].label = v; else delete L.pieces[sel].label; changed();
+  });
+  $('del').addEventListener('click', function () { if (sel >= 0) { L.pieces.splice(sel, 1); sel = -1; changed(); } });
+  $('done').addEventListener('click', function () { sel = -1; draw(); showSel(); });
+  $('name').addEventListener('change', function () { L.name = this.value; changed(); });
+  $('w').addEventListener('change', function () { L.width = Number(this.value); L = F.load(L); setDirty(true); size(); });
+  $('l').addEventListener('change', function () { L.length = Number(this.value); L = F.load(L); setDirty(true); size(); });
+  $('template').addEventListener('click', function () {
+    if (confirm(FIELD_OF_ROOM ? 'Replace this layout with the ' + FIELD_OF_ROOM.name + ' map from the app (not measured)?' : 'Replace this layout with the template?')) { L = startLayout(); sel = -1; apply(); changed(); }
+  });
+  $('clear').addEventListener('click', function () { if (confirm('Remove every bunker?')) { L.pieces = []; sel = -1; changed(); } });
+  $('export').addEventListener('click', function () {
+    var txt = JSON.stringify(L); $('json').classList.remove('hidden'); $('json').value = txt;
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { $('status').textContent = 'copied JSON'; }).catch(function () {});
+  });
+  $('importBtn').addEventListener('click', function () { $('json').classList.remove('hidden'); $('loadJson').classList.remove('hidden'); $('json').value = ''; $('json').focus(); });
+  $('loadJson').addEventListener('click', function () {
+    try { L = F.validate(JSON.parse($('json').value)); sel = -1; apply(); changed(); $('loadJson').classList.add('hidden'); }
+    catch (_) { $('status').textContent = 'that isn\u2019t valid layout JSON'; }
+  });
+  $('save').addEventListener('click', function () {
+    L = F.load(L);
+    fetch('layout?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: L }) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json().catch(function () { return {}; }); })
+      .then(function (j) {   // this phone's copy carries the time the server saved it: after a server that forgot, the newest copy wins
+        setDirty(false);
+        try { var copy = JSON.parse(JSON.stringify(L)); copy.savedAt = j.savedAt || Date.now(); localStorage.setItem(KEY, JSON.stringify(copy)); localStorage.removeItem(KEY + '.draft'); } catch (_) {}
+      })
+      .catch(function () { $('status').textContent = 'save failed — check your connection'; });
+  });
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (M + F.WIDTH / 2 * sc) * dpr, (M + F.LENGTH / 2 * sc) * dpr);
+    ctx.fillStyle = 'rgba(255,90,31,0.05)'; ctx.fillRect(-F.WIDTH / 2, -F.LENGTH / 2, F.WIDTH, F.LENGTH / 2);
+    F.drawField(ctx, 1.4 / sc, { lineColor: 'rgba(31,169,196,0.6)', bunkerColor: 'rgba(207,239,246,0.75)', fillRGB: '120,205,225',
+      dotColor: 'rgba(127,219,234,0.3)', dotSize: 2 / sc, teamColor: '#00D8FF', enemyColor: '#FF5A1F', highlight: sel, highlightColor: '#FFC400' });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = '700 11px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    F.SPOTS.forEach(function (s) {
+      if (/BASE$/.test(s.name)) return;
+      var x = M + (s.x + F.WIDTH / 2) * sc, y = M + (s.y + F.LENGTH / 2) * sc;
+      ctx.fillStyle = s.side === 'us' ? 'rgba(127,231,255,0.9)' : 'rgba(255,138,92,0.55)';
+      ctx.fillText(s.name.replace('their ', ''), x, y + (s.side === 'us' ? 8 : -8));
+    });
+  }
+
+  window.addEventListener('resize', size);
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  fetch('layout?room=' + ROOM, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (m) {
+    var draft = null, saved = null;
+    try { draft = JSON.parse(localStorage.getItem(KEY + '.draft')); } catch (_) {}
+    try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (_) {}
+    if (!saved || !Array.isArray(saved.pieces)) saved = null;
+    // The newest saved field wins: this phone's copy when the server has none, or only an older one that another phone put back.
+    if (saved && (!m.layout || (saved.savedAt || 0) > (m.layout.savedAt || 0))) {
+      L = F.validate(saved); apply(); setDirty(true);
+      $('status').textContent = m.layout ? 'this phone has a newer layout than the room — tap Save' : 'restored your saved layout — tap Save';
+    }
+    else if (m.layout) { L = F.validate(m.layout); apply(); setDirty(false); }
+    else if (FIELD_OF_ROOM) { L = startLayout(); apply(); setDirty(true); $('status').textContent = FIELD_OF_ROOM.name + ' map (not measured) — check it, then Save'; }
+    else { L = F.validate(F.TEMPLATE); apply(); setDirty(true); $('status').textContent = 'template loaded — edit, then Save'; }
+    if (draft && JSON.stringify(F.validate(draft)) !== JSON.stringify(L) && confirm('Restore your unsaved edits?')) { L = F.validate(draft); apply(); setDirty(true); }
+  }).catch(function () { apply(); $('status').textContent = 'offline — edits stay on this phone'; });
+})();
+</script>
+</body>
+</html>

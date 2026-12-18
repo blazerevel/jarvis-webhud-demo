@@ -31,6 +31,9 @@ canvas{width:100%;display:block;border-radius:12px;background:#000;touch-action:
 .hint{font-size:14px;color:var(--sub);line-height:1.45;margin:0}
 textarea{width:100%;min-height:110px;font-size:12px;font-family:ui-monospace,Menlo,monospace}
 .hidden{display:none}
+.status.bad{color:var(--enemy)}
+#names{font-size:13px;color:var(--sub);line-height:1.5;margin:0}
+#mirror{width:100%}
 a{color:var(--team)}
 </style>
 </head>
@@ -46,6 +49,7 @@ a{color:var(--team)}
     <label>L <input id="l" type="number" min="60" max="400" step="5" aria-label="Field length in feet"></label>
   </div>
   <div class="pal" id="pal" role="group" aria-label="Tap to place"></div>
+  <button id="mirror" class="hidden" aria-pressed="true">Mirror edits to the other half: on</button>
   <canvas id="map" aria-label="Field. Tap to place or select a bunker, drag to move it."></canvas>
   <div class="sel hidden" id="sel">
     <b id="selName"></b>
@@ -53,6 +57,8 @@ a{color:var(--team)}
       <button id="rotL">Rotate −15°</button>
       <button id="rotR">Rotate +15°</button>
       <button id="mid">On the 50: off</button>
+      <button id="q90L" class="hidden">Quarter turn ↺</button>
+      <button id="q90R" class="hidden">Quarter turn ↻</button>
       <button id="label">Name…</button>
       <button id="del">Delete</button>
       <button id="done">Done</button>
@@ -68,35 +74,65 @@ a{color:var(--team)}
   </div>
   <textarea id="json" class="hidden" aria-label="Layout JSON"></textarea>
   <button id="loadJson" class="hidden">Load this JSON</button>
-  <p class="hint">Build <b>your half</b> (bottom) — the other half mirrors automatically. Pieces near the center line can sit <b>on the 50</b> instead. Distances are in feet; the dots are every 10 ft. Names like S1, D2 are worked out from position, or set your own with <b>Name…</b>. Save, and every HUD in this room updates live.</p>
+  <p id="names" class="hidden"></p>
+  <p class="hint" id="hintTS" hidden>A <b>true-size</b> map: every bunker of both halves at its real size and turn. Drag to move, tap a piece button then the field to add. With <b>Mirror</b> on, every move, turn, add and delete is done to the twin on the other half too; a piece dragged onto the 50 becomes one piece there. The names under the bunkers are what Jarvis and the HUD will call them. Save checks the map first, and every HUD in this room updates live.</p>
+  <p class="hint" id="hintOld">Build <b>your half</b> (bottom) — the other half mirrors automatically. Pieces near the center line can sit <b>on the 50</b> instead. Distances are in feet; the dots are every 10 ft. Names like S1, D2 are worked out from position, or set your own with <b>Name…</b>. Save, and every HUD in this room updates live.</p>
 </main>
 <script src="field.js"></script>
 <script src="fields.js"></script>
+<script src="layoutedit.js"></script>
 <script>
 (function () {
   'use strict';
-  var F = window.FIELD, $ = function (id) { return document.getElementById(id); };
+  var F = window.FIELD, LE = window.LAYOUTEDIT, $ = function (id) { return document.getElementById(id); };
   var qs = new URLSearchParams(location.search);
   var ROOM = ((qs.get('room') || 'main').replace(/[^\w-]/g, '') || 'main').slice(0, 32);
   var KEY = 'shud.layout.' + ROOM;
   $('back').href = 'spotter?room=' + encodeURIComponent(ROOM);
   // A room named after one of the two fields (maui, sunol) starts from that field's map, not the practice template.
   var FS = window.FIELDS, FIELD_OF_ROOM = FS && FS.list && FS.list.indexOf(ROOM) >= 0 ? FS[ROOM] : null;
+  var FIELD_TS = !!(FIELD_OF_ROOM && LE && LE.isTS(FIELD_OF_ROOM.layout));
   function startLayout() { return F.validate(FIELD_OF_ROOM ? FIELD_OF_ROOM.layout : F.TEMPLATE); }
-  var L = startLayout(), sel = -1, tool = 'move', dirty = false, drag = null;
+  // ts:        the map open here is a true-size one (v0.6): both halves listed, edited with layoutedit.js
+  // mirror:    true-size edits are done to the twin on the other half too
+  // roomTS:    the room's map is true-size (or the room is a true-size field's and holds no deliberate replacement):
+  //            an old-format map saved over it is asked about first, and sent as a replacement
+  // roomOver:  the room holds an old-format map that was saved as a deliberate replacement of the true-size one
+  var L = startLayout(), sel = -1, tool = 'move', dirty = false, drag = null, ts = false, mirror = true, roomTS = FIELD_TS, roomOver = false;
   if (FIELD_OF_ROOM) $('template').textContent = 'Use ' + FIELD_OF_ROOM.name + ' map';
   var cv = $('map'), ctx = cv.getContext('2d'), M = 22, sc = 4, dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  var pal = [['move', 'Select']].concat(Object.keys(F.TYPES).map(function (k) { return [k, F.TYPES[k].name.replace('Medium ', 'Med. ')]; }));
-  pal.forEach(function (p) {
-    var b = document.createElement('button'); b.textContent = p[1]; b.dataset.t = p[0]; b.setAttribute('aria-pressed', String(p[0] === tool));
-    b.addEventListener('click', function () { tool = p[0]; document.querySelectorAll('#pal button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); });
-    $('pal').appendChild(b);
-  });
+  // An old-format layout that must not replace the room's true-size map (one not marked as a deliberate replacement).
+  function oldOverTS(X) { return roomTS && !!X && typeof X === 'object' && !LE.isTS(X) && X.over !== 'truesize'; }
 
-  function setDirty(d) { dirty = d; $('status').textContent = d ? 'unsaved changes' : 'saved to room ' + ROOM; $('status').classList.toggle('dirty', d); }
-  function apply() { L = F.load(L); $('name').value = L.name; $('w').value = L.width; $('l').value = L.length; size(); showSel(); }
-  function changed() { L = F.load(L); setDirty(true); draw(); showSel(); try { localStorage.setItem(KEY + '.draft', JSON.stringify(L)); } catch (_) {} }
+  function buildPal() {
+    $('pal').textContent = '';
+    var pal = [['move', 'Select']].concat(ts
+      ? LE.PRESETS.map(function (p) { return [p.key, p.name]; })
+      : Object.keys(F.TYPES).map(function (k) { return [k, F.TYPES[k].name.replace('Medium ', 'Med. ')]; }));
+    if (!pal.some(function (p) { return p[0] === tool; })) tool = 'move';
+    pal.forEach(function (p) {
+      var b = document.createElement('button'); b.textContent = p[1]; b.dataset.t = p[0]; b.setAttribute('aria-pressed', String(p[0] === tool));
+      b.addEventListener('click', function () { tool = p[0]; document.querySelectorAll('#pal button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); }); });
+      $('pal').appendChild(b);
+    });
+  }
+  // Show the controls of the kind of map that is open.
+  function mode() {
+    var was = ts; ts = LE.isTS(L);
+    if (was !== ts || !$('pal').children.length) buildPal();
+    ['mirror', 'q90L', 'q90R', 'names'].forEach(function (id) { $(id).classList.toggle('hidden', !ts); });
+    $('mid').classList.toggle('hidden', ts);
+    $('hintTS').hidden = !ts; $('hintOld').hidden = ts;
+    $('mirror').setAttribute('aria-pressed', String(mirror)); $('mirror').textContent = 'Mirror edits to the other half: ' + (mirror ? 'on' : 'off');
+  }
+
+  function say(text, bad) { $('status').textContent = text; $('status').classList.toggle('dirty', !bad && dirty); $('status').classList.toggle('bad', !!bad); }
+  function setDirty(d) { dirty = d; say(d ? 'unsaved changes' : 'saved to room ' + ROOM); }
+  function apply() { L = F.load(L); mode(); $('name').value = L.name; $('w').value = L.width; $('l').value = L.length; size(); showSel(); }
+  function changed() { L = F.load(L); mode(); setDirty(true); draw(); showSel(); try { localStorage.setItem(KEY + '.draft', JSON.stringify(L)); } catch (_) {} }
+  // Put a layout from anywhere (the room, this phone, pasted JSON) in the editor, in its own format.
+  function open(X) { L = F.validate(X); sel = -1; apply(); }
 
   function size() {
     var w = cv.clientWidth; sc = (w - 2 * M) / F.WIDTH;
@@ -109,6 +145,7 @@ a{color:var(--team)}
   }
   function snap(v) { return Math.round(v * 2) / 2; }
   function hit(x, y) {
+    if (ts) return LE.hit(F, x, y);
     var best = -1, bd = 5;
     L.pieces.forEach(function (p, i) {
       [p.y, p.mid ? null : -p.y].forEach(function (py) {
@@ -123,20 +160,39 @@ a{color:var(--team)}
     var ay = Math.abs(y);
     if (p.mid) p.y = 0; else p.y = Math.max(0, Math.min(F.LENGTH / 2, snap(ay)));
   }
+  // A true-size edit: layoutedit.js returns the new layout and where the edited piece is in it.
+  // An edit that would make the map unsavable (a name too long, a piece off the field ...) is refused, in plain words,
+  // before field.js gets to quietly cut or move anything.
+  function refusal(X) { return LE.check(F, X).problems.filter(function (q) { return !/has no bunkers/.test(q); })[0]; }
+  function edit(r) {
+    if (r.error) { say(r.error, true); return false; }
+    var no = refusal(r.layout);
+    if (no) { say('Not changed: ' + no, true); return false; }
+    L = r.layout; sel = r.sel; changed(); return true;
+  }
 
   cv.addEventListener('pointerdown', function (ev) {
     var w = toWorld(ev), i = hit(w[0], w[1]);
-    if (i >= 0 && tool === 'move') { sel = i; drag = { id: ev.pointerId }; cv.setPointerCapture(ev.pointerId); draw(); showSel(); return; }
+    if (i >= 0 && tool === 'move') {
+      sel = i; cv.setPointerCapture(ev.pointerId);
+      drag = { id: ev.pointerId };
+      if (ts) { var p = L.pieces[i]; drag.base = JSON.parse(JSON.stringify(L)); drag.i = i; drag.dx = p.x - w[0]; drag.dy = p.y - w[1]; }
+      draw(); showSel(); return;
+    }
     if (i >= 0 && tool !== 'move') { sel = i; draw(); showSel(); return; }
     if (tool === 'move') { sel = -1; draw(); showSel(); return; }
-    if (L.pieces.length >= 40) { $('status').textContent = 'max 40 pieces per half'; return; }
-    var p = { type: tool, x: 0, y: 0, rot: tool === 'snake' ? 90 : 0 };
-    if (Math.abs(w[1]) <= 3) p.mid = true;
-    place(p, w[0], w[1]); L.pieces.push(p); sel = L.pieces.length - 1; changed();
+    if (ts) { edit(LE.add(L, tool, w[0], w[1], { mirror: mirror })); return; }
+    if (L.pieces.length >= 40) { say('max 40 pieces per half', true); return; }
+    var q = { type: tool, x: 0, y: 0, rot: tool === 'snake' ? 90 : 0 };
+    if (Math.abs(w[1]) <= 3) q.mid = true;
+    place(q, w[0], w[1]); L.pieces.push(q); sel = L.pieces.length - 1; changed();
   });
   cv.addEventListener('pointermove', function (ev) {
     if (!drag || sel < 0 || ev.pointerId !== drag.id) return;
-    var w = toWorld(ev); place(L.pieces[sel], w[0], w[1]); L = F.load(L); setDirty(true); draw();
+    var w = toWorld(ev);
+    if (ts) { var r = LE.move(drag.base, drag.i, w[0] + drag.dx, w[1] + drag.dy, { mirror: mirror }); L = r.layout; sel = r.sel; }
+    else place(L.pieces[sel], w[0], w[1]);
+    L = F.load(L); setDirty(true); draw();
   });
   function endDrag() { if (drag) { drag = null; changed(); } }
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
@@ -144,44 +200,92 @@ a{color:var(--team)}
   function showSel() {
     var on = sel >= 0 && L.pieces[sel];
     $('sel').classList.toggle('hidden', !on); if (!on) return;
-    var p = L.pieces[sel], spot = F.SPOTS.filter(function (s) { return s.side === 'us'; })[sel];
+    var p = L.pieces[sel];
+    if (ts) {
+      var nm = LE.names(F, L), t = mirror ? LE.twinOf(L, sel) : -1, P = LE.PRESETS.filter(function (k) { return k.app === p.app && k.kind === p.kind; })[0];
+      $('selName').textContent = (nm[sel] || 'snake (cover, not a spot)') + ' · ' + (P ? P.name : p.app || p.kind) + ' at ' + p.x + ', ' + p.y + ' ft, turned ' + p.rot + '°' +
+        (t >= 0 ? ' · twin: ' + (nm[t] || 'snake') : LE.onMid(p.y) ? ' · on the 50' : mirror ? ' · no twin' : '');
+      return;
+    }
+    var spot = F.SPOTS.filter(function (s) { return s.side === 'us'; })[sel];
     $('selName').textContent = (spot ? spot.name + ' · ' : '') + F.TYPES[p.type].name + ' at ' + p.x + ', ' + p.y + ' ft';
     $('mid').textContent = 'On the 50: ' + (p.mid ? 'on' : 'off');
   }
-  $('rotL').addEventListener('click', function () { if (sel >= 0) { L.pieces[sel].rot = (L.pieces[sel].rot || 0) - 15; changed(); } });
-  $('rotR').addEventListener('click', function () { if (sel >= 0) { L.pieces[sel].rot = (L.pieces[sel].rot || 0) + 15; changed(); } });
-  $('mid').addEventListener('click', function () { if (sel >= 0) { var p = L.pieces[sel]; p.mid = !p.mid; if (p.mid) p.y = 0; else p.y = Math.max(p.y, 6); changed(); } });
+  function turn(deg) {
+    if (sel < 0) return;
+    if (ts) edit(LE.rotate(L, sel, deg, { mirror: mirror }));
+    else { L.pieces[sel].rot = (L.pieces[sel].rot || 0) + deg; changed(); }
+  }
+  $('rotL').addEventListener('click', function () { turn(-15); });
+  $('rotR').addEventListener('click', function () { turn(15); });
+  $('q90L').addEventListener('click', function () { turn(-90); });
+  $('q90R').addEventListener('click', function () { turn(90); });
+  $('mirror').addEventListener('click', function () { mirror = !mirror; mode(); draw(); showSel(); });
+  $('mid').addEventListener('click', function () { if (sel >= 0 && !ts) { var p = L.pieces[sel]; p.mid = !p.mid; if (p.mid) p.y = 0; else p.y = Math.max(p.y, 6); changed(); } });
   $('label').addEventListener('click', function () {
     if (sel < 0) return; var v = prompt('Callout name (blank = automatic)', L.pieces[sel].label || '');
-    if (v === null) return; if (v.trim()) L.pieces[sel].label = v; else delete L.pieces[sel].label; changed();
+    if (v === null) return;
+    if (ts) { edit(LE.label(L, sel, v, { mirror: mirror })); return; }
+    if (v.trim()) L.pieces[sel].label = v; else delete L.pieces[sel].label; changed();
   });
-  $('del').addEventListener('click', function () { if (sel >= 0) { L.pieces.splice(sel, 1); sel = -1; changed(); } });
+  $('del').addEventListener('click', function () {
+    if (sel < 0) return;
+    if (ts) { edit(LE.del(L, sel, { mirror: mirror })); return; }
+    L.pieces.splice(sel, 1); sel = -1; changed();
+  });
   $('done').addEventListener('click', function () { sel = -1; draw(); showSel(); });
   $('name').addEventListener('change', function () { L.name = this.value; changed(); });
-  $('w').addEventListener('change', function () { L.width = Number(this.value); L = F.load(L); setDirty(true); size(); });
-  $('l').addEventListener('change', function () { L.length = Number(this.value); L = F.load(L); setDirty(true); size(); });
+  function resize(k, v) {
+    if (ts) { var X = JSON.parse(JSON.stringify(L)); X[k] = v; var no = refusal(X); if (no) { $('w').value = L.width; $('l').value = L.length; say('Not changed: ' + no, true); return; } }
+    L[k] = v; L = F.load(L); setDirty(true); size();
+  }
+  $('w').addEventListener('change', function () { resize('width', Number(this.value)); });
+  $('l').addEventListener('change', function () { resize('length', Number(this.value)); });
   $('template').addEventListener('click', function () {
-    if (confirm(FIELD_OF_ROOM ? 'Replace this layout with the ' + FIELD_OF_ROOM.name + ' map from the app (not measured)?' : 'Replace this layout with the template?')) { L = startLayout(); sel = -1; apply(); changed(); }
+    if (confirm(FIELD_OF_ROOM ? 'Replace this layout with the ' + FIELD_OF_ROOM.name + ' map from the app (not measured)?' : 'Replace this layout with the template?')) { open(startLayout()); changed(); }
   });
   $('clear').addEventListener('click', function () { if (confirm('Remove every bunker?')) { L.pieces = []; sel = -1; changed(); } });
   $('export').addEventListener('click', function () {
     var txt = JSON.stringify(L); $('json').classList.remove('hidden'); $('json').value = txt;
-    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { $('status').textContent = 'copied JSON'; }).catch(function () {});
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { say('copied JSON'); }).catch(function () {});
   });
   $('importBtn').addEventListener('click', function () { $('json').classList.remove('hidden'); $('loadJson').classList.remove('hidden'); $('json').value = ''; $('json').focus(); });
   $('loadJson').addEventListener('click', function () {
-    try { L = F.validate(JSON.parse($('json').value)); sel = -1; apply(); changed(); $('loadJson').classList.add('hidden'); }
-    catch (_) { $('status').textContent = 'that isn\u2019t valid layout JSON'; }
+    var X;
+    try { X = JSON.parse($('json').value); } catch (_) { say('that isn\u2019t valid layout JSON', true); return; }
+    if (!X || typeof X !== 'object' || !Array.isArray(X.pieces)) { say('that isn\u2019t valid layout JSON', true); return; }
+    if (LE.isTS(X)) { var no = refusal(X); if (no) { say('Not loaded: ' + no, true); return; } }
+    open(X); changed(); $('loadJson').classList.add('hidden');
+    if (oldOverTS(X)) say('old-format map: saving it would replace this room\u2019s true-size map (you will be asked)', true);
   });
   $('save').addEventListener('click', function () {
+    var body;
     L = F.load(L);
-    fetch('layout?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: L }) })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json().catch(function () { return {}; }); })
-      .then(function (j) {   // this phone's copy carries the time the server saved it: after a server that forgot, the newest copy wins
-        setDirty(false);
-        try { var copy = JSON.parse(JSON.stringify(L)); copy.savedAt = j.savedAt || Date.now(); localStorage.setItem(KEY, JSON.stringify(copy)); localStorage.removeItem(KEY + '.draft'); } catch (_) {}
+    if (ts) {
+      var c = LE.check(F, L);       // field.js validateTS, and nothing it would quietly cut or drop
+      if (!c.ok) { say('Not saved: ' + c.problems[0] + (c.problems.length > 1 ? ' (and ' + (c.problems.length - 1) + ' more)' : ''), true); return; }
+      body = { layout: c.layout };
+    } else {
+      // An old-format map: the HUD (v0.6) shows a field's true-size map unless an old-format one was saved on purpose in
+      // its place. So it is saved only after a yes, and the server is told it is a replacement.
+      if (!roomOver && !confirm('This is an old-format (v0.5) map. Saving it replaces the true-size ' + (FIELD_OF_ROOM ? FIELD_OF_ROOM.name + ' ' : 'field ') +
+        'map of room ' + ROOM + ' on every HUD. Replace the true-size map?')) { say('not saved: the room keeps its true-size map'); return; }
+      body = { layout: L, replace: true };
+    }
+    say('saving…');
+    fetch('layout?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) {
+        if (r.status === 409) throw new Error('Not saved: this room has a true-size map. Open it again, or save this one as a replacement.');
+        if (r.status === 400) throw new Error('Not saved: the server refused this map as not valid.');
+        if (!r.ok) throw new Error('save failed — check your connection');
+        return r.json().catch(function () { return {}; });
       })
-      .catch(function () { $('status').textContent = 'save failed — check your connection'; });
+      .then(function (j) {   // this phone's copy carries the time the server saved it: after a server that forgot, the newest copy wins
+        roomTS = ts || (FIELD_TS && !body.replace); roomOver = !ts && !!body.replace;
+        setDirty(false);
+        try { var copy = JSON.parse(JSON.stringify(body.layout)); copy.savedAt = j.savedAt || Date.now(); if (roomOver) copy.over = 'truesize'; localStorage.setItem(KEY, JSON.stringify(copy)); localStorage.removeItem(KEY + '.draft'); } catch (_) {}
+      })
+      .catch(function (e) { say(e && /^Not saved|^save failed/.test(e.message) ? e.message : 'save failed — check your connection', true); });
   });
 
   function draw() {
@@ -190,33 +294,59 @@ a{color:var(--team)}
     ctx.fillStyle = 'rgba(255,90,31,0.05)'; ctx.fillRect(-F.WIDTH / 2, -F.LENGTH / 2, F.WIDTH, F.LENGTH / 2);
     F.drawField(ctx, 1.4 / sc, { lineColor: 'rgba(31,169,196,0.6)', bunkerColor: 'rgba(207,239,246,0.75)', fillRGB: '120,205,225',
       dotColor: 'rgba(127,219,234,0.3)', dotSize: 2 / sc, teamColor: '#00D8FF', enemyColor: '#FF5A1F', highlight: sel, highlightColor: '#FFC400' });
+    if (ts && mirror && sel >= 0) {             // the twin that every edit also changes
+      var t = LE.twinOf(L, sel);
+      F.BUNKERS.forEach(function (b) {
+        if (b.index !== t) return;
+        F.path(ctx, b); ctx.setLineDash([1.2, 0.8]); ctx.lineWidth = 2 / sc; ctx.strokeStyle = '#FFC400'; ctx.stroke(); ctx.setLineDash([]);
+      });
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = '700 11px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + (ts ? 9 : 11) + 'px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     F.SPOTS.forEach(function (s) {
       if (/BASE$/.test(s.name)) return;
       var x = M + (s.x + F.WIDTH / 2) * sc, y = M + (s.y + F.LENGTH / 2) * sc;
       ctx.fillStyle = s.side === 'us' ? 'rgba(127,231,255,0.9)' : 'rgba(255,138,92,0.55)';
-      ctx.fillText(s.name.replace('their ', ''), x, y + (s.side === 'us' ? 8 : -8));
+      ctx.fillText(s.name.replace('their ', ''), x, y + (s.side === 'us' ? (ts ? 3 : 8) : (ts ? -3 : -8)));
     });
+    if (ts) $('names').textContent = 'Callout names, your half: ' + F.SPOTS.filter(function (s) { return s.side === 'us'; }).map(function (s) { return s.name; }).join(' · ');
   }
 
   window.addEventListener('resize', size);
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  // For the checks: what the editor holds right now.
+  window.__editor = function () { return { ts: ts, mirror: mirror, sel: sel, roomTS: roomTS, roomOver: roomOver, dirty: dirty, pieces: L.pieces.length, status: $('status').textContent }; };
+  mode();
   fetch('layout?room=' + ROOM, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (m) {
-    var draft = null, saved = null;
+    var srv = m && m.layout && typeof m.layout === 'object' && Array.isArray(m.layout.pieces) ? m.layout : null, draft = null, saved = null, note = '';
+    roomOver = !!srv && !LE.isTS(srv) && srv.over === 'truesize';
+    roomTS = (!!srv && LE.isTS(srv)) || (FIELD_TS && !roomOver);
     try { draft = JSON.parse(localStorage.getItem(KEY + '.draft')); } catch (_) {}
     try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (_) {}
     if (!saved || !Array.isArray(saved.pieces)) saved = null;
+    if (!draft || !Array.isArray(draft.pieces)) draft = null;
+    // v0.6: an old-format copy (the room's, this phone's or an unsaved draft) never takes the place of a true-size map.
+    if (oldOverTS(saved)) { saved = null; note = ' (this phone\u2019s old-format copy is not used)'; }
+    if (oldOverTS(draft)) draft = null;
+    var srvOld = oldOverTS(srv);
     // The newest saved field wins: this phone's copy when the server has none, or only an older one that another phone put back.
-    if (saved && (!m.layout || (saved.savedAt || 0) > (m.layout.savedAt || 0))) {
-      L = F.validate(saved); apply(); setDirty(true);
-      $('status').textContent = m.layout ? 'this phone has a newer layout than the room — tap Save' : 'restored your saved layout — tap Save';
+    if (saved && (!srv || srvOld || (saved.savedAt || 0) > (srv.savedAt || 0))) {
+      open(saved); setDirty(true);
+      say((srv ? 'this phone has a newer layout than the room — tap Save' : 'restored your saved layout — tap Save') + note);
     }
-    else if (m.layout) { L = F.validate(m.layout); apply(); setDirty(false); }
-    else if (FIELD_OF_ROOM) { L = startLayout(); apply(); setDirty(true); $('status').textContent = FIELD_OF_ROOM.name + ' map (not measured) — check it, then Save'; }
-    else { L = F.validate(F.TEMPLATE); apply(); setDirty(true); $('status').textContent = 'template loaded — edit, then Save'; }
-    if (draft && JSON.stringify(F.validate(draft)) !== JSON.stringify(L) && confirm('Restore your unsaved edits?')) { L = F.validate(draft); apply(); setDirty(true); }
-  }).catch(function () { apply(); $('status').textContent = 'offline — edits stay on this phone'; });
+    else if (srv && !srvOld) {
+      open(srv); setDirty(false);
+      if (!LE.isTS(srv) && !roomOver) say('old-format (v0.5) map: the HUD shows the field\u2019s true-size map until this is saved as a replacement');
+      else if (note) say($('status').textContent + note);
+    }
+    else if (FIELD_OF_ROOM) {
+      open(startLayout()); setDirty(true);
+      say(srvOld ? 'this room had an old-format (v0.5) map; the HUD uses the true-size ' + FIELD_OF_ROOM.name + ' map (not measured) — check it, then Save'
+        : FIELD_OF_ROOM.name + ' map (not measured) — check it, then Save');
+    }
+    else { open(F.TEMPLATE); setDirty(true); say('template loaded — edit, then Save'); }
+    if (draft && JSON.stringify(F.validate(draft)) !== JSON.stringify(F.validate(L)) && confirm('Restore your unsaved edits?')) { open(draft); setDirty(true); }
+  }).catch(function () { apply(); say('offline — edits stay on this phone'); });
 })();
 </script>
 </body>

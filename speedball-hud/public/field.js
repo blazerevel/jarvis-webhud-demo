@@ -44,6 +44,7 @@
   // Clean up any layout (from a file, the editor or the server) before use.
   function validate(L) {
     L = L && typeof L === 'object' ? L : {};
+    if (L.format === 'truesize') return validateTS(L);
     var W = num(L.width, 40, 300, 120), Ln = num(L.length, 60, 400, 150), out = [];
     (Array.isArray(L.pieces) ? L.pieces : []).slice(0, 80).forEach(function (p) {
       if (!p || !Object.prototype.hasOwnProperty.call(TYPES, p.type)) return;     // "__proto__", "constructor" … are not bunker types
@@ -54,6 +55,138 @@
       out.push(q);
     });
     return { name: String(L.name || 'Field layout').slice(0, 48), width: W, length: Ln, pieces: out };
+  }
+
+
+  // ---------- true-size layouts (v0.6) ----------
+  // A true-size layout lists every piece where it stands, on both halves (nothing is mirrored for it), with its real
+  // size in feet: kind (dorito, pyr, tower, box, node, cyl, tube), app (what it looks like: dorito, mdorito, temple, maya,
+  // brick, gbrick, can, cake, snake), x and y (feet, field centre, y+ toward OUR base), rot (degrees), L and W (feet),
+  // diam (cyl and tube), h (height, feet) and, for a tube, its two ends p1 and p2. It comes from the measured lens map
+  // (v4-true-size/export/layout_final.json).
+  var KINDS = { dorito: 1, pyr: 1, tower: 1, box: 1, node: 1, cyl: 1, tube: 1 };
+  var APPS = /^(dorito|mdorito|temple|maya|brick|gbrick|can|cake|snake|tree)$/;
+  function validateTS(L) {
+    var W = num(L.width, 40, 300, 120), Ln = num(L.length, 60, 400, 150), out = [];
+    function r1(v) { return Math.round(v * 100) / 100; }
+    function end(e) { return Array.isArray(e) && e.length === 2 ? [r1(num(e[0], -W / 2, W / 2, 0)), r1(num(e[1], -Ln / 2, Ln / 2, 0))] : null; }
+    (Array.isArray(L.pieces) ? L.pieces : []).slice(0, 160).forEach(function (p, i) {
+      if (!p || typeof p !== 'object' || !Object.prototype.hasOwnProperty.call(KINDS, p.kind)) return;
+      var q = { id: String(p.id || 'p' + i).replace(/[^\w-]/g, '').slice(0, 24) || 'p' + i, kind: p.kind,
+        app: APPS.test(String(p.app)) ? String(p.app) : '',
+        x: r1(num(p.x, -W / 2, W / 2, 0)), y: r1(num(p.y, -Ln / 2, Ln / 2, 0)), rot: r1(num(p.rot, -360, 360, 0)),
+        L: r1(num(p.L, 0, 40, 4)), W: r1(num(p.W, 0, 40, 4)), diam: r1(num(p.diam, 0, 20, 0)), h: r1(num(p.h, 0, 20, 4)) };
+      if (q.kind === 'tube') {
+        q.p1 = end(p.p1); q.p2 = end(p.p2);
+        if (!q.p1 || !q.p2) return;
+        if (!q.diam) q.diam = 2;
+      }
+      if (q.kind === 'cyl' && !q.diam) q.diam = Math.max(q.L, q.W) || 3;
+      if (p.label) q.label = String(p.label).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 12);
+      out.push(q);
+    });
+    return { format: 'truesize', name: String(L.name || 'Field layout').slice(0, 48), width: W, length: Ln, pieces: out };
+  }
+  // The real footprint of a true-size piece, in feet: a can is a circle, a tube a long thin box along its two ends, and
+  // everything else its own rectangle, turned by rot. Used for line of sight and for "which bunker is he at".
+  function footprintTS(p) {
+    if (p.kind === 'cyl') return { shape: 'circle', x: p.x, y: p.y, r: Math.max(0.8, p.diam / 2) };
+    var pts, i;
+    if (p.kind === 'tube') {
+      var dx = p.p2[0] - p.p1[0], dy = p.p2[1] - p.p1[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * p.diam / 2, ny = dx / l * p.diam / 2;
+      pts = [[p.p1[0] + nx, p.p1[1] + ny], [p.p2[0] + nx, p.p2[1] + ny], [p.p2[0] - nx, p.p2[1] - ny], [p.p1[0] - nx, p.p1[1] - ny]];
+    } else {
+      var a = p.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), hl = Math.max(p.L, 1) / 2, hw = Math.max(p.W, 1) / 2;
+      pts = [[hl, hw], [-hl, hw], [-hl, -hw], [hl, -hw]].map(function (q) { return [p.x + q[0] * c - q[1] * s, p.y + q[0] * s + q[1] * c]; });
+    }
+    for (i = 0; i < pts.length; i++) pts[i] = [Math.round(pts[i][0] * 100) / 100, Math.round(pts[i][1] * 100) / 100];
+    return { shape: 'poly', pts: pts };
+  }
+  // Which half a true-size piece is on: 'us' (y > 2), 'them' (y < -2) or 'mid' (on the 50).
+  function halfTS(p) { return p.y > 2 ? 'us' : p.y < -2 ? 'them' : 'mid'; }
+  // Callout names, the way players call them: side + depth from your own base. Snake side (x < -W/6): S1 nearest your
+  // base, S2 the next one up the field... ; dorito side (x > W/6): D1, D2... ; the middle lane: HOME (the one nearest
+  // your base), then MID 1, MID 2... On the 50: S50 and D50 (the one nearest each side line), CENTER (the middle one);
+  // any other piece on the 50 is named for what it is (CAN 50, TEMPLE 50...). Tubes (the snake itself, low arms) are
+  // cover for line of sight but no spot of their own. The same names serve both halves: theirs are "their S2" etc.
+  var APPWORD = { dorito: 'DORITO', mdorito: 'DORITO', temple: 'TEMPLE', maya: 'MAYA', brick: 'BRICK', gbrick: 'BIG BRICK', can: 'CAN', cake: 'CAKE', tree: 'TREE' };
+  function nameTS(pieces, W) {
+    var names = new Array(pieces.length), lanes = { S: [], D: [], M: [] }, mids = { S: [], D: [], M: [] }, used = Object.create(null);
+    function lane(p) { return p.x < -W / 6 ? 'S' : p.x > W / 6 ? 'D' : 'M'; }
+    pieces.forEach(function (p, i) {
+      if (p.kind === 'tube') return;
+      var d = Math.abs(p.y);
+      if (p.label) { names[i] = p.label; return; }
+      (halfTS(p) === 'mid' ? mids : lanes)[lane(p)].push({ i: i, d: d, x: p.x });
+    });
+    ['S', 'D'].forEach(function (k) {
+      lanes[k].sort(function (a, b) { return b.d - a.d || Math.abs(b.x) - Math.abs(a.x); });
+      lanes[k].forEach(function (e, n) { names[e.i] = k + (n + 1); });
+      mids[k].sort(function (a, b) { return Math.abs(b.x) - Math.abs(a.x); });
+      if (mids[k].length) names[mids[k][0].i] = k + '50';
+    });
+    // The middle lane: the piece nearest our base is HOME; the rest go by their shape, numbered from our base when the
+    // shape comes up more than once ("MAYA 1", "MAYA 2"; a lone one is just "CAN"). A dorito-shaped piece in the
+    // middle is a PYRAMID, so that "dorito 2" always means the dorito lane.
+    function word(p) { var w = APPWORD[p.app] || 'BUNKER'; return w === 'DORITO' ? 'PYRAMID' : w; }
+    lanes.M.sort(function (a, b) { return b.d - a.d || Math.abs(a.x) - Math.abs(b.x); });
+    var cnt = Object.create(null), k2 = Object.create(null);
+    lanes.M.forEach(function (e, n) { if (n) cnt[word(pieces[e.i])] = (cnt[word(pieces[e.i])] || 0) + 1; });
+    lanes.M.forEach(function (e, n) {
+      if (!n) { names[e.i] = 'HOME'; return; }
+      var w = word(pieces[e.i]); k2[w] = (k2[w] || 0) + 1;
+      names[e.i] = cnt[w] > 1 ? w + ' ' + k2[w] : w;
+    });
+    // On the 50: S50 and D50 at the ends, CENTER nearest the middle, the rest by shape ("TEMPLE 50"). When a shape comes
+    // up more than once there, the one clearly nearest the middle keeps "CAN 50" and the others are told apart by their
+    // side ("CAN 50 S", "CAN 50 D"); two the same distance out are both told by side ("TEMPLE 50 S", "TEMPLE 50 D").
+    // (A third one on one side would count on, "CAN 50 D 2"; neither field has one.)
+    mids.M.sort(function (a, b) { return Math.abs(a.x) - Math.abs(b.x); });
+    if (mids.M.length) names[mids.M[0].i] = 'CENTER';
+    var rest = mids.S.concat(mids.M, mids.D).filter(function (e) { return !names[e.i]; }), byW = Object.create(null);
+    rest.forEach(function (e) { var w = word(pieces[e.i]); (byW[w] = byW[w] || []).push(e); });
+    Object.keys(byW).forEach(function (w) {
+      var g = byW[w].sort(function (a, b) { return Math.abs(a.x) - Math.abs(b.x); }), sc = Object.create(null);
+      if (g.length === 1 || Math.abs(g[1].x) - Math.abs(g[0].x) > 2) { names[g[0].i] = w + ' 50'; g = g.slice(1); }
+      g.forEach(function (e) {
+        var sd = e.x < 0 ? 'S' : 'D'; sc[sd] = (sc[sd] || 0) + 1;
+        names[e.i] = w + ' 50 ' + sd + (sc[sd] > 1 ? ' ' + sc[sd] : '');
+      });
+    });
+    used.BASE = 1;
+    pieces.forEach(function (p, i) {                            // every name once ("CAN 50", "CAN 50 2")
+      var n = names[i], k = 2;
+      if (n === undefined) return;
+      if (used[n]) { while (used[n + ' ' + k]) k++; n = names[i] = n + ' ' + k; }
+      used[n] = 1;
+    });
+    return names;
+  }
+  function loadTS(L) {
+    var W = L.width, B = [], S = [];
+    // each half is named on its own, from its own base: their pieces as seen from their end (y turned round)
+    var ours = [], theirs = [], oi = [], ti = [];
+    L.pieces.forEach(function (p, i) {
+      var h = halfTS(p);
+      if (h !== 'them') { ours.push(p); oi.push(i); }
+      if (h !== 'us') { theirs.push({ kind: p.kind, app: p.app, x: p.x, y: -p.y, label: p.label }); ti.push(i); }
+    });
+    var nUs = nameTS(ours, W), nThem = nameTS(theirs, W), nameUs = {}, nameThem = {};
+    oi.forEach(function (i, k) { if (nUs[k]) nameUs[i] = nUs[k]; });
+    ti.forEach(function (i, k) { if (nThem[k]) nameThem[i] = nThem[k]; });
+    L.pieces.forEach(function (p, i) {
+      var fp = footprintTS(p), h = halfTS(p), bb = bbox(fp), bi = B.length;
+      fp.type = p.app || p.kind; fp.kind = p.kind; fp.tall = p.h >= 4.5; fp.fill = 0.16; fp.side = h; fp.index = i; fp.ts = p;
+      fp.name = p.kind === 'tube' ? '' : h === 'them' ? 'their ' + nameThem[i] : nameUs[i];
+      B.push(fp);
+      if (p.kind === 'tube') return;
+      if (h !== 'them') S.push({ name: nameUs[i], x: Math.round(p.x * 10) / 10, y: Math.round((bb[3] + 2.5) * 10) / 10, side: 'us', bi: bi });
+      if (h !== 'us') S.push({ name: 'their ' + nameThem[i], x: Math.round(p.x * 10) / 10, y: Math.round((bb[1] - 2.5) * 10) / 10, side: 'them', bi: bi });
+    });
+    S.push({ name: 'BASE', x: 0, y: L.length / 2 - 3, side: 'us', bi: -1 });
+    S.push({ name: 'their BASE', x: 0, y: -L.length / 2 + 3, side: 'them', bi: -1 });
+    F.BUNKERS = B; F.SPOTS = S;
+    return L;
   }
 
   // Footprint of a piece as a polygon (or circle) in field coordinates.
@@ -115,7 +248,8 @@
 
   function load(layout) {
     var L = validate(layout || TEMPLATE);
-    F.layout = L; F.NAME = L.name; F.WIDTH = L.width; F.LENGTH = L.length;
+    F.layout = L; F.NAME = L.name; F.WIDTH = L.width; F.LENGTH = L.length; F.TRUESIZE = L.format === 'truesize';
+    if (F.TRUESIZE) return loadTS(L);
     var names = nameAll(L.pieces, L.width), theirNames = nameAll(L.pieces, L.width, true), B = [], S = [];
     function spotFor(fp, p, mirror) {
       var b = bbox(fp), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, sgn = mirror ? -1 : 1;
@@ -157,8 +291,35 @@
       if (d < bd) { bd = d; best = s; }
     });
     if (maxDist != null && bd > maxDist) return null;
-    return best ? { name: best.name, x: best.x, y: best.y, side: best.side, d: bd } : null;
+    return best ? { name: best.name, x: best.x, y: best.y, side: best.side, d: bd, bi: best.bi == null ? -1 : best.bi } : null;
   }
+
+  // ---------- the magnet (v0.6): his marker always sits behind a bunker ----------
+  // A position that is not a bunker's (GPS, or any rough x, y) is snapped to the nearest bunker's spot, never to open
+  // field. It moves to another bunker only once that one has been clearly nearer (by MARGIN feet) for HOLD_MS without a
+  // break: GPS that wanders a few feet does not make the marker jump. reset() puts it on the base (start of a point).
+  function magnet(opt) {
+    opt = opt || {};
+    var HOLD_MS = opt.holdMs || 2000, MARGIN = opt.margin == null ? 3 : opt.margin, side = opt.side || 'us';
+    var m = { cur: null, cand: null, since: 0 };
+    function spot(name) { for (var i = 0; i < F.SPOTS.length; i++) if (F.SPOTS[i].name === name) return F.SPOTS[i]; return null; }
+    m.reset = function () { m.cur = spot('BASE'); m.cand = null; m.since = 0; return m.cur; };
+    m.feed = function (x, y, t) {
+      if (!(isFinite(x) && isFinite(y))) return m.cur;
+      var best = nearestSpot(x, y, null, side), now;
+      if (!best) return m.cur;
+      if (!m.cur || !spot(m.cur.name)) { m.cur = spot(best.name); m.cand = null; return m.cur; }
+      if (best.name === m.cur.name) { m.cand = null; return m.cur; }
+      now = Math.hypot(m.cur.x - x, m.cur.y - y);
+      if (best.d + MARGIN > now) { m.cand = null; return m.cur; }          // not clearly nearer: stay
+      if (!m.cand || m.cand !== best.name) { m.cand = best.name; m.since = t; return m.cur; }
+      if (t - m.since >= HOLD_MS) { m.cur = spot(best.name); m.cand = null; }
+      return m.cur;
+    };
+    m.reset();
+    return m;
+  }
+
   function sideOf(x) { return x < -F.WIDTH / 6 ? 'SNAKE' : (x > F.WIDTH / 6 ? 'DORITO' : 'MID'); }
 
   // ---------- drawing (context already transformed into feet) ----------
@@ -254,6 +415,7 @@
   }
 
   F.validate = validate; F.load = load; F.footprint = footprint; F.nearestSpot = nearestSpot; F.sideOf = sideOf;
+  F.magnet = magnet; F.footprintTS = footprintTS;
   F.path = path; F.drawField = drawField; F.laneOpen = laneOpen; F.speakName = speakName;
   load(TEMPLATE);
   window.FIELD = F;

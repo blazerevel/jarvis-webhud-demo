@@ -90,42 +90,37 @@ nav a{text-decoration:none;font-weight:700;font-size:14px;border:1.5px solid var
   </ol>
 
   <h2 id="lens">3 · What the lens shows</h2>
-  <p>Top row: the count, us against them (5 v 5 at the start of a point), ENEMY over their base, and the point clock. Beside the map, SNAKE and DORITO, each under how many enemies are known on that side. The map itself is one quiet grey-blue, so the marks stand out. The lens shows up to five enemies and four teammates, and you: the most important first (whoever shoots at you, open lanes, seen now, the freshest).</p>
+  <p>The map fills the lens from top to bottom, at true size: every bunker in its real shape, size and place, all drawn in blue (taller bunkers a brighter blue with a thicker line). Doritos are triangles and temples trapezoids, wide side down on both halves; snakes are thin lines. A faint 10 ft grid, and a faint 50 beside the centre line. Your team is always at the bottom (the green base box), theirs at the top (the red one). Green is always your team, red always the enemy.</p>
+  <p>Left of the map: the score, us against them (5 v 5 at the start of a point). Right of it, top to bottom: the point clock; <b>YOU</b> and your bunker in callout words (DORITO 2); <b>HEARD</b>, the last callout (red for them, green for us) and how long ago; the field's name at the bottom. There is no LIVE word: the strip says <b>NO LINK</b>, in red, only when the link drops.</p>
   <div class="lens">
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 7 L34 17 L24 27 L14 17 Z" fill="var(--enemy)"/></svg>
-    <p><b>Solid red diamond:</b> an enemy seen in the last second and a half. Marks are small, like a UAV dot: red is them, cyan is us.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 4 L37 17 L24 30 L11 17 Z" fill="none" stroke="var(--enemy)" stroke-width="3.5" stroke-linejoin="round"/><text x="44" y="23" fill="var(--enemyText)" font-size="15" font-weight="700" font-family="Roboto,sans-serif">6s</text></svg>
-    <p><b>Hollow diamond with seconds:</b> last seen that long ago. At 10 seconds it turns into a ghost.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M20 8 L24 4 L28 8 M33 13 L37 17 L33 21 M28 26 L24 30 L20 26 M15 21 L11 17 L15 13" fill="none" stroke="var(--enemy)" stroke-width="3.5"/><text x="44" y="23" fill="var(--enemyText)" font-size="15" font-weight="700" font-family="Roboto,sans-serif">1s</text></svg>
-    <p><b>Broken diamond with seconds:</b> called out by voice. Heard, never seen.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 8 L32 16 L24 24 L16 16 Z" fill="none" stroke="var(--enemy)" stroke-width="2.5" stroke-dasharray="3 3" opacity=".6"/></svg>
-    <p><b>Faint dotted diamond (a ghost):</b> where an enemy was last known, 10 to 30 seconds ago. It gets fainter in three steps and is gone at 30 seconds. A ghost is a guess, never live: no lane warning, count or cover advice comes from it, and there are never more enemy marks than players they have left. Ask "Jarvis, who's left?" for how old each one is.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="13" fill="none" stroke="var(--enemy)" stroke-width="3"/><path d="M24 10 L31 17 L24 24 L17 17 Z" fill="var(--enemy)"/></svg>
-    <p><b>A red ring round an enemy:</b> that one is shooting at you. It blinks three times, then holds for three seconds; a dashed line runs from it to you and the bottom says INCOMING and where.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="7" fill="var(--enemy)"/></svg>
+    <p><b>Solid red dot:</b> an enemy seen in the last second and a half, or just called out. A called-out dot fades a step at 3 and 6 seconds, until a new callout or an out. Each dot sits just behind the bunker that player is at (an enemy's above it: their base is up), never on a bunker, a snake or another mark.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="7" fill="none" stroke="var(--enemy)" stroke-width="3.5"/></svg>
+    <p><b>Hollow red ring:</b> an enemy last seen a few seconds ago. At 10 seconds it turns into a ghost.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="7" fill="none" stroke="var(--enemy)" stroke-width="2.5" stroke-dasharray="3 3" opacity=".6"/></svg>
+    <p><b>Faint dotted ring (a ghost):</b> where an enemy was last known, 10 to 30 seconds ago. It gets fainter in three steps and is gone at 30 seconds. A ghost is a guess, never live: no lane warning or count comes from it, and there are never more enemy marks than players they have left. Ask "Jarvis, who's left?" for how old each one is.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="13" fill="none" stroke="var(--enemy)" stroke-width="3"/><circle cx="24" cy="17" r="6" fill="var(--enemy)"/></svg>
+    <p><b>A red ring round an enemy:</b> that one is shooting at you. It blinks three times, then holds; the right strip says INCOMING and where.</p>
     <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M19 12 L29 22 M29 12 L19 22" stroke="var(--sub)" stroke-width="2.5" stroke-linecap="round"/></svg>
     <p><b>Grey X:</b> someone who is out (for 10 seconds).</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="16" cy="17" r="7" fill="var(--team)"/><circle cx="44" cy="17" r="7" fill="none" stroke="var(--team)" stroke-width="3.5"/><text x="57" y="23" fill="#7FE7FF" font-size="15" font-weight="700" font-family="Roboto,sans-serif">5s</text></svg>
-    <p><b>Cyan dots:</b> teammates, with the same rules: solid is seen now, a ring with seconds is last seen.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M17 5 L29 17 L17 29 L5 17 Z" fill="none" stroke="var(--enemy)" stroke-width="3" stroke-linejoin="round"/><path d="M45 5 L57 17 L45 29 L33 17 Z" fill="none" stroke="var(--enemy)" stroke-width="3" stroke-linejoin="round"/></svg>
-    <p><b>Two marks side by side:</b> two players doubled up on one bunker (the bunker is between them), each drawn a step smaller. Every player gets a mark: none is ever drawn on top of another, or on you.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 3 L34 27 L24 21 L14 27 Z" fill="#fff"/></svg>
-    <p><b>White arrow:</b> you. It points where you face when the glasses' compass reads; only your own marker turns, never the map.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M20 22 L10 4 M28 22 L38 4" stroke="#fff" stroke-width="2" opacity=".5"/><path d="M24 12 L30 26 L24 22 L18 26 Z" fill="#fff"/></svg>
-    <p><b>Two faint white lines from your arrow:</b> your sight cone, where you are looking, about 60 degrees wide. It shows only your own view, never anyone else's.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="16" cy="17" r="7" fill="var(--team)"/><circle cx="44" cy="17" r="7" fill="none" stroke="var(--team)" stroke-width="3.5"/></svg>
+    <p><b>Green dots:</b> your teammates, with the same rules: solid is seen now or just called out, a ring is last seen. A teammate's dot sits just behind (under) their bunker.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="14" cy="17" r="6" fill="var(--enemy)"/><circle cx="34" cy="17" r="6" fill="var(--enemy)"/></svg>
+    <p><b>Two dots side by side:</b> two players doubled up on one bunker, each drawn a step smaller. Every player gets a mark: none is ever drawn on top of another, on a bunker or on you.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="14" fill="none" stroke="#fff" stroke-width="2"/><path d="M24 7 L32 25 L24 20 L16 25 Z" fill="var(--team)" stroke="#fff" stroke-width="2" stroke-linejoin="miter"/></svg>
+    <p><b>Green arrow with a white edge, in a thin white ring:</b> you, about twice the size of a dot. It sits just behind (under) the bunker you are at, centred on it; where the next bunker, a snake or the end line leaves no room for it there, it sits as close behind or beside the bunker as there is room, never on anything. It snaps from bunker to bunker like a magnet and starts each point at your base. It points where you face when the glasses' compass reads, and up the field when it does not; only your marker turns, never the map.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="16" cy="17" r="6" fill="var(--enemy)"/><circle cx="16" cy="17" r="10" fill="none" stroke="var(--enemy)" stroke-width="1.5"/><circle cx="44" cy="17" r="6" fill="none" stroke="var(--team)" stroke-width="2.5"/><circle cx="64" cy="17" r="6" fill="none" stroke="var(--enemy)" stroke-width="1.5" stroke-dasharray="2.5 2.5"/></svg>
+    <p><b>Camera dots</b> (only with the phone camera app sending what the glasses see, and the compass reading): smaller dots, green for a teammate and red for an enemy, just behind the bunker where the camera saw someone. A new one flashes (a thin halo that blinks for a second and a half), stays solid for a few seconds, then turns into a ring that fades in steps and is gone at 30 seconds. A thin outline only is a guess (only the half of the field decided the team). A bunker that already has a callout's mark gets no camera dot. A new point, an "out" or switching sides clears them.</p>
     <span class="tag enemy">BEEP-BEEP</span>
     <p>A quick rising beep: an enemy has just got an open lane on you. Jarvis says where right after.</p>
-    <span class="tag">DIMMER MAP</span>
-    <p>During a point, when nothing has changed for five seconds, the map dims a step. Anything new brings it straight back.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="11" fill="none" stroke="var(--warn)" stroke-width="3" stroke-dasharray="5 3.5"/><circle cx="24" cy="17" r="4" fill="#fff"/></svg>
-    <p><b>Amber dashed ring round a white dot:</b> you, when the compass does not read. It does not say which way you face.</p>
     <span class="tag team">‹ SNAKE LEFT ›</span>
     <p>Between points: which side the snake is on. A swipe left or right changes it.</p>
-    <span class="tag warn">NO SIGNAL</span>
-    <p>The team link is down or too slow. The map is hidden, never left frozen and wrong. It comes back by itself.</p>
+    <span class="tag warn">NO LINK</span>
+    <p>In red in the right strip: the team link is down or too slow (with how long it has been). The map and your marker stay; the player marks go, because they could be old. It comes back by itself.</p>
     <span class="tag warn">NO MIC</span>
     <p>Nothing can hear you, so callouts and questions will not work until it clears. The map still works. When all is well the corner stays dark.</p>
-    <span class="tag warn">NO SPOTTER</span>
-    <p>No spotter is marking for you: what is on the map comes from your own callouts.</p>
+    <span class="tag warn">GPS WEAK · NO GPS</span>
+    <p>Only with GPS turned on (open the HUD as <b>hud.html?gps=1</b>; it is off unless you ask for it, and the demo never uses it). GPS then moves your marker from bunker to bunker, and only once it clearly favours the new one for a couple of seconds. The first time, the lens asks you to stand on your base and tap, then on their base and tap (hold still about 8 seconds each); the phone keeps that for the field. GPS WEAK or NO GPS means it cannot place you well right now: say your bunker instead.</p>
     <span class="tag warn">MAP NOT<br>MEASURED</span>
     <p>Shown when a point starts: the field map comes from photos and video. Check it on the field.</p>
   </div>
@@ -149,7 +144,7 @@ nav a{text-decoration:none;font-weight:700;font-size:14px;border:1.5px solid var
     <dl class="say">
       <dt>1 VOICE OUT fails</dt><dd>Jarvis cannot talk from the glasses. Keep the HUD open on your phone too: the phone talks.</dd>
       <dt>3 VOICE IN fails</dt><dd>The glasses cannot hear you. On your phone, open the hands-free link from the home page and keep it in a pocket: the phone listens for both.</dd>
-      <dt>4 CAMERA</dt><dd>Whether a web page can see through the glasses' camera. The map does not use it yet.</dd>
+      <dt>4 CAMERA</dt><dd>Whether a web page can see through the glasses' camera. The camera dots on the lens do not depend on it: they come from the phone camera app.</dd>
       <dt>5 COMPASS fails</dt><dd>Your arrow cannot show where you face; the full-field map works anyway.</dd>
       <dt>6 GPS</dt><dd>Only needed to walk the field with your phone.</dd>
       <dt>7 LONG LISTEN fails</dt><dd>That device cannot keep listening for a whole point without a tap, so it cannot be the one that hears you. Run the check on your phone too: whichever passes is your listener.</dd>

@@ -18,6 +18,7 @@
 //           {me: {x, y, spot}}                                the glasses: I am here                           -> 204
 //           sentAt (the sender's clock) is used only for a {state} whose times are on that clock (an older page).
 // Layout: GET /layout?room=X {layout} · POST /layout?room=X {layout, restore?} -> 200 {savedAt} (409 when restore loses)
+// Camera: POST /pings?room=X (phone -> lenses, SSE 'pings') · POST /glance?room=X (glasses -> phone, SSE 'glance'), v0.6
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -183,6 +184,35 @@ function cleanEvents(list, F) {
   });
   return out;
 }
+// ---------- v0.6 true-size guard (field editor) ----------
+// Maui and Sunol are true-size maps (public/fields.js). An old-format layout (the v0.5 editor, the walk page, an old
+// phone's saved copy, an old page's "builtin" copy) must never silently replace one. A room counts as true-size when its
+// layout is, or when it is named after a true-size field and holds no deliberate replacement. An old-format layout is
+// taken there only when the post says so ({replace: true}, sent after a confirm) or is a copy of such a replacement
+// (layout.over === 'truesize'); the server marks it over: 'truesize', and the HUD uses an old-format map only so marked.
+// A true-size layout must come through field.js validateTS whole (no piece dropped, at most 160).
+const TS_ROOMS = new Set();
+try {
+  const box = { window: {}, module: { exports: {} } };
+  vm.runInNewContext(fs.readFileSync(path.join(PUB, 'fields.js'), 'utf8'), box, { timeout: 1000 });
+  const G = box.module.exports && Array.isArray(box.module.exports.list) ? box.module.exports : box.window.FIELDS;
+  (G && Array.isArray(G.list) ? G.list : []).forEach((id) => { if (G[id] && G[id].layout && G[id].layout.format === 'truesize') TS_ROOMS.add(roomId(id)); });
+} catch (_) { /* no fields.js: no room is a true-size field room */ }
+function layoutGuard(rm, name, msg) {
+  const lay = msg.layout, cur = rm.layout, over = (L) => !!L && L.over === 'truesize';
+  if (lay.format === 'truesize') {
+    let n = -1;
+    try { n = FM ? FM.validate(lay).pieces.length : lay.pieces.length; } catch (_) {}
+    if (n !== lay.pieces.length) return [400, 'bad true-size layout: a piece is not valid, or more than 160'];
+    delete lay.over; return null;
+  }
+  const curTS = !!cur && cur.format === 'truesize', marked = msg.replace === true || over(lay);
+  if ((curTS || (TS_ROOMS.has(roomId(name)) && !over(cur))) && !marked) return [409, 'this room has a true-size map: an old-format layout replaces it only when saved as a replacement'];
+  if (marked || (over(cur) && !curTS)) lay.over = 'truesize';
+  return null;
+}
+// ---------- end of the v0.6 true-size guard ----------
+
 // When the words were heard, on the server's clock: the page's own estimate of the server's time (it can only be a little
 // behind, never ahead, so a heard mark can only look older, never fresher). Never in the future; at most 10 s back.
 // Nothing is added up with the sender's own clock (sentAt): a post that took 2 s to arrive is not "heard now".
@@ -325,6 +355,67 @@ function postState(rm, msg, res) {
   if (reply) send(res, 200, reply, 'application/json'); else send(res, 204, '');
 }
 
+// ---------- camera pings (v0.6) ----------
+// POST /pings?room=X  one analysed frame from the phone camera app (camera-app/PING-FORMAT.md, v1)  -> 200 {ok: true}
+// Passed on at once to the room's lenses as the SSE event 'pings'. Nothing is kept, nothing is saved to disk. Only the
+// known fields go through, each in a sane range (as camera-app/tools/ping-sink.js). The frame's time is moved from the
+// phone's clock to the server's: capturedAt + (server now - sentAt). 400 bad body, 405 not a POST, 413 too big,
+// 503 no room left (the room is made by name, as POST /state makes it).
+const PING_MAX_OBS = 12;
+function cleanPings(b, serverNow) {
+  if (!b || typeof b !== 'object' || Array.isArray(b) || !b.frame || typeof b.frame !== 'object' || !Array.isArray(b.obs)) return null;
+  const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : null);
+  const sentAt = num(b.sentAt, 0, 1e14), cap = num(b.frame.capturedAt, 0, 1e14);
+  const delta = sentAt != null ? serverNow - sentAt : 0;                     // phone clock -> server clock
+  const frame = { capturedAt: cap != null ? Math.round(cap + delta) : serverNow, seq: num(b.frame.seq, 0, 1e12), w: num(b.frame.w, 1, 8192),
+    h: num(b.frame.h, 1, 8192), hfov: num(b.frame.hfov, 10, 170), detectMs: num(b.frame.detectMs, 0, 60000) };
+  if (frame.capturedAt > serverNow) frame.capturedAt = serverNow;            // never in the future
+  const obs = b.obs.slice(0, PING_MAX_OBS).map((o) => (o && typeof o === 'object' && !Array.isArray(o) ? {
+    bearing: num(o.bearing, -90, 90), rangeFt: num(o.rangeFt, 0, 1000), boxH: num(o.boxH, 0, 8192), conf: num(o.conf, 0, 1),
+    facing: o.facing === 'toward' || o.facing === 'away' ? o.facing : 'unknown', facingConf: num(o.facingConf, 0, 1),
+    armHue: num(o.armHue, 0, 360), partial: o.partial === true } : null)).filter((o) => o && o.bearing != null);
+  return { v: 1, by: String(b.by == null ? '' : b.by).replace(/[^\w-]/g, '').slice(0, 40), frame, obs, serverNow };
+}
+// One POST from the camera link: read at most MAX_BODY, clean it with clean(body, serverNow), pass it on as the SSE event
+// 'event' to everyone in the room. Shared by /pings and /glance (v0.6).
+function camPost(req, res, name, clean, event, what, key) {
+  if (req.method !== 'POST') return send(res, 405, 'method not allowed');
+  let body = '', over = false;
+  req.setEncoding('utf8');
+  req.on('data', (c) => { if (over) return; body += c; if (body.length > MAX_BODY) { over = true; body = ''; res.once('finish', () => req.destroy()); send(res, 413, 'too big'); } });
+  req.on('end', () => {
+    if (over) return;
+    let b = null;
+    try { b = JSON.parse(body); } catch (_) {}
+    const msg = clean(b, Date.now());
+    if (!msg) return send(res, 400, 'bad ' + what);
+    const rm = room(name); if (!rm) return send(res, 503, 'too many rooms');
+    broadcast(rm, event, msg);
+    send(res, 200, JSON.stringify({ ok: true, [key]: rm.clients.size }), 'application/json');
+  });
+}
+function postPings(req, res, name) { return camPost(req, res, name, cleanPings, 'pings', 'pings', 'lenses'); }
+
+// ---------- camera glance (v0.6) ----------
+// POST /glance?room=X  the glasses page saw his head turn and settle (PINGS.makeGlanceDetector), so the phone should snap
+// a short burst now (camera-app/PING-FORMAT.md, "the glance trigger")              -> 200 {ok: true, listeners: n}
+// {v, kind: turn|idle|manual, at, heading, turned, sentAt}: at and sentAt on the sender's clock; at is moved onto the
+// server's clock (at + server now - sentAt) and never into the future. Passed on at once to everyone in the room (the
+// phone listens on /events) as the SSE event 'glance' {v: 1, kind, at, heading, turned, serverNow}. Only these fields go
+// through, each in range (as camera-app/tools/ping-sink.js); a bad number is null. Nothing is kept, nothing is saved.
+// 400 bad body or kind, 405 not a POST, 413 too big, 503 no room left. Keep-alive for the phone: every SSE client already
+// gets the 'clock' event every second (see /events), so no separate 15 s comment is sent.
+const GLANCE_KINDS = ['turn', 'idle', 'manual'];
+function cleanGlance(b, serverNow) {
+  if (!b || typeof b !== 'object' || Array.isArray(b) || GLANCE_KINDS.indexOf(b.kind) < 0) return null;
+  const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) && v >= lo && v <= hi ? v : null);
+  const sentAt = num(b.sentAt, 0, 1e14), at = num(b.at, 0, 1e14), delta = sentAt != null ? serverNow - sentAt : 0;
+  return { v: 1, kind: b.kind, at: at != null ? Math.min(serverNow, Math.round(at + delta)) : serverNow,
+    heading: num(b.heading, -360, 360), turned: num(b.turned, 0, 360), serverNow };
+}
+function postGlance(req, res, name) { return camPost(req, res, name, cleanGlance, 'glance', 'glance', 'listeners'); }
+// ---------- end of camera glance (v0.6) ----------
+
 function handle(req, res) {
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch (_) { return send(res, 400, 'bad request'); }     // "//", "/\\", "//x:99999/" …
@@ -367,6 +458,7 @@ function handle(req, res) {
       if (!msg || !msg.layout || typeof msg.layout !== 'object' || !Array.isArray(msg.layout.pieces)) return send(res, 400, 'bad layout');
       const rm = room(name); if (!rm) return full();
       const lay = msg.layout, now = Date.now();
+      const no = layoutGuard(rm, name, msg); if (no) return send(res, no[0], no[1]);     // v0.6: no old-format map over a true-size one
       // Every layout carries the time it was saved. A phone putting back a layout the server forgot ({restore: true}) keeps
       // the layout's own time and loses to a newer one: an outdated copy can never silently replace the current field.
       if (msg.restore === true) {
@@ -379,6 +471,8 @@ function handle(req, res) {
     });
   }
 
+  if (url.pathname === '/pings') return postPings(req, res, name);     // camera pings (v0.6)
+  if (url.pathname === '/glance') return postGlance(req, res, name);   // camera glance (v0.6)
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
   const rel = ROUTES[url.pathname] || url.pathname.replace(/^\/+/, '');
   const file = path.normalize(path.join(PUB, rel));

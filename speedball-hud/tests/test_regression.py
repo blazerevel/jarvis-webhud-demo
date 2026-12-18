@@ -1,10 +1,22 @@
-"""Speedball HUD v0.4: the pieces around the lens, end to end.
+"""Speedball HUD v0.4 to v0.6: the pieces around the lens, end to end.
    Field model, compass calibration (ring view only), layout editor, spotter page, the two fields and their rooms,
-   the landing page.
-   python3 tests/test_regression.py     Starts its own team server on a test port (HUD_TEST_PORT, default 3124)."""
+   the landing page, the how-to page.
+   python3 tests/test_regression.py     Starts its own team server on a test port (HUD_TEST_PORT, default 3124).
+
+   v0.6 (18 Dec 2026): NOT RUN. Playwright is not installed on the build machine (and installing it needs the owner's
+   yes), so this file was brought up to the v0.6 design by reading the code only; it has only been compiled
+   (python3 -m py_compile). Without Playwright it prints "not run" and exits 1. What changed for v0.6:
+     - section 7: a field with no spotter no longer says NO SPOTTER (he plays with randoms; v0.6 never shows it, and
+       never draws LIVE either: dbg.statusNow still reads LIVE inside, which is what the Maui check reads);
+     - section 8: the how-to page is checked against the v0.6 lens (his marker a green arrow with a white outline in a
+       thin white ring, teammates green, enemies red, bunkers blue, no sight cone, no amber ring, no NO SPOTTER).
+       public/guide.html still describes v0.5 (lines 96-128), so these checks are expected to FAIL until it is updated.
+   The lens map itself (true-size bunkers, overlaps, strips, mirror) is checked by tests/test_lens_v06.js (Node, runs
+   without a browser) and by the v06 section of tests/test_lens_rules.py."""
 import asyncio, json, os, sys, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from playwright.async_api import async_playwright
+try: from playwright.async_api import async_playwright      # not installed on the build machine in v0.6: see the top
+except ImportError: async_playwright = None
 from hudlib import ROOT, BASE, SHOTS as OUT, CHROME, Server, lens_context, watch
 ORI = """(beta) => { window.__alpha = 30; window.__beta = beta;
   if (!window.__oriTimer) window.__oriTimer = setInterval(function () {
@@ -148,7 +160,7 @@ async def main():
         await sp2.click('[data-tool="enemy"]'); x, y = await tapw(sp2, 41, -55); await sp2.mouse.click(x, y); await sp2.wait_for_timeout(700)
         a = await maui.evaluate(HUD); c = await sunol.evaluate(HUD)
         check('MAUI on the glasses + the spotter page in room "maui": linked (LIVE, the enemy is on the lens)', a['room'] == 'maui' and a['status'] == 'LIVE' and len(a['e']) == 1 and a['count'] == '5v5', a)
-        check('SUNOL on other glasses at the same time: its own room, nothing of Maui\'s game', c['room'] == 'sunol' and c['status'] == 'NO SPOTTER' and c['e'] == [] and c['count'] is None, c)
+        check('SUNOL on other glasses at the same time: its own room, nothing of Maui\'s game (v0.6: no NO SPOTTER, he plays with randoms)', c['room'] == 'sunol' and c['status'] in ('LIVE', 'NO MIC') and c['status'] != 'NO SPOTTER' and c['e'] == [] and c['count'] is None, c)
         await maui.wait_for_function("__hud.quiet()", timeout=12000)                 # the microphone is not listened to while Jarvis speaks
         r = await maui.evaluate("__hud.hear('snake fifty')"); await maui.wait_for_timeout(400); a = await maui.evaluate(HUD)
         check('a callout on the MAUI glasses is on that lens at once, next to the spotter\'s mark', r['parse']['kind'] == 'event' and len(a['e']) == 2 and ['call'] == [k for (i, k) in a['e'] if k == 'call'], a['e'])
@@ -179,8 +191,12 @@ async def main():
         GU = await gd.evaluate("""() => { const h2 = [...document.querySelectorAll('h2')].map(h => h.id), dts = [...document.querySelectorAll('dt')], dd = (t) => { const d = dts.filter(x => x.textContent.trim() === t)[0]; return d ? d.nextElementSibling.textContent.trim() : null; };
           const lens = document.getElementById('lens').nextElementSibling.nextElementSibling.textContent.replace(/\\s+/g, ' '); return { h2, compass: dd('5 COMPASS fails'), lens, all: document.body.innerText }; }""")
         check('how-to page (v0.5): it opens on What to say and ends with Once, before your first game', GU['h2'][0] == 'say' and GU['h2'][-1] == 'once' and GU['h2'] == ['say', 'day', 'lens', 'map', 'once'], GU['h2'])
-        check('how-to page (v0.5): his own marker is a white arrow that points where he faces when the compass reads, and an amber dashed ring with a white dot when it does not (not "a white dot in a ring")',
-              'White arrow:' in GU['lens'] and 'points where you face when the glasses\' compass reads' in GU['lens'] and 'Amber dashed ring round a white dot:' in GU['lens'] and 'White dot in a ring' not in GU['all'], GU['lens'][:300])
+        L6 = GU['lens'].lower(); A6 = GU['all']
+        check('how-to page (v0.6): his own marker is a green arrow with a white outline inside a thin white ring, just behind his bunker',
+              'green arrow' in L6 and 'white ring' in L6 and 'behind' in L6, GU['lens'][:300])
+        check('how-to page (v0.6): teammates green, enemies red, bunkers blue (taller = brighter)', 'green' in L6 and 'red' in L6 and 'blue' in L6 and 'cyan' not in L6, GU['lens'][:300])
+        check('how-to page (v0.6): nothing of the v0.5 lens is left: no white arrow, no amber ring, no sight cone, no diamonds, no NO SPOTTER',
+              not any(x in A6 for x in ('White arrow', 'Amber dashed ring', 'sight cone', 'Cyan dots', 'diamond', 'NO SPOTTER')), [x for x in ('White arrow', 'Amber dashed ring', 'sight cone', 'Cyan dots', 'diamond', 'NO SPOTTER') if x in A6])
         check('how-to page (v0.5): "5 COMPASS fails" means your arrow cannot show where you face; the full-field map works anyway', GU['compass'] == 'Your arrow cannot show where you face; the full-field map works anyway.' and 'ring view' not in GU['all'], GU['compass'])
         await gd.close()
         await lp.goto(BASE + '/?room=friday'); await lp.wait_for_timeout(300)
@@ -198,6 +214,9 @@ async def main():
     print('errors:', errors if errors else 'none')
     return not bad and not errors
 
+if async_playwright is None:
+    print('FAIL  not run, Playwright is not installed (see the top of this file)')
+    print('\n0/1 passed'); sys.exit(1)
 srv = Server().start()
 try: passed = asyncio.run(main())
 finally: srv.stop()

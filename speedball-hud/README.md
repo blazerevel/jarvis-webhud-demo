@@ -1,6 +1,19 @@
-# Speedball HUD — v0.5
+# Speedball HUD — v0.6
 
-**New in v0.5** (details: `docs/REVIEW-BRIEF-v0.5.md`): small UAV-style marks (red enemies, cyan teammates, a step
+**New in v0.6** (details: `docs/REVIEW-BRIEF-v0.6.md`, picture: `docs/v0.6-lens.png`): the lens map Blaze approved on
+17 Dec. Maui and Sunol at true size and shape, filling the lens height, his team at the bottom; score in the left strip;
+clock, YOU + his bunker, and the last callout HEARD in the right strip; his marker a green arrow in a white ring just
+behind his bunker; green teammates, red enemies; red NO LINK only when the link drops. Callout names the way players
+call (S2, D4, MAYA 1, TEMPLE 50 S): `docs/FIELDS.md`. Try it: `node server.js`, then
+`http://localhost:3000/hud?auto=demo&room=maui` (or `room=sunol`).
+
+**18 Dec update:** GPS moves his marker bunker to bunker like a magnet (opt-in, `hud?gps=1`, two-step calibration at
+the bases); camera pings from the phone camera app land as green / red dots behind bunkers (`POST /pings`), and a quick
+head turn asks the phone for a snapshot (`POST /glance`); the field editor opens and saves the true-size maps and an
+old-format map can no longer replace them; overlap fixes; new lens test `tests/test_lens_v06.js`. Try a camera dot:
+`node scripts/fake_ping.js http://localhost:3000 maui -10 40 toward` while the HUD is live in room maui.
+
+**v0.5 had** (still there unless the v0.6 brief says dropped) (details: `docs/REVIEW-BRIEF-v0.5.md`): small UAV-style marks (red enemies, cyan teammates, a step
 smaller when doubled up), ghosts for enemies last known 10 to 30 s ago (never counted as live), a faint sight cone
 from your arrow, a rising tone when an enemy gets an open lane on you, and a map that dims when nothing is changing.
 

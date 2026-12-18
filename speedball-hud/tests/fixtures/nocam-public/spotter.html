@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#05090B">
+<link rel="icon" href="data:,">
+<title>Speedball Spotter</title>
+<style>
+:root{--bg:#05090B;--panel:#0E171B;--line:#1F3239;--text:#E8F7FA;--sub:#8FB7C2;--team:#00D8FF;--enemy:#FF5A1F;--warn:#FFC400}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Roboto,"Noto Sans",system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;padding:12px 12px 28px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:20px;letter-spacing:.18em}
+.status{font-size:14px;color:var(--sub);display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--warn)}
+.dot.on{background:var(--team);box-shadow:0 0 8px var(--team)}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+button{font:inherit;font-size:16px;font-weight:700;letter-spacing:.06em;color:var(--text);background:var(--panel);border:1.5px solid var(--line);border-radius:10px;min-height:48px;padding:8px 10px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--team);background:#08303A}
+button.enemy[aria-pressed="true"]{border-color:var(--enemy);background:#3A1508}
+canvas{width:100%;display:block;border-radius:12px;background:#000;touch-action:none}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.count{display:flex;align-items:center;gap:8px;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:4px 6px}
+.count b{min-width:28px;text-align:center;font-size:24px}
+.count span{font-size:13px;letter-spacing:.14em;color:var(--sub);padding:0 4px}
+.count button{min-height:40px;min-width:44px;padding:4px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hint{font-size:14px;color:var(--sub);line-height:1.45;margin:0}
+.timer{font-size:24px;font-weight:700;letter-spacing:.06em}
+.linkbtn{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;font-size:16px;letter-spacing:.06em;color:var(--text);background:var(--panel);border:1.5px solid var(--line);border-radius:10px;min-height:48px}
+input{font:inherit;font-size:15px;color:var(--text);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;width:110px}
+body.wait .tools,body.wait canvas,body.wait .row,body.wait .grid2 button{pointer-events:none;opacity:.45}
+</style>
+</head>
+<body class="wait">
+<main>
+  <header>
+    <h1>SPOTTER</h1>
+    <div class="status"><label for="room">Room</label><input id="room" autocomplete="off"><span class="dot" id="dot"></span><span id="link">connecting</span></div>
+  </header>
+  <div class="tools" role="group" aria-label="Tap tool">
+    <button class="enemy" data-tool="enemy" aria-pressed="true">Enemy</button>
+    <button class="enemy" data-tool="shot" aria-pressed="false">Shot from</button>
+    <button data-tool="out" aria-pressed="false">Out</button>
+    <button data-tool="team" aria-pressed="false">Teammate</button>
+    <button data-tool="me" aria-pressed="false">Glasses player</button>
+    <button data-tool="erase" aria-pressed="false">Erase</button>
+  </div>
+  <canvas id="map" aria-label="Field map. Tap to place markers."></canvas>
+  <div class="row">
+    <div class="count"><span>US</span><button data-c="us" data-d="-1" aria-label="One fewer teammate">−</button><b id="us">5</b><button data-c="us" data-d="1" aria-label="One more teammate">+</button></div>
+    <div class="count"><span>THEM</span><button data-c="them" data-d="-1" aria-label="One fewer enemy">−</button><b id="them">5</b><button data-c="them" data-d="1" aria-label="One more enemy">+</button></div>
+    <div class="timer" id="timer">--:--</div>
+  </div>
+  <div class="grid2">
+    <button id="uav">UAV · 8 s</button>
+    <button id="point">Start point</button>
+    <button id="reset">New point</button>
+    <button id="clear">Clear markers</button>
+    <button id="undo">Undo</button>
+    <a id="editLayout" class="linkbtn" href="editor">Edit field layout</a>
+  </div>
+  <p class="hint">Tap near a bunker and the marker snaps to it. Tap an enemy again when you re-spot them; the HUD shows how old each sighting is. <b>Shot from</b> pings the shooter on the HUD. <b>Out</b> marks an elimination. A dashed marker was called out by voice, not seen. Keep this page open and on screen: if it closes, the glasses show NO SPOTTER and hide the head count.</p>
+</main>
+<script src="field.js"></script>
+<script>
+(function () {
+  'use strict';
+  var F = window.FIELD, $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search);
+  var ROOM = ((qs.get('room') || 'main').replace(/[^\w-]/g, '') || 'main').slice(0, 32);
+  $('room').value = ROOM;
+  $('room').addEventListener('change', function () { location.search = '?room=' + encodeURIComponent(this.value); });
+
+  var st = { alive: { us: 5, them: 5 }, point: null, me: null, players: [], shot: null, uavUntil: 0 };
+  var tool = 'enemy', n = 1, hist = [];
+  // Every time in the state is on the SERVER's clock: now(). Nothing is converted on the way up or down, so a tap keeps
+  // the time it was made at, however long the post takes and however often the state goes round.
+  // skew = server clock - this phone's clock, taken from the newest message (it can only be too small, by that message's
+  // travel time, which makes a mark look older, never fresher).
+  var skew = 0, synced = false;
+  function now() { return Date.now() + skew; }
+  function sync(serverNow) {
+    if (typeof serverNow !== 'number' || !isFinite(serverNow)) return;
+    skew = serverNow - Date.now();
+    if (!synced) { synced = true; document.body.classList.remove('wait'); }
+  }
+  var ME = Math.random().toString(36).slice(2, 10), seq = 0, inflight = 0;     // this page, and its posts by number
+  function snap() { hist.push(JSON.stringify(st)); if (hist.length > 30) hist.shift(); }
+  // A mark this page sees or re-sees is the spotter's: the newest source names it (a spoken callout marks it 'call').
+  function seen(p, t) { p.seenAt = t; p.src = 'spot'; delete p.approx; return p; }
+  $('editLayout').href = 'editor?room=' + encodeURIComponent(ROOM);
+  var cv = $('map'), ctx = cv.getContext('2d'), M = 22, sc = 4, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  document.querySelectorAll('[data-tool]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      tool = b.dataset.tool;
+      document.querySelectorAll('[data-tool]').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+  document.querySelectorAll('[data-c]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!synced) return;
+      snap(); st.alive[b.dataset.c] = Math.max(0, Math.min(10, (Number(st.alive[b.dataset.c]) || 0) + Number(b.dataset.d))); push();
+    });
+  });
+  $('uav').addEventListener('click', function () {
+    if (!synced) return;
+    snap(); var t = now(); st.uavUntil = t + 8000;
+    // A sweep confirms what is on the lens now. A mark that has already left the lens (10 s) is not brought back as "seen now",
+    // and a side-level guess from a callout ("one on the snake side") is not confirmed by it.
+    st.players.forEach(function (p) { if (p.team === 'them' && !p.out && !p.approx && t - p.seenAt < 10000) seen(p, t); }); push();
+  });
+  $('point').addEventListener('click', function () { if (!synced) return; snap(); st.point = { startedAt: now(), lengthSec: 180 }; push(); });
+  $('reset').addEventListener('click', function () {
+    if (!synced) return;
+    snap(); st = { alive: { us: 5, them: 5 }, point: null, me: st.me && { x: 0, y: F.LENGTH / 2 - 3, spot: 'BASE' }, players: [], shot: null, uavUntil: 0 }; push(true);
+  });
+  $('clear').addEventListener('click', function () { if (!synced) return; snap(); st.players = []; st.shot = null; push(); });
+  $('undo').addEventListener('click', function () { if (synced && hist.length) { st = JSON.parse(hist.pop()); push(); } });
+
+  function size() {
+    var w = cv.clientWidth; sc = (w - 2 * M) / F.WIDTH;
+    var h = Math.round(F.LENGTH * sc + 2 * M);
+    cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); draw();
+  }
+  function toWorld(ev) {
+    var r = cv.getBoundingClientRect();
+    return [(ev.clientX - r.left - M) / sc - F.WIDTH / 2, (ev.clientY - r.top - M) / sc - F.LENGTH / 2];
+  }
+  function nearest(x, y, maxD, filter) {
+    var best = null, bd = maxD;
+    st.players.forEach(function (p) { if (filter && !filter(p)) return; var d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } });
+    return best;
+  }
+  cv.addEventListener('pointerdown', function (ev) {
+    if (!synced) return;
+    snap();
+    var w = toWorld(ev), t = now(), s = F.nearestSpot(w[0], w[1], 10);
+    var pos = s ? { x: s.x, y: s.y, spot: s.name } : { x: Math.round(w[0]), y: Math.round(w[1]), spot: '' };
+    var p;
+    if (tool === 'enemy' || tool === 'team') {
+      var team = tool === 'enemy' ? 'them' : 'us';
+      p = nearest(pos.x, pos.y, 7, function (q) { return q.team === team && !q.out; });
+      if (p) { seen(p, t); p.x = pos.x; p.y = pos.y; p.spot = pos.spot; }
+      else st.players.push({ id: (team === 'them' ? 'e' : 't') + (n++) + '-' + (t % 1e5), team: team, x: pos.x, y: pos.y, spot: pos.spot, h: 0, seenAt: t, src: 'spot' });
+    } else if (tool === 'me') {
+      st.me = pos;
+    } else if (tool === 'shot') {
+      p = nearest(w[0], w[1], 10, function (q) { return q.team === 'them' && !q.out; });
+      if (!p) { p = { id: 'e' + (n++) + '-' + (t % 1e5), team: 'them', x: pos.x, y: pos.y, spot: pos.spot, h: 0 }; st.players.push(p); }
+      seen(p, t); st.shot = { id: p.id, at: t };
+    } else if (tool === 'out') {
+      p = nearest(w[0], w[1], 8);
+      if (p) {
+        p.out = !p.out; p.outAt = p.out ? t : 0; var k = p.team === 'them' ? 'them' : 'us';     // the HUD shows the X for 10 s
+        st.alive[k] = Math.max(0, Math.min(10, st.alive[k] + (p.out ? -1 : 1)));
+      }
+    } else if (tool === 'erase') {
+      p = nearest(w[0], w[1], 8);
+      if (p) st.players = st.players.filter(function (q) { return q !== p; });
+    }
+    if (navigator.vibrate) navigator.vibrate(12);
+    push();
+  });
+
+  // The whole state goes up on every change, marked with this page's id and a running number so that the echo of an
+  // older post can be told apart (see fromServer), and the server drops a post that a newer one has overtaken.
+  // No sentAt: the times are already on the server's clock.
+  // updatedAt says which of the server's states this picture was drawn from (0: none yet). What the glasses changed after
+  // that (callouts, "scratch that", his bunker) the server puts back on top, so this page can never wipe it.
+  // fresh ("New point"): the picture goes up with no number and replaces the room as it is; the taps after it say "drawn
+  // at this moment", so nothing the glasses said before the new point can come back with them.
+  function push(fresh) {
+    draw();
+    if (!synced) return;
+    st.by = ME; st.seq = ++seq; inflight++;
+    if (fresh) delete st.updatedAt;
+    else if (typeof st.updatedAt !== 'number' || !isFinite(st.updatedAt)) st.updatedAt = 0;
+    var body = JSON.stringify({ state: st });
+    if (fresh) st.updatedAt = Math.floor(now());
+    post(seq, body, 0);
+  }
+  // A post that fails is sent again (5 tries, 1 s apart) unless a newer tap has already taken the whole state with it.
+  function post(mine, body, tries) {
+    var retry = function () {
+      if (mine !== seq || tries >= 5) { inflight--; return; }
+      setTimeout(function () { post(mine, body, tries + 1); }, 1000);
+    };
+    fetch('state?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body })
+      .then(function (r) { if (r.status >= 500) retry(); else inflight--; }, retry);
+  }
+  // "Still here" every 2 s while this page is on screen. Without it the glasses show NO SPOTTER and hide the head count.
+  function ping() {
+    if (document.hidden) return;
+    fetch('state?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sentAt: Date.now(), ping: true }) }).catch(function () {});
+  }
+  setInterval(ping, 2000); ping();
+  document.addEventListener('visibilitychange', ping);
+  function count(v) { v = Number(v); return isFinite(v) ? Math.max(0, Math.min(10, Math.round(v))) : 5; }
+  function fromServer(m) {
+    sync(m.serverNow);
+    var s = m.state;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) return;
+    // Not adopted: the echo of one of this page's own OLDER posts (it would wipe what was tapped since), and, while a post
+    // of ours is on its way, anybody else's state (ours is about to replace it on the server).
+    if (s.by === ME ? s.seq < seq : inflight > 0) return;
+    var al = s.alive && typeof s.alive === 'object' ? s.alive : {};
+    s.alive = { us: count(al.us), them: count(al.them) };
+    s.players = (Array.isArray(s.players) ? s.players : []).filter(function (p) { return p && typeof p === 'object'; });
+    st = s; draw();
+  }
+  var es = null, esTimer = 0;
+  function connect() {
+    if (es) es.close();
+    es = new EventSource('events?room=' + encodeURIComponent(ROOM));
+    es.onopen = function () { $('dot').classList.add('on'); $('link').textContent = 'live'; };
+    es.onerror = function () {
+      $('dot').classList.remove('on'); $('link').textContent = 'reconnecting';
+      // The browser retries by itself after a network error. An ANSWER that is not an event stream (the 502 page a host
+      // shows while the app restarts) closes the EventSource for good: then a new one is made here.
+      if (this.readyState === 2 && !esTimer) esTimer = setTimeout(function () { esTimer = 0; connect(); }, 2000);
+    };
+    es.onmessage = function (ev) { try { fromServer(JSON.parse(ev.data)); } catch (_) {} };
+    es.addEventListener('clock', function (ev) { try { sync(JSON.parse(ev.data).serverNow); } catch (_) {} });
+    es.addEventListener('layout', function (ev) {
+      var m = {}; try { m = JSON.parse(ev.data); } catch (_) {}
+      var key = 'shud.layout.' + ROOM, mine = null;
+      try { mine = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+      if (!mine || !Array.isArray(mine.pieces)) mine = null;
+      // The newest saved field wins. The server forgot this room's field, or holds an older copy that another phone put back:
+      // send ours (the server keeps its date, and refuses it if it has a newer one).
+      if (mine && (!m.layout || (mine.savedAt || 0) > (m.layout.savedAt || 0))) {
+        F.load(mine);
+        fetch('layout?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: mine, restore: true }) }).catch(function () {});
+      } else if (m.layout) { F.load(m.layout); try { localStorage.setItem(key, JSON.stringify(m.layout)); } catch (_) {} }
+      else F.load(F.TEMPLATE);
+      size();
+    });
+  }
+
+  function draw() {
+    var t = now();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(sc * dpr, 0, 0, sc * dpr, (M + F.WIDTH / 2 * sc) * dpr, (M + F.LENGTH / 2 * sc) * dpr);
+    F.drawField(ctx, 1.4 / sc, { lineColor: 'rgba(31,169,196,0.6)', bunkerColor: 'rgba(207,239,246,0.7)', fillRGB: '120,205,225', dotColor: 'rgba(127,219,234,0.18)', dotSize: 1.6 / sc, teamColor: '#00D8FF', enemyColor: '#FF5A1F' });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var P = function (x, y) { return [M + (x + F.WIDTH / 2) * sc, M + (y + F.LENGTH / 2) * sc]; };
+    ctx.font = '600 10px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    F.SPOTS.forEach(function (s) {
+      if (s.name === 'BASE' || s.name === 'their BASE') return;
+      var q = P(s.x, s.y); ctx.fillStyle = s.side === 'us' ? 'rgba(127,231,255,0.55)' : 'rgba(255,138,92,0.55)';
+      ctx.fillText(s.name.replace('their ', ''), q[0], q[1] + (s.side === 'us' ? 9 : -9));
+    });
+    var uav = st.uavUntil > t;
+    st.players.forEach(function (p) {
+      var q = P(p.x, p.y), age = t - (p.seenAt || 0);
+      if (p.out) {
+        ctx.strokeStyle = p.team === 'them' ? 'rgba(255,90,31,0.7)' : 'rgba(0,216,255,0.7)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(q[0] - 6, q[1] - 6); ctx.lineTo(q[0] + 6, q[1] + 6); ctx.moveTo(q[0] + 6, q[1] - 6); ctx.lineTo(q[0] - 6, q[1] + 6); ctx.stroke(); return;
+      }
+      if (p.team === 'us') { ctx.fillStyle = '#00D8FF'; ctx.beginPath(); ctx.arc(q[0], q[1], 7, 0, Math.PI * 2); ctx.fill(); return; }
+      // A mark from a spoken callout was heard, not seen: a dashed outline with its age, never solid.
+      var heard = p.src === 'call', fresh = !heard && (uav || age < 1500);
+      ctx.beginPath(); ctx.moveTo(q[0], q[1] - 9); ctx.lineTo(q[0] + 9, q[1]); ctx.lineTo(q[0], q[1] + 9); ctx.lineTo(q[0] - 9, q[1]); ctx.closePath();
+      if (fresh) { ctx.fillStyle = '#FF5A1F'; ctx.fill(); }
+      else { ctx.strokeStyle = age < 10000 ? '#FF5A1F' : 'rgba(255,90,31,0.4)'; ctx.lineWidth = 2.5; if (heard) ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
+      if (!fresh) { ctx.fillStyle = '#FF8A5C'; ctx.font = '700 12px Roboto, system-ui, sans-serif'; ctx.fillText(Math.round(age / 1000) + 's', q[0], q[1] - 16); }
+      if (st.shot && st.shot.id === p.id && t - st.shot.at < 3000) {
+        ctx.strokeStyle = '#FF5A1F'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], 16, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+    if (st.me) {
+      var m = P(st.me.x, st.me.y);
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(m[0], m[1] - 11); ctx.lineTo(m[0] + 8, m[1] + 8); ctx.lineTo(m[0], m[1] + 3); ctx.lineTo(m[0] - 8, m[1] + 8); ctx.closePath(); ctx.fill();
+    }
+    $('us').textContent = st.alive.us; $('them').textContent = st.alive.them;
+    var tm = '--:--';
+    if (st.point && st.point.startedAt) {
+      var sec = Math.ceil(Math.max(0, st.point.lengthSec * 1000 - (t - st.point.startedAt)) / 1000);
+      tm = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2);
+    }
+    $('timer').textContent = tm;
+    $('uav').textContent = uav ? 'UAV · ' + Math.ceil((st.uavUntil - t) / 1000) + ' s' : 'UAV · 8 s';
+  }
+
+  window.addEventListener('resize', size);
+  setInterval(draw, 500);
+  size(); connect();
+  // the server's clock, also when the live link is slow to open (an older server has no /time: then the link's first message sets it)
+  fetch('time', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { sync(j.serverNow); }).catch(function () {});
+})();
+</script>
+</body>
+</html>

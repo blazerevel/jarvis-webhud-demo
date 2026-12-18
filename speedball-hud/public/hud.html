@@ -98,9 +98,12 @@ body{display:grid;place-items:center}
     <button type="submit" id="send" disabled>Send</button>
   </form>
 </div>
+<script src="walkmap.js"></script>
+<script src="gpsmagnet.js"></script>
 <script src="field.js"></script>
 <script src="fields.js"></script>
 <script src="callouts.js"></script>
+<script src="pings.js"></script>
 <script src="voice.js"></script>
 <script>
 (function () {
@@ -122,11 +125,20 @@ body{display:grid;place-items:center}
   // gone at 30 s. A ghost is never live: no lane, count, cover advice or alarm is built on it.
   // One meaning for each colour: the map one quiet grey-blue, enemies red, your team cyan (the "blue" dots), you white,
   // amber = something is not to be trusted, quiet words grey.
+  // v0.6: the colours of the approved lens map (Dec 17): the map blue, his team green, the enemy always red.
   var C = {
-    line: '#6E9DAA', bunker: '#6E9DAA', ring: '#6E9DAA',
-    team: '#00D8FF', teamText: '#7FE7FF', enemy: '#FF6152', enemyText: '#FF8A7D',
+    line: '#288CAA', bunker: '#46879B', ring: '#288CAA',
+    team: '#3CFF5A', teamText: '#8CFF9E', enemy: '#FF3232', enemyText: '#FF6B6B',
     me: '#FFFFFF', warn: '#FFC400', label: '#8FB7C2', text: '#E8F7FA'
   };
+  // The lens map (v0.6, SPEC.md of the Dec 17 export): every bunker its real shape, size and turn, blue, brighter and
+  // thicker the taller it is; a faint 10 ft grid; the 50 dashed with a faint "50" beside it; a red bar at their base,
+  // a green one at yours. The field fills the lens from y 40 to 560 at its true shape; the strips each side hold the
+  // words: the head count on the left; the clock, YOU + your bunker, HEARD + the last callout and the field's name on
+  // the right.
+  var TH = { grid: 'rgb(7,18,23)', line: 'rgb(40,140,170)', b1: 'rgb(70,135,155)', b2: 'rgb(100,190,215)', b3: 'rgb(125,215,240)',
+    team: 'rgb(60,255,90)', enemy: 'rgb(255,50,50)', fifty: 'rgb(70,120,135)', name: 'rgb(170,215,230)', quiet: 'rgb(140,140,140)', v: 'rgb(150,150,150)' };
+  var FLD = { x0: 135, x1: 465, y0: 40, y1: 560, cx: 300, cy: 300, lc: 87, rc: 513, fs: 24, sw: 94 };
   // The type scale: every size used on the lens. 28 is for the danger line only (INCOMING, OPEN LANE), 30 for the side counts.
   var TYPE = { title: 44, num: 38, side: 30, danger: 28, row: 24, tag: 20 };
   // The stroke weights: the map 2 to 3 px, the marks 3.5 to 4 px (small marks, like a UAV dot), base bars and alerts 5 px.
@@ -138,12 +150,12 @@ body{display:grid;place-items:center}
   var ROW_T = 72, ROW_B = 554, EDGE_L = 44, EDGE_R = 556;
   // Full-field view: the box the field is fitted into, and its centre (field top 88, bottom 520), and the band the map
   // may draw in (marks near the ends included). SNAKE and DORITO sit in the strips beside the field.
-  var FULL_W = 345, FULL_H = 432, FULL_X = 300, FULL_Y = 304, MAP_T = 84, MAP_B = 524;
+  var FULL_W = 345, FULL_H = 432, FULL_X = 300, FULL_Y = 300, MAP_T = 34, MAP_B = 566;
   var CX = 300, CY = 292, R = 240, PX = 300, PY = 356;          // ring view (parked): the ring spans y 52 to 532
   var RIM_X = 212;
-  var SEEN_NOW_MS = 1500, STALE_MS = 10000, GHOST_MS = 30000;   // solid = seen in the last 1.5 s; a live mark ends at 10 s, its ghost at 30 s
+  var SEEN_NOW_MS = 1500, STALE_MS = 10000, GHOST_MS = 30000, CALL_STEPS = [1, 0.75, 0.5];   // solid = seen in the last 1.5 s; a live mark ends at 10 s, its ghost at 30 s
   var GHOST_STEPS = [0.72, 0.52, 0.34];                        // a ghost's opacity from 10 s, 17 s and 24 s: three steps, never a smooth fade
-  var QUIET_MS = 5000, QUIET_A = 0.6;                           // nothing new for 5 s during a point: the map dims to 60 % until the next change
+  var QUIET_MS = 1e15, QUIET_A = 0.6;                           // v0.6: the map never dims (he must see the bunkers at all times)                           // nothing new for 5 s during a point: the map dims to 60 % until the next change
   var CONE_LEN = 150, CONE_HALF = 30, CONE_A = [0.5, 0.32, 0.18], W_CONE = 2;   // your sight cone: two thin white rays, 60 degrees apart, 150 px, fainter in three steps
   var FRESH_MS = 3000, SHOT_MS = 3000;
   var MAX_ENEMIES = 5, MAX_MATES = 4;                            // a team is five: five enemies, four teammates and you
@@ -152,8 +164,10 @@ body{display:grid;place-items:center}
   // out from the middle. Last seen: a hollow one 11 out (its 4 px outline reaches 13). Heard: its broken outline 12 out.
   // Two or more players at one bunker (you included) are drawn a step smaller (STACK_K) and side by side. Whoever is
   // shooting at you gets a ring, 22 out. A ghost is a dotted diamond 9 out.
-  var E_RING = 11, E_CORE = 12, E_CALL = 12, M_R = 7, M_CALL = 8, E_SHOT = 22, E_GHOST = 9, STACK_K = 0.8;
-  var ME_CLEAR = 24, ME_BOX = 21;                               // your marker: the black disc that clears the map round it; how far its ink reaches
+  // v0.6: every player is a small dot just behind their bunker (teammates under it, enemies above it), as on the
+  // approved lens map: solid = seen now, a ring = last seen, a broken ring = heard in a callout, dotted = a ghost.
+  var E_RING = 6, E_CORE = 6, E_CALL = 7, M_R = 6, M_CALL = 7, E_SHOT = 20, E_GHOST = 6, STACK_K = 0.85;
+  var ME_CLEAR = 17, ME_BOX = 16, SHOW_COVER = false;                               // your marker: the black disc that clears the map round it; how far its ink reaches
   var LINK_LOST_MS = 3000;                                      // the server sends a heartbeat every second
   var RECONNECT_MS = 4000;                                      // no signal: the link is opened afresh this often (a browser gives up for good on some errors)
   var CONNECT_WAIT_MS = 15000;                                  // ...but one that is still being opened gets this long (on a slow network the first answer takes seconds)
@@ -261,10 +275,15 @@ body{display:grid;place-items:center}
   var layoutRaw = null, layoutKept = false, soloOk = null;
   function useLayout(saved, fromServer) {
     var own = field && field.layout, live = !!fromServer && mode === 'live', key = 'shud.layout.' + ROOM, kept = null, copy, k, use, from;
+    // v0.6: an old-format map (v0.5 editor, walk page, an old phone's copy) never replaces a true-size field, unless it was
+    // saved as a deliberate replacement (the server marks that one over: 'truesize'). The field's own map is used, and given to the room.
+    function stale(L) { return !!own && own.format === 'truesize' && !!L && typeof L === 'object' && L.format !== 'truesize' && L.over !== 'truesize'; }
+    if (stale(saved)) saved = null;
     var isOwn = !saved || !!saved.builtin || (!!own && layoutKey(saved) === layoutKey(own));      // the server holds no map of the user's own
     if (live) {
       try { kept = JSON.parse(localStorage.getItem(key)); } catch (_) {}
       if (!userMap(kept) || layoutKey(kept) === '') kept = null;
+      if (stale(kept)) { kept = null; try { localStorage.removeItem(key); } catch (_) {} }
     }
     layoutKept = false;
     if (kept && (!userMap(saved) || savedAtOf(kept) > savedAtOf(saved))) {
@@ -425,6 +444,7 @@ body{display:grid;place-items:center}
     es.onmessage = function (ev) { take(ev.data); };
     es.addEventListener('clock', function (ev) { take(ev.data); });
     es.addEventListener('layout', function (ev) { try { useLayout(JSON.parse(ev.data).layout, true); } catch (_) {} });
+    es.addEventListener('pings', camTake);                     // camera pings (v0.6)
     // A browser retries an EventSource by itself only after a NETWORK error. An ANSWER that is not an event stream (the
     // 502 page a host shows while the app restarts or wakes) closes it for good: a new one is made 2 s later. (While the
     // lens says NO SIGNAL, step() also opens the link afresh every 4 s, whatever state the old one is in.)
@@ -615,23 +635,36 @@ body{display:grid;place-items:center}
   var demo = { t0: 0, c0: -1, ph: -1, base: null, eff: null, effVer: -1, ov: null, ovVer: 0, undo: [], pruneAt: 0 };
   function newOverlay() { return { marks: {}, gone: {}, n: 0, me: null, us: 0, them: 0, shot: null }; }
   demo.ov = newOverlay();
+  // v0.6: the demo puts everyone on named bunkers of the field that is loaded (the old script had x, y from the old map).
+  function demoAt(name, alt) {
+    var S = F.SPOTS || [], i, j, names = [name].concat(alt || []);
+    for (j = 0; j < names.length; j++) for (i = 0; i < S.length; i++) if (S[i].name === names[j]) return { x: S[i].x, y: S[i].y, spot: S[i].name };
+    return null;
+  }
+  function demoP(id, team, names, extra) {
+    var s = demoAt(names[0], names.slice(1)) || { x: 0, y: team === 'us' ? 40 : -40, spot: team === 'us' ? 'HOME' : 'their HOME' }, k;
+    var p = { id: id, team: team, x: s.x, y: s.y, spot: s.spot };
+    for (k in extra) p[k] = extra[k];
+    return p;
+  }
   function demoBuild(c0, ph) {
     var moved = ph >= 3, e2out = ph >= 5, t = c0;
     var e1seen = ph === 0 ? c0 : ph <= 2 ? c0 + 10000 : ph === 3 ? c0 + 14000 : c0 + 19000;
+    var me = demoAt('D2', ['D1', 'HOME']) || DEMO_ME;
     return {
       alive: { us: 5, them: e2out ? 4 : 5 },
       point: { startedAt: c0 - 46000, lengthSec: 180 },
-      me: DEMO_ME,
+      me: me,
       players: [
-        { id: 't1', team: 'us', x: -51.4, y: 25, spot: 'S1', seenAt: t },
-        { id: 't2', team: 'us', x: -18, y: 38.7, spot: 'CAKE', seenAt: t },
-        { id: 't3', team: 'us', x: 0, y: 62.5, spot: 'HOME', seenAt: t },
-        { id: 't4', team: 'us', x: 40, y: 55.5, spot: 'D1', seenAt: t },
-        { id: 'e1', team: 'them', x: -51.4, y: moved ? -5 : -15, spot: moved ? 'their S50' : 'their S2', seenAt: e1seen },
-        { id: 'e2', team: 'them', x: 16, y: -45, spot: 'their MT', seenAt: ph <= 3 ? c0 - 2000 : c0 + 19000, out: e2out, outAt: e2out ? c0 + 27000 : 0 },
-        { id: 'e3', team: 'them', x: 40, y: -55.5, spot: 'their D1', seenAt: t },
-        { id: 'e4', team: 'them', x: 40, y: -55.5, spot: 'their D1', seenAt: t },
-        { id: 'e5', team: 'them', x: -28, y: -17, spot: 'their MAYA', seenAt: ph <= 3 ? c0 - 3000 : c0 + 19000 }
+        demoP('t1', 'us', ['S1'], { seenAt: t }),
+        demoP('t2', 'us', ['MAYA 1', 'TEMPLE 1', 'HOME'], { seenAt: t }),
+        demoP('t3', 'us', ['HOME'], { seenAt: t }),
+        demoP('t4', 'us', ['D1'], { seenAt: t }),
+        demoP('e1', 'them', moved ? ['their S50', 'S50'] : ['their S2'], { seenAt: e1seen }),
+        demoP('e2', 'them', ['their MAYA 2', 'their TEMPLE 2', 'their HOME'], { seenAt: ph <= 3 ? c0 - 2000 : c0 + 19000, out: e2out, outAt: e2out ? c0 + 27000 : 0 }),
+        demoP('e3', 'them', ['their D1'], { seenAt: t }),
+        demoP('e4', 'them', ['their D1'], { seenAt: t }),
+        demoP('e5', 'them', ['their S3', 'their S2'], { seenAt: ph <= 3 ? c0 - 3000 : c0 + 19000 })
       ],
       shot: ph === 1 ? { id: 'e1', at: c0 + 10000 } : null,
       uavUntil: ph === 4 ? c0 + 27000 : 0
@@ -659,9 +692,9 @@ body{display:grid;place-items:center}
   function demoState(t) {
     var k = ((t - demo.t0) % DEMO_LOOP + DEMO_LOOP) % DEMO_LOOP, c0 = t - k, ov = demo.ov, id, o;
     var ph = k < 10000 ? 0 : k < 13000 ? 1 : k < 14000 ? 2 : k < 19000 ? 3 : k < 27000 ? 4 : 5;
-    if (c0 !== demo.c0 || ph !== demo.ph || !demo.base) {
+    if (c0 !== demo.c0 || ph !== demo.ph || !demo.base || demo.lv !== layoutVer) {
       if (c0 === demo.c0 + DEMO_LOOP) { demo.ov = ov = newOverlay(); demo.undo = []; demo.ovVer++; }   // the script starts over: so do the callouts
-      demo.base = demoBuild(c0, ph); demo.c0 = c0; demo.ph = ph; demo.eff = null;
+      demo.base = demoBuild(c0, ph); demo.c0 = c0; demo.ph = ph; demo.eff = null; demo.lv = layoutVer;
     }
     if (ov.n && (t - demo.pruneAt > 1000 || t < demo.pruneAt)) {         // a called mark that is long gone leaves the overlay
       demo.pruneAt = t;
@@ -705,6 +738,13 @@ body{display:grid;place-items:center}
     if (what === 'voice' && ++vFails > 20) V = null;            // a voice that keeps failing is dropped: the plain voice takes over
   }
   var track = null, undoStack = [], countKeptAt = 0, heardN = 0, lastHeard = '', lastHeardOk = true, lastSaid = '', wakeAt = 0;
+  // v0.6: the right strip shows the last callout that put a mark on the map, in his words ("2 SNAKE"), and its age.
+  var lastCall = { text: '', at: 0, team: false, show: '' };
+  var NUMW = { one: '1', won: '1', two: '2', to: '2', too: '2', three: '3', four: '4', for: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', fifty: '50' };
+  function callText(text) {
+    var w = String(text).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\bjarvis\b/g, ' ').trim().split(/\s+/);
+    return lensText(w.map(function (x) { return NUMW[x] || x; }).join(' '), 24);
+  }
   // Undo and "new point" in live mode. The server keeps what was called (it has no way to take a mark back), so the
   // lens keeps a short list of corrections and lays it over whatever the server sends.
   var fixes = [], fixVer = 0, hideCallsBefore = 0, effC = { src: null, ver: -1, out: null }, localIds = [];
@@ -805,6 +845,7 @@ body{display:grid;place-items:center}
       if (after.me && after.me !== before.me && !sameSpot(before.me, after.me)) holdMe(after.me);
     }
     for (i = 0; i < events.length; i++) if (events[i] && (events[i].t === 'count' || events[i].t === 'out')) countKeptAt = t;
+    camOnEvents(events);                                        // camera pings (v0.6): an "out" clears them
     touched();
     return true;
   }
@@ -842,6 +883,7 @@ body{display:grid;place-items:center}
   function newPoint(t) {
     var ev = [{ t: 'me', spot: 'BASE', x: BASE.x, y: BASE.y }];
     track = null; undoStack = []; countKeptAt = 0; mem.leftUntil = 0;
+    camClear();                                                 // camera pings (v0.6): a new point clears them
     if (mode === 'demo') { demo.ov = newOverlay(); demo.ov.me = { x: BASE.x, y: BASE.y, spot: 'BASE' }; demo.undo = []; demo.ovVer++; }
     else {
       hideCallsBefore = t; fixVer++;
@@ -880,7 +922,10 @@ body{display:grid;place-items:center}
     if (res.wake === true) { wakeAt = t; lastHeardOk = true; } else if (kind === 'question' || kind === 'command') wakeAt = 0;   // "Jarvis" alone: the question may follow
     if (kind === 'event' && Array.isArray(res.events) && res.events.length) {
       if (cur.offline) { said = 'No signal. Not marked.'; ok = true; }
-      else if (applyCall(res.events, t)) { said = res.say; shown = res.show; color = eventColor(res.events[0]); ok = true; }
+      else if (applyCall(res.events, t)) {
+        said = res.say; shown = res.show; color = eventColor(res.events[0]); ok = true;
+        lastCall.text = callText(text); lastCall.at = Date.now(); lastCall.team = color === C.teamText; lastCall.show = lensText(shown, 40);
+      }
     } else if (kind === 'question') {
       if (res.question === 'repeat') {
         ok = true;
@@ -1194,7 +1239,7 @@ body{display:grid;place-items:center}
   // ---------- view transform ----------
   var T = { s: 2.7, cos: 1, sin: 0, ox: PX, oy: PY, mx: 0, my: 0, tac: false };
   function setView(me) {
-    if (view !== 'tac') { T.tac = false; T.s = Math.min(FULL_W / F.WIDTH, FULL_H / F.LENGTH); T.cos = 1; T.sin = 0; T.mx = 0; T.my = 0; T.ox = FULL_X; T.oy = FULL_Y; return; }
+    if (view !== 'tac') { T.tac = false; T.s = Math.min(520 / F.LENGTH, 340 / F.WIDTH); T.cos = 1; T.sin = 0; T.mx = 0; T.my = 0; T.ox = FULL_X; T.oy = FULL_Y; fieldBox(); return; }
     var r = -heading * Math.PI / 180;
     T.tac = true; T.s = scaleCur; T.cos = Math.cos(r); T.sin = Math.sin(r); T.mx = me.x; T.my = me.y; T.ox = PX; T.oy = PY;
   }
@@ -1224,6 +1269,407 @@ body{display:grid;place-items:center}
     g.strokeStyle = C.enemy; g.beginPath(); g.moveTo(-6, -L / 2); g.lineTo(6, -L / 2); g.stroke();
     g.strokeStyle = C.team; g.beginPath(); g.moveTo(-6, L / 2); g.lineTo(6, L / 2); g.stroke();
   }
+
+  // ---------- the lens map (v0.6) ----------
+  // Where the field sits and the two strips beside it.
+  function fieldBox() {
+    var fw = F.WIDTH * T.s, fl = F.LENGTH * T.s;
+    FLD.x0 = 300 - fw / 2; FLD.x1 = 300 + fw / 2; FLD.y0 = 300 - fl / 2; FLD.y1 = 300 + fl / 2; FLD.cx = 300; FLD.cy = 300;
+    FLD.lc = (40 + FLD.x0) / 2; FLD.rc = (FLD.x1 + 560) / 2; FLD.sw = Math.max(60, 560 - FLD.x1 - 4);
+    FLD.fs = FLD.x0 - 40 > 80 ? 24 : 20;
+  }
+  function bColor(h) { return h < 4 ? TH.b1 : h < 6 ? TH.b2 : TH.b3; }
+  // How far a bunker's drawn ink reaches from its middle, in lens pixels: the circle that holds all of it (v0.6: from
+  // the shape exactly as drawn, corners and mitred tips included; see geoAll).
+  function bExt(b) {
+    var G = b && geoFor(b), i, r = 0;
+    if (!G) return 8;
+    if (G.t === 'circ') return G.R;
+    if (G.t === 'cap') return Math.hypot(G.bx - G.ax, G.by - G.ay) / 2 + G.hw;
+    if (G.t === 'rbox') return Math.hypot(G.x1 - G.x0 + G.lw, G.y1 - G.y0 + G.lw) / 2;
+    for (i = 0; i < G.ink.length; i++) r = Math.max(r, Math.hypot(G.ink[i][0] - G.x, G.ink[i][1] - G.y));
+    return r;
+  }
+  function oldExt(b) {                                          // a bunker from an older layout (no true-size data): roughly
+    var bb;
+    if (b.shape === 'circle') return b.r * T.s + 2;
+    bb = [1e9, -1e9]; b.pts.forEach(function (p) { bb[0] = Math.min(bb[0], p[1]); bb[1] = Math.max(bb[1], p[1]); });
+    return (bb[1] - bb[0]) / 2 * T.s + 2;
+  }
+  // The middle of a bunker on the lens (where it is drawn).
+  function bAt(b, out) {
+    var G = geoFor(b);
+    if (G) { out.x = G.x; out.y = G.y; return out; }
+    return rawAt(b, out);
+  }
+  function rawAt(b, out) {
+    var q = b.ts;
+    if (q) { out.x = sx(q.x, q.y); out.y = sy(q.x, q.y); return out; }
+    if (b.shape === 'circle') { out.x = sx(b.x, b.y); out.y = sy(b.x, b.y); return out; }
+    var x = 0, y = 0; b.pts.forEach(function (p) { x += p[0]; y += p[1]; });
+    out.x = sx(x / b.pts.length, y / b.pts.length); out.y = sy(x / b.pts.length, y / b.pts.length); return out;
+  }
+  // ---------- each bunker's ink, exactly as drawLensMap draws it (v0.6) ----------
+  // One record per bunker, worked out once per layout and view: a circle (cans), a capsule (snakes, tubes, low arms), a
+  // rounded box (nodes) or a convex outline (doritos, trapezoids, boxes) with its ink: the outline pushed out by half the
+  // pen, mitred corners included. Player dots, your marker and camera pings are placed against this, so nothing lands on
+  // a bunker's ink. A trapezoid or dorito drawn bigger than true (the 22 / 20 px floor) that would reach over a snake is
+  // moved straight off it to a hair's gap (its twin across the 50 the same), so it still hugs the snake.
+  var GEO = { key: '', list: [], by: null }, HUG_GAP = 0.4;
+  function geoKey() { return [layoutVer, F.BUNKERS.length, FX, T.s, T.ox, T.oy, T.cos, T.sin, T.mx, T.my].join('|'); }
+  function geoAll() {
+    var k = geoKey(), i;
+    if (GEO.key === k) return GEO.list;
+    GEO.list = []; GEO.by = typeof Map === 'function' ? new Map() : null;
+    for (i = 0; i < F.BUNKERS.length; i++) { GEO.list.push(geoOf(F.BUNKERS[i])); if (GEO.by) GEO.by.set(F.BUNKERS[i], GEO.list[i]); }
+    if (!T.tac) geoHug(GEO.list);
+    GEO.key = k;
+    return GEO.list;
+  }
+  function geoFor(b) {
+    var L = geoAll(), i;
+    if (GEO.by) return GEO.by.get(b) || null;
+    for (i = 0; i < L.length; i++) if (L[i].b === b) return L[i];
+    return null;
+  }
+  function geoOf(b) {
+    var q = b.ts, ss = T.s * 1.1, G = { b: b, t: 'circ', k: '', x: 0, y: 0, R: 0, hw: 0, lw: 0, ax: 0, ay: 0, bx: 0, by: 0, x0: 0, y0: 0, x1: 0, y1: 0, r: 0, wd: 0, pts: null, ink: null, nrm: null },
+      w, a, c, sn, lf, wf, X, Y, pts, xs, ys, t0, r;
+    rawAt(b, BP); G.x = X = BP.x; G.y = Y = BP.y;
+    if (!q) { G.R = oldExt(b); return G; }
+    w = q.h < 6 ? 3 : 4; G.lw = w;
+    if (q.kind === 'tube') {
+      G.t = 'cap'; G.ax = sx(q.p1[0], q.p1[1]); G.ay = sy(q.p1[0], q.p1[1]); G.bx = sx(q.p2[0], q.p2[1]); G.by = sy(q.p2[0], q.p2[1]);
+      r = Math.max(q.diam / 2 * ss, 4);
+      if (q.app === 'snake') G.hw = 3;                          // drawn 2 * 2 + 2 * 1 wide, round ends
+      else if (q.h < 3) {                                       // a low arm: a 3 px line, trimmed at both ends
+        t0 = 0.18; a = G.ax; c = G.ay;
+        G.ax = a + (G.bx - a) * t0; G.ay = c + (G.by - c) * t0; G.bx = G.bx + (a - G.bx) * t0; G.by = G.by + (c - G.by) * t0; G.hw = 1.5;
+      } else G.hw = r + 2;
+      G.x = (G.ax + G.bx) / 2; G.y = (G.ay + G.by) / 2;
+      return G;
+    }
+    if (q.kind === 'cyl') { G.R = Math.max(q.diam / 2 * ss, 8) + w / 2; return G; }
+    lf = Math.max(q.L, 4); wf = Math.max(q.W, 4); a = q.rot * Math.PI / 180; c = Math.cos(a); sn = Math.sin(a);
+    pts = [[lf / 2, wf / 2], [-lf / 2, wf / 2], [-lf / 2, -wf / 2], [lf / 2, -wf / 2]].map(function (p) { return [X + FX * (p[0] * c - p[1] * sn) * ss, Y + (p[0] * sn + p[1] * c) * ss]; });
+    if (q.kind === 'dorito' || q.kind === 'pyr') { G.t = 'poly'; G.k = 'tri'; G.wd = Math.max(Math.max(q.L, q.W) * ss, 20); }
+    else if (q.kind === 'tower' && (q.app === 'maya' || q.app === 'temple')) { G.t = 'poly'; G.k = 'trap'; G.wd = Math.max(Math.max(q.L, q.W) * ss, 22); }
+    else if (q.kind === 'node') {
+      xs = pts.map(function (p) { return p[0]; }); ys = pts.map(function (p) { return p[1]; });
+      G.t = 'rbox'; G.x0 = Math.min.apply(null, xs); G.x1 = Math.max.apply(null, xs); G.y0 = Math.min.apply(null, ys); G.y1 = Math.max.apply(null, ys);
+      G.r = Math.min(7, (G.x1 - G.x0) / 2, (G.y1 - G.y0) / 2); return G;
+    } else { G.t = 'poly'; G.k = 'box'; G.pts = pts; }
+    geoPts(G); return G;
+  }
+  // A dorito or trapezoid's outline from its middle and width (the order drawBunker strokes it), then the ink of any outline.
+  function geoPts(G) {
+    var X = G.x, Y = G.y, wd = G.wd, ht, top;
+    if (G.k === 'tri') { ht = wd * 0.9; G.pts = [[X, Y - ht / 2], [X + wd / 2, Y + ht / 2], [X - wd / 2, Y + ht / 2]]; }
+    else if (G.k === 'trap') { ht = wd * 0.7; top = wd * 0.5; G.pts = [[X - top / 2, Y - ht / 2], [X + top / 2, Y - ht / 2], [X + wd / 2, Y + ht / 2], [X - wd / 2, Y + ht / 2]]; }
+    geoInk(G);
+  }
+  function geoInk(G) {                                          // the outline pushed out by half the pen, each corner mitred
+    var P = G.pts, n = P.length, h = G.lw / 2, cx = 0, cy = 0, N = [], i, e, l, nx, ny, a, b, d;
+    for (i = 0; i < n; i++) { cx += P[i][0] / n; cy += P[i][1] / n; }
+    for (i = 0; i < n; i++) {
+      a = P[i]; b = P[(i + 1) % n]; e = [b[0] - a[0], b[1] - a[1]]; l = Math.hypot(e[0], e[1]) || 1;
+      nx = e[1] / l; ny = -e[0] / l;
+      if (nx * ((a[0] + b[0]) / 2 - cx) + ny * ((a[1] + b[1]) / 2 - cy) < 0) { nx = -nx; ny = -ny; }
+      N.push([nx, ny]);
+    }
+    G.ink = []; G.nrm = N;
+    for (i = 0; i < n; i++) {                                   // corner i joins edge i-1 and edge i
+      a = N[(i + n - 1) % n]; b = N[i]; d = 1 + a[0] * b[0] + a[1] * b[1];
+      G.ink.push([P[i][0] + (a[0] + b[0]) / d * h, P[i][1] + (a[1] + b[1]) / d * h]);
+    }
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    var ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / l2));
+    return Math.hypot(px - ax - t * ex, py - ay - t * ey);
+  }
+  // From a point to a bunker's ink, in lens pixels (0 or less: on it or inside it).
+  function geoD(G, x, y) {
+    var P, n, i, d = 1e9, inside = true, qx, qy, hx, hy, rr;
+    if (G.t === 'circ') return Math.hypot(x - G.x, y - G.y) - G.R;
+    if (G.t === 'cap') return segDist(x, y, G.ax, G.ay, G.bx, G.by) - G.hw;
+    if (G.t === 'rbox') {
+      rr = G.r + G.lw / 2; hx = (G.x1 - G.x0 + G.lw) / 2; hy = (G.y1 - G.y0 + G.lw) / 2;
+      qx = Math.abs(x - (G.x0 + G.x1) / 2) - (hx - rr); qy = Math.abs(y - (G.y0 + G.y1) / 2) - (hy - rr);
+      return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rr;
+    }
+    P = G.ink; n = P.length;
+    for (i = 0; i < n; i++) {
+      d = Math.min(d, segDist(x, y, P[i][0], P[i][1], P[(i + 1) % n][0], P[(i + 1) % n][1]));
+      if ((x - P[i][0]) * G.nrm[i][0] + (y - P[i][1]) * G.nrm[i][1] > 0) inside = false;
+    }
+    return inside ? -d : d;
+  }
+  // The gap between an outline's ink and a capsule (below 0: they overlap).
+  function geoCapGap(G, C) {
+    var P = G.ink, n = P.length, i, d = 1e9, a, b, o = function (p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); };
+    if (geoD(G, C.ax, C.ay) <= 0 || geoD(G, C.bx, C.by) <= 0) return -1;
+    for (i = 0; i < n; i++) {
+      a = P[i]; b = P[(i + 1) % n];
+      if (o(a, b, [C.ax, C.ay]) * o(a, b, [C.bx, C.by]) < 0 && o([C.ax, C.ay], [C.bx, C.by], a) * o([C.ax, C.ay], [C.bx, C.by], b) < 0) return -1;
+      d = Math.min(d, segDist(a[0], a[1], C.ax, C.ay, C.bx, C.by), segDist(C.ax, C.ay, a[0], a[1], b[0], b[1]), segDist(C.bx, C.by, a[0], a[1], b[0], b[1]));
+    }
+    return d - C.hw;
+  }
+  // Doritos and trapezoids that the floor size pushes over a snake: straight off it, to a hair's gap; twins alike.
+  function geoHug(L) {
+    var i, j, G, C, t, nx, ny, px, py, ex, ey, l2, u, len, tw, q, p;
+    for (i = 0; i < L.length; i++) {
+      G = L[i];
+      if (G.t !== 'poly' || G.k === 'box') continue;
+      for (j = 0; j < L.length; j++) {
+        C = L[j]; if (C.t !== 'cap') continue;
+        if (geoCapGap(G, C) >= HUG_GAP) continue;
+        ex = C.bx - C.ax; ey = C.by - C.ay; l2 = ex * ex + ey * ey || 1; u = Math.max(0, Math.min(1, ((G.x - C.ax) * ex + (G.y - C.ay) * ey) / l2));
+        px = C.ax + u * ex; py = C.ay + u * ey; len = Math.hypot(G.x - px, G.y - py) || 1; nx = (G.x - px) / len; ny = (G.y - py) / len;
+        for (t = 0.1; t <= 8; t += 0.1) { G.x += nx * 0.1; G.y += ny * 0.1; geoPts(G); if (geoCapGap(G, C) >= HUG_GAP) break; }
+      }
+    }
+    // the shift each piece got, its twin across the 50 the same (mirrored), so the halves stay mirror images
+    for (i = 0; i < L.length; i++) { G = L[i]; rawAt(G.b, BP); G.mx = G.x - BP.x; G.my = G.y - BP.y; }
+    for (i = 0; i < L.length; i++) {
+      G = L[i]; q = G.b.ts; if (G.t !== 'poly' || G.k === 'box' || !q) continue;
+      for (j = i + 1; j < L.length; j++) {
+        tw = L[j]; p = tw.b.ts;
+        if (tw.k !== G.k || !p || Math.abs(p.x - q.x) > 0.3 || Math.abs(p.y + q.y) > 0.3) continue;
+        len = Math.max(Math.hypot(G.mx, G.my), Math.hypot(tw.mx, tw.my));
+        if (len < 1e-6) break;
+        geoShift(G, Math.hypot(G.mx, G.my) > 1e-6 ? [G.mx, G.my] : [tw.mx, -tw.my], len);
+        geoShift(tw, Math.hypot(tw.mx, tw.my) > 1e-6 ? [tw.mx, tw.my] : [G.mx, -G.my], len);
+        break;
+      }
+    }
+  }
+  function geoShift(G, dir, len) {
+    var l = Math.hypot(dir[0], dir[1]) || 1;
+    rawAt(G.b, BP); G.mx = dir[0] / l * len; G.my = dir[1] / l * len; G.x = BP.x + G.mx; G.y = BP.y + G.my; geoPts(G);
+  }
+  // One bunker, drawn the way the approved lens map draws it (lens pixels, drawn where sx/sy put it). Doritos and
+  // pyramids are triangles and maya / temple towers trapezoids, wide side down and tip up on both halves; cans are
+  // circles; nodes rounded boxes; other boxes their own turned rectangle (a tall one with a smaller one inside); the
+  // snake a thin straight line; a low arm a short line.
+  var BP = { x: 0, y: 0 };
+  function drawBunker(gg, b) {
+    var q = b.ts, ss = T.s * 1.1, w, col, X, Y, k, i, a, c, sn, pts, lf, wf, xs, ys;
+    if (!q) { gg.save(); worldXform(); F.path(gg, b); gg.restore(); gg.lineWidth = b.tall ? 4 : 3; gg.strokeStyle = b.tall ? TH.b3 : TH.b2; gg.stroke(); return; }
+    w = q.h < 6 ? 3 : 4; col = bColor(q.h); k = q.kind;
+    gg.strokeStyle = col; gg.fillStyle = col; gg.lineJoin = 'miter'; gg.lineCap = 'round';
+    if (k === 'tube') {
+      var ax = sx(q.p1[0], q.p1[1]), ay = sy(q.p1[0], q.p1[1]), bx = sx(q.p2[0], q.p2[1]), by = sy(q.p2[0], q.p2[1]), r = Math.max(q.diam / 2 * ss, 4), lw = 2;
+      if (q.app === 'snake') { r = 2; lw = 1; }
+      else if (q.h < 3) {                                       // a low arm: a short line, trimmed at both ends
+        var t0 = 0.18, ux = ax + (bx - ax) * t0, uy = ay + (by - ay) * t0, vx = bx + (ax - bx) * t0, vy = by + (ay - by) * t0;
+        gg.lineWidth = 3; gg.beginPath(); gg.moveTo(ux, uy); gg.lineTo(vx, vy); gg.stroke(); return;
+      }
+      gg.lineWidth = 2 * r + 2 * lw; gg.beginPath(); gg.moveTo(ax, ay); gg.lineTo(bx, by); gg.stroke();
+      if (r > 2) { gg.save(); gg.shadowBlur = 0; gg.strokeStyle = '#000'; gg.lineWidth = 2 * r; gg.beginPath(); gg.moveTo(ax, ay); gg.lineTo(bx, by); gg.stroke(); gg.restore(); }
+      return;
+    }
+    bAt(b, BP); X = BP.x; Y = BP.y; gg.lineWidth = w;
+    if (k === 'cyl') { gg.beginPath(); gg.arc(X, Y, Math.max(q.diam / 2 * ss, 8), 0, TAU); gg.stroke(); return; }
+    lf = Math.max(q.L, 4); wf = Math.max(q.W, 4); a = q.rot * Math.PI / 180; c = Math.cos(a); sn = Math.sin(a);
+    pts = [[lf / 2, wf / 2], [-lf / 2, wf / 2], [-lf / 2, -wf / 2], [lf / 2, -wf / 2]].map(function (p) { return [X + FX * (p[0] * c - p[1] * sn) * ss, Y + (p[0] * sn + p[1] * c) * ss]; });
+    if (k === 'dorito' || k === 'pyr' || (k === 'tower' && (q.app === 'maya' || q.app === 'temple'))) {   // from geoAll: hugs a snake, never on it
+      pts = geoFor(b).pts; gg.beginPath(); gg.moveTo(pts[0][0], pts[0][1]); for (i = 1; i < pts.length; i++) gg.lineTo(pts[i][0], pts[i][1]); gg.closePath(); gg.stroke();
+    } else if (k === 'node') {
+      xs = pts.map(function (p) { return p[0]; }); ys = pts.map(function (p) { return p[1]; });
+      roundRect(gg, Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys), 7); gg.stroke();
+    } else {
+      gg.beginPath(); for (i = 0; i < 4; i++) { if (i) gg.lineTo(pts[i][0], pts[i][1]); else gg.moveTo(pts[i][0], pts[i][1]); } gg.closePath(); gg.stroke();
+      xs = pts.map(function (p) { return p[0]; });
+      if (k === 'tower' && Math.max.apply(null, xs) - Math.min.apply(null, xs) > 20) {
+        gg.lineWidth = 2; gg.beginPath();
+        for (i = 0; i < 4; i++) { var ix = X + (pts[i][0] - X) * 0.45, iy = Y + (pts[i][1] - Y) * 0.45; if (i) gg.lineTo(ix, iy); else gg.moveTo(ix, iy); }
+        gg.closePath(); gg.stroke();
+      }
+    }
+  }
+  function roundRect(gg, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    gg.beginPath(); gg.moveTo(x + r, y); gg.arcTo(x + w, y, x + w, y + h, r); gg.arcTo(x + w, y + h, x, y + h, r); gg.arcTo(x, y + h, x, y, r); gg.arcTo(x, y, x + w, y, r); gg.closePath();
+  }
+  // The whole map, into gg (the kept field picture): grid, outline, the 50, the base bars, the bunkers with a soft glow,
+  // and the field's name at the bottom of the right strip.
+  function drawLensMap(gg) {
+    var x0 = FLD.x0, x1 = FLD.x1, y0 = FLD.y0, y1 = FLD.y1, cx = FLD.cx, cy = FLD.cy, st = 10 * T.s, d, i, b, x;
+    gg.save();
+    gg.strokeStyle = TH.grid; gg.lineWidth = 1;                // the faint 10 ft grid (from the middle out)
+    gg.beginPath();
+    for (d = 0; d <= (x1 - x0) / 2 + 0.5; d += st) { gg.moveTo(cx + d, y0); gg.lineTo(cx + d, y1); if (d) { gg.moveTo(cx - d, y0); gg.lineTo(cx - d, y1); } }
+    for (d = 0; d <= (y1 - y0) / 2 + 0.5; d += st) { gg.moveTo(x0, cy + d); gg.lineTo(x1, cy + d); if (d) { gg.moveTo(x0, cy - d); gg.lineTo(x1, cy - d); } }
+    gg.stroke();
+    gg.strokeStyle = TH.line; gg.lineWidth = 3; gg.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    gg.lineWidth = 2; gg.lineCap = 'butt'; gg.beginPath();
+    for (x = Math.floor(x0); x < x1; x += 16) { gg.moveTo(x, cy); gg.lineTo(Math.min(x + 8, x1), cy); }
+    gg.stroke();
+    gg.fillStyle = TH.fifty; gg.font = fontOf(13); gg.textAlign = 'center'; gg.textBaseline = 'alphabetic'; gg.fillText('50', x0 - 13, cy + 5);
+    gg.lineWidth = 3; gg.strokeStyle = TH.enemy; gg.strokeRect(cx - 10, y0, 20, BASE_H);   // each base box on the inside of its
+    gg.strokeStyle = TH.team; gg.strokeRect(cx - 10, y1 - BASE_H, 20, BASE_H);                // end line: the 40 px margin would cut a box across it
+    for (var pass = 0; pass < 2; pass++) {                     // first a soft glow under every bunker, then the bunker itself, sharp
+      gg.shadowBlur = 0; gg.globalAlpha = 1;
+      if (pass === 0) { gg.globalAlpha = 0.7; if ('filter' in gg) gg.filter = 'blur(3px)'; else { gg.shadowBlur = 6; gg.shadowColor = TH.b2; } }
+      for (i = 0; i < F.BUNKERS.length; i++) { b = F.BUNKERS[i]; if (b.ts && b.ts.kind === 'tube') drawBunker(gg, b); }
+      for (i = 0; i < F.BUNKERS.length; i++) { b = F.BUNKERS[i]; if (!(b.ts && b.ts.kind === 'tube')) drawBunker(gg, b); }
+      if ('filter' in gg) gg.filter = 'none';
+    }
+    gg.globalAlpha = 1; gg.shadowBlur = 0;
+    gg.fillStyle = TH.name; gg.font = fontOf(FLD.fs > 20 ? 20 : 18); gg.textAlign = 'center'; gg.fillText(field ? field.name : lensText(F.NAME, 10), FLD.rc, 553);
+    gg.restore();
+  }
+  // Where a player's dot goes: just behind the bunker they are at (under it for his team, above it for the enemy: each
+  // side's base is behind it), a little clear of its ink (geoAll: the shape exactly as drawn). Where that spot is taken
+  // (the next bunker, a snake, a base box, the field's edge) the dot goes to the first clear spot further round the back
+  // of the bunker, then beside it; in front only as a last resort. Worked out once per bunker. Someone in the open (no
+  // bunker within reach) stays where they are.
+  var BEH = { key: '', at: {} }, MARK_ROOM = 8.5, MARK_GAP = 2, ME_ROOM = 15, ME_GAP = 2.5, ME_SLACK = 9, BASE_H = 5;
+  // From a point to the ink of a base box (20 x BASE_H px, pen 3, on the inside of its end line: drawLensMap).
+  function baseGap(x, y, top) {
+    var y0 = top ? FLD.y0 : FLD.y1 - BASE_H;
+    return Math.hypot(Math.max(0, Math.abs(x - FLD.cx) - 11.5), Math.max(0, y0 - 1.5 - y, y - (y0 + BASE_H + 1.5)));
+  }
+  // How much room a disc of radius r has at x, y: the gap to the nearest bunker's ink, snake, base box or field edge
+  // (negative: it overlaps).
+  function roomAt(x, y, r, skip) {
+    var best = Math.min(x - r - FLD.x0, FLD.x1 - x - r, y - r - FLD.y0, FLD.y1 - y - r) - 4, L = geoAll(), i, d;
+    best = Math.min(best, baseGap(x, y, true) - r - 2, baseGap(x, y, false) - r - 2);
+    for (i = 0; i < L.length; i++) { if (L[i].b === skip) continue; d = geoD(L[i], x, y) - r - 1; if (d < best) best = d; }
+    return best;
+  }
+  // The spot for a disc of radius r at bunker b (a player's dot, your marker). Straight behind it first (dir 1: under it
+  // on the lens, -1: above it), centred, gap off its ink, or up to slack further out (or a hair closer, down to 1 px off
+  // it). Where that is taken (the next bunker, a snake, a base box, the field's edge): the clear spot round the back of
+  // the bunker nearest to straight behind it and to the bunker (each 15 degrees round counts as 3 px further out),
+  // where no other bunker is nearer (so it reads as at this one) and on the bunker's side of any snake; then across a
+  // snake; then where another bunker is as near; then in front. The roomiest spot if nothing round it is clear.
+  // Returns [x, y].
+  function spotBy(b, dir, r, gap, slack) {
+    var G = geoFor(b), s, t, x, y, a, ux, uy, rm, sc, pass, lo, best = null, bestSc = 1e9, worst = -1e9, at = null;
+    for (y = G.y; Math.abs(y - G.y) < 120 && geoD(G, G.x, y) < r + gap; y += 0.5 * dir);
+    for (s = 0; s <= slack + gap - 1; s += 0.5) {
+      t = s <= slack ? s : slack - s;                           // further out first, then a hair closer
+      if (roomAt(G.x, y + dir * t, r, null) >= 0) return [G.x, y + dir * t];
+    }
+    for (pass = 0; pass < 5; pass++) {
+      lo = pass < 3 ? -90 : -180;
+      for (a = lo; a <= -lo; a += 15) {
+        if (pass > 2 && Math.abs(a) <= 90) continue;
+        ux = Math.sin(a * Math.PI / 180); uy = dir * Math.cos(a * Math.PI / 180);
+        for (t = 0; t < 120 && geoD(G, G.x + ux * t, G.y + uy * t) < r + gap; t += 0.5);
+        for (s = 0; s <= 30; s += 1) {
+          x = G.x + ux * (t + s); y = G.y + uy * (t + s); sc = s + Math.abs(a) / 5;
+          if (sc >= bestSc) break;
+          rm = roomAt(x, y, r, null);
+          if (rm < 0) { if (rm > worst) { worst = rm; at = [x, y]; } continue; }
+          if ((pass === 0 && acrossTube(G.x, G.y, x, y)) || ((pass < 2 || pass === 3) && !nearestIs(G, x, y))) continue;
+          best = [x, y]; bestSc = sc; break;
+        }
+      }
+      if (best) return best;
+    }
+    return at || [G.x, G.y + dir * (r + gap)];
+  }
+  function nearestIs(G, x, y) {                                // is G the bunker nearest to x, y (snakes aside)?
+    var L = geoAll(), i, d = geoD(G, x, y);
+    for (i = 0; i < L.length; i++) if (L[i] !== G && L[i].t !== 'cap' && geoD(L[i], x, y) <= d) return false;
+    return true;
+  }
+  function acrossTube(ax, ay, bx, by) {                         // does the line from a to b cross a snake or tube?
+    var L = geoAll(), i, C, o = function (p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); }, a = [ax, ay], b = [bx, by], c, d;
+    for (i = 0; i < L.length; i++) {
+      C = L[i]; if (C.t !== 'cap') continue; c = [C.ax, C.ay]; d = [C.bx, C.by];
+      if (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0) return true;
+    }
+    return false;
+  }
+  // The nearest clear spot to x, y for a disc of radius r (it stays put if it is clear; a tie goes left, as spotBy's).
+  function clearNear(x, y, r) {
+    var k, i, a, cx, cy, rm, best = roomAt(x, y, r, null), at = [x, y];
+    if (best >= 0) return at;
+    for (k = 1; k <= 30; k++) for (i = 0; i < 16; i++) {
+      a = i * Math.PI / 8; cx = x - Math.cos(a) * k * 2; cy = y + Math.sin(a) * k * 2; rm = roomAt(cx, cy, r, null);
+      if (rm >= 0) return [cx, cy];
+      if (rm > best) { best = rm; at = [cx, cy]; }
+    }
+    return at;
+  }
+  // The bunker a player (or you) is at: the one his spot names, else the nearest within reach.
+  var SPI = { ver: -1, by: {} };
+  function spotOf(p, reach) {
+    var i, S = F.SPOTS || [], n;
+    if (SPI.ver !== layoutVer) { SPI.ver = layoutVer; SPI.by = {}; for (i = 0; i < S.length; i++) SPI.by[S[i].name.toUpperCase()] = S[i]; }
+    n = p && typeof p.spot === 'string' ? SPI.by[p.spot.trim().toUpperCase()] : null;
+    if (n) return { name: n.name, x: n.x, y: n.y, bi: n.bi == null ? -1 : n.bi };
+    return F.nearestSpot(p.x, p.y, reach);
+  }
+  function behind(m, p, enemy) {
+    var s = spotOf(p, 20), b = s && s.bi >= 0 ? F.BUNKERS[s.bi] : null, k, at;
+    m.bg = null;
+    if (!b || view === 'tac') return;
+    m.bg = geoFor(b); m.bd = enemy ? -1 : 1;                   // its bunker and which way is behind it (placeOne keeps to that)
+    k = geoKey();
+    if (BEH.key !== k) { BEH.key = k; BEH.at = {}; }
+    at = BEH.at[s.bi + (enemy ? 'e' : 'u')];
+    if (!at) at = BEH.at[s.bi + (enemy ? 'e' : 'u')] = spotBy(b, enemy ? -1 : 1, MARK_ROOM, MARK_GAP, 3);
+    m.x = m.x0 = at[0]; m.y = m.y0 = at[1];
+  }
+  // Where your own marker goes: just under the bunker you are at (on the lens: toward your base), centred on it, clear of
+  // everything (that bunker, the next one, a snake, a base box); where there is no room straight under it (a bunker
+  // right behind, the end line), round the back of it, then beside it. Never in the open; at the base at the start of a
+  // point (beside the base box where the base bunker leaves no room above it). Worked out once per spot.
+  var ME_AT = { x: 300, y: 540, b: null }, MEK = { key: '', at: {}, n: 0 };
+  function meAt(me) {
+    var s = me && me.spot !== 'BASE' ? spotOf(me, 15) : null, b = s && s.bi >= 0 ? F.BUNKERS[s.bi] : null, k, at, x, y;
+    if (view === 'tac') {
+      if (b) { bAt(b, BP); ME_AT.x = BP.x; ME_AT.y = BP.y + bExt(b) + 17; ME_AT.b = b; }
+      else { ME_AT.x = sx(me.x, me.y); ME_AT.y = sy(me.x, me.y); ME_AT.b = null; }
+      return ME_AT;
+    }
+    k = geoKey(); if (MEK.key !== k || MEK.n > 200) { MEK.key = k; MEK.at = {}; MEK.n = 0; }
+    if (b) { at = MEK.at[s.bi]; if (!at) { at = MEK.at[s.bi] = spotBy(b, 1, ME_ROOM, ME_GAP, ME_SLACK); MEK.n++; } ME_AT.b = b; }
+    else {
+      x = sx(me.x, me.y); y = Math.min(FLD.y1 - BASE_H - 1.5 - ME_ROOM - 3, sy(me.x, me.y));
+      k = Math.round(x) + ',' + Math.round(y); at = MEK.at[k]; if (!at) { at = MEK.at[k] = clearNear(x, y, ME_ROOM); MEK.n++; }
+      ME_AT.b = null;
+    }
+    ME_AT.x = at[0]; ME_AT.y = at[1];
+    return ME_AT;
+  }
+  // Your marker: a green arrow with a white edge inside a thin white ring. With a compass it points where your head
+  // points; with none it points up the field.
+  function drawMe(x, y, deg) {
+    g.save(); g.translate(x, y);
+    g.beginPath(); g.arc(0, 0, 15, 0, TAU); g.fillStyle = '#000'; g.fill();
+    g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.lineWidth = 2; g.strokeStyle = 'rgb(235,255,240)'; g.stroke();
+    g.rotate((deg || 0) * Math.PI / 180);
+    g.beginPath(); g.moveTo(0, -11); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath();
+    g.fillStyle = TH.team; g.fill(); g.lineJoin = 'miter'; g.lineWidth = 2; g.strokeStyle = '#FFFFFF'; g.stroke();
+    g.restore();
+  }
+  // Callout words for a bunker name: "S2" is SNAKE 2, "their D1" THEIR DORITO 1.
+  function callWords(n) { return String(n).replace(/\bS(\d+)\b/g, 'SNAKE $1').replace(/\bD(\d+)\b/g, 'DORITO $1'); }
+  // Words in a strip: broken into lines that fit its width (the letters get smaller before a word is cut).
+  function stripLines(t, size, maxW, maxLines) {
+    var words = String(t).replace(/ · /g, ' ').split(' '), lines = [], line = '', i, w;
+    if (textW(words.join(' '), Math.max(16, size - 4), 0) <= maxW) return [words.join(' ')];   // one line if it fits a little smaller
+    for (i = 0; i < words.length; i++) {
+      w = line ? line + ' ' + words[i] : words[i];
+      if (line && textW(w, size, 0) > maxW) { lines.push(line); line = words[i]; } else line = w;
+    }
+    if (line) lines.push(line);
+    if (lines.length > maxLines) { lines = lines.slice(0, maxLines); }
+    return lines;
+  }
+  function stripText(lines, x, y, size, color, lh, role) {
+    for (var i = 0; i < lines.length; i++) {
+      var sz = size; while (sz > 14 && textW(lines[i], sz, 0) > FLD.sw - 6) sz--;
+      txt(lines[i], x, y + i * lh, sz, color, 'center', role, 0);
+    }
+  }
+
   // Largest scale that keeps every point (world feet) inside the map circle.
   function fitScale(me, pts) {
     var r = -heading * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), Rm = R - 30, best = 3.2;
@@ -1457,7 +1903,7 @@ body{display:grid;place-items:center}
       if (!V && talk) say(v === 0 ? 'Point over' : v === 1 ? 'Last one' : v + ' left');
     }
     mem.them = v;
-    if (noteArmed && layoutFrom && field) { noteArmed = false; if (layoutFrom !== 'room' && !field.mapped) { noteUntil = wall + NOTE_MS; dirty = true; } }
+    if (noteArmed && layoutFrom && field) { noteArmed = false; if (layoutFrom !== 'room' && !field.mapped && !(field.layout && field.layout.format === 'truesize')) { noteUntil = wall + NOTE_MS; dirty = true; } }
     if (!talk) return;
     if (cur.th.alarm && !mem.tone && !cur.shot && voiceMode !== 'silent') tone();   // a rising beep before the words
     mem.tone = !!cur.th.alarm;
@@ -1527,31 +1973,32 @@ body{display:grid;place-items:center}
     if (Math.abs(lp.x - p.x) > 2 || Math.abs(lp.y - p.y) > 2) { if (!trails[p.id]) nTrails++; trails[p.id] = { x0: lp.x, y0: lp.y, x1: p.x, y1: p.y, at: wall }; }
     lp.x = p.x; lp.y = p.y;
   }
-  // Marks, same rule for both teams: solid = seen now, hollow + seconds = last seen, broken + seconds = heard in a
-  // callout; at 10 s an enemy turns into a ghost (see prepGhost), a teammate is gone. Teammates are dots, never arrows. An X = out, in the quiet grey,
+  // Marks, same rule for both teams: solid = seen now, hollow + seconds = last seen; a callout (heard, not seen) is a
+  // solid dot too (SPEC: called-out = solid dot) that fades in steps as it ages (CALL_STEPS); at 10 s an enemy turns into
+  // a ghost, a dotted ring that fades out by 30 s (see prepGhost), a teammate is gone. Teammates are dots, never arrows. An X = out, in the quiet grey,
   // for 10 s. First where each mark is, what it looks like and how far its ink reaches; then where the side words and the
   // ages can sit without covering anything; then the ink.
   var MK = [], BX = new Float32Array(4 * 48), nBX = 0;
-  function newMark() { return { p: null, enemy: false, x: 0, y: 0, x0: 0, y0: 0, kind: '', r: 0, firing: false, tag: null, tx: 0, ty: 0, bare: false, Rc: 0, rc: 0, Re: 0, re: 0, ord: '', grp: 0, k: 1, a: 1 }; }
+  function newMark() { return { p: null, enemy: false, x: 0, y: 0, x0: 0, y0: 0, kind: '', r: 0, firing: false, tag: null, tx: 0, ty: 0, bare: false, Rc: 0, rc: 0, Re: 0, re: 0, ord: '', grp: 0, k: 1, a: 1, bg: null, bd: 1 }; }
   function prepMark(n, p, enemy, t, k) {
     var m = MK[n] || (MK[n] = newMark());
     var shot = cur.shot, age = t - (p.seenAt || 0), er = E_RING * k, ec = E_CORE * k, eh = E_CALL * k, mr = M_R * k, mh = M_CALL * k;
     m.p = p; m.enemy = enemy; m.x = m.x0 = sx(p.x, p.y); m.y = m.y0 = sy(p.x, p.y); m.firing = false; m.tag = null; m.bare = false;
     m.ord = String(p.id); m.k = k; m.a = 1;
+    behind(m, p, enemy);
     if (p.out) { m.kind = 'x'; m.r = 10 * k; shapeOf(m, 0, 7 * k * SQ2 + W_OUT / 2, 0, 7 * k * SQ2 + (W_OUT + EDGE_X) / 2); return; }
     m.firing = enemy && !!shot && shot.id === p.id;
     m.kind = p.src === 'call' ? 'call' : (age < SEEN_NOW_MS || m.firing) ? 'now' : 'last';
-    if (m.kind !== 'now') m.tag = (p.approx === true ? AGES_Q : AGES)[age < 500 ? 0 : age > 10499 ? 10 : Math.round(age / 1000)];
+    if (m.kind === 'call' && !m.firing) m.a = CALL_STEPS[age < 3000 ? 0 : age < 6000 ? 1 : 2];
+    if (m.kind !== 'now' && view === 'tac') m.tag = (p.approx === true ? AGES_Q : AGES)[age < 500 ? 0 : age > 10499 ? 10 : Math.round(age / 1000)];
     // how far its ink reaches from its middle (the ages and words keep clear of it): an enemy's about 15 px, the
     // shooter's ring 25; a teammate's dot or ring about 12 (with air)
-    m.r = !enemy ? mr + 5 : m.firing ? E_SHOT + 3 : m.kind === 'call' ? eh + 4 : m.kind === 'now' ? ec + 3 : er + 4;
+    m.r = m.firing ? E_SHOT + 3 : m.kind === 'call' ? (enemy ? eh : mh) + 4 : (enemy ? er : mr) + 5;
     // Its exact outline, to keep marks apart (see spreadMarks): a diamond of some size drawn with a round pen of some
     // width, once for the colour and once for the black edge round it. A dot, a ring and an X are a point and a pen.
     if (m.firing) shapeOf(m, 0, E_SHOT + W_BOLD / 2, 0, E_SHOT + W_BOLD);
-    else if (enemy && m.kind === 'call') shapeOf(m, eh + W_HEARD_E / 2 * SQ2, 0, eh + (W_HEARD_E + EDGE_X) / 2 * SQ2, 0);   // pointed corners
-    else if (enemy && m.kind === 'now') shapeOf(m, ec, 0, ec, 3);                     // solid, with a 3 px black edge
-    else if (enemy) shapeOf(m, er, W_ENEMY / 2, er, (W_ENEMY + EDGE_X) / 2);
-    else if (m.kind === 'call') shapeOf(m, 0, mh + W_HEARD_M / 2, 0, mh + (W_HEARD_M + EDGE_X) / 2);
+    else if (enemy && (m.kind === 'now' || m.kind === 'call')) shapeOf(m, 0, ec, 0, ec + 3);   // v0.6: every mark is a dot or a ring
+    else if (enemy) shapeOf(m, 0, er + W_ENEMY / 2, 0, er + (W_ENEMY + EDGE_X) / 2);
     else if (m.kind === 'last') shapeOf(m, 0, mr + W_REG / 2, 0, mr + (W_REG + EDGE_X) / 2);
     else shapeOf(m, 0, mr, 0, mr + 3);
   }
@@ -1560,9 +2007,10 @@ body{display:grid;place-items:center}
     var m = MK[n] || (MK[n] = newMark()), age = t - (p.seenAt || 0);
     m.p = p; m.enemy = true; m.x = m.x0 = sx(p.x, p.y); m.y = m.y0 = sy(p.x, p.y); m.firing = false; m.tag = null; m.bare = false;
     m.ord = 'g' + p.id; m.k = 1; m.kind = 'ghost';
+    behind(m, p, true);
     m.a = GHOST_STEPS[age < 17000 ? 0 : age < 24000 ? 1 : 2];
     m.r = E_GHOST + 4;
-    shapeOf(m, E_GHOST, W_GHOST / 2, E_GHOST, W_GHOST / 2);
+    shapeOf(m, 0, E_GHOST + W_GHOST / 2, 0, E_GHOST + W_GHOST / 2);
   }
   function shapeOf(m, Rc, rc, Re, re) { m.Rc = Rc; m.rc = rc; m.Re = Re; m.re = re; }
 
@@ -1614,9 +2062,18 @@ body{display:grid;place-items:center}
   }
   // One mark into the picture at (x, y) if that is clear; else the nearest clear place round it. Returns false if there
   // is none (then it stays where it belongs, the least bad choice).
+  // (v0.6, full field: also off every bunker's ink, snake and base box, unless where it belongs is no better.)
+  // (v0.6, full field: also off every bunker's ink, snake and base box, by its own bunker and not in front of it, as
+  // far as where it belongs is.)
   function placeOne(m, x, y, n, x0, y0, home) {
-    var a = airAt(m, x, y, n), i, k, q, px = 0, py = 0, w, d, ways, rho, cx, cy, best = a, bx = x, by = y;
-    if (a >= SPREAD_OK && mayGo(m, x, y, x0, y0)) { m.x = x; m.y = y; return true; }
+    var a = airAt(m, x, y, n), i, k, q, px = 0, py = 0, w, d, ways, rho, cx, cy, best = a, bx = x, by = y, fa = -1e9, fx = x, fy = y, lv,
+      full = view !== 'tac', G = full ? m.bg : null, rb = full ? Math.min(0, roomAt(x0, y0, MARK_ROOM, null)) - 0.01 : 0,
+      front = !!G && (y0 - G.y) * m.bd >= -1, near = !!G && geoD(G, x0, y0) - MARK_ROOM <= 14;
+    // level 0: off the bunkers, not in front of its own, within 14 px of it; 1: within 30 px; 2: off the bunkers only
+    function fits(cx, cy, lv) {
+      return !full || (roomAt(cx, cy, MARK_ROOM, null) >= rb && (lv > 1 || ((!front || (cy - G.y) * m.bd >= -1) && (!near || geoD(G, cx, cy) - MARK_ROOM <= (lv ? 30 : 14)))));
+    }
+    if (a >= SPREAD_OK && mayGo(m, x, y, x0, y0) && fits(x, y, 0)) { m.x = x; m.y = y; return true; }
     for (i = 0; i < n; i++) {                                   // pushed straight away from what it would touch
       q = PLACED[i]; w = apart(m, q, x - q.x, y - q.y);
       if (w >= SPREAD_OK) continue;
@@ -1624,16 +2081,19 @@ body{display:grid;place-items:center}
       if (d > 0.01) { px += (x - q.x) / d * (SPREAD_GAP - w); py += (y - q.y) / d * (SPREAD_GAP - w); }
     }
     ways = waysOut(Math.abs(px) + Math.abs(py) > 1e-6 ? Math.atan2(py, px) : home);
-    for (k = 1; k <= SPREAD_RINGS; k++) {
-      rho = k * SPREAD_STEP;
-      for (i = 0; i < 16; i++) {
-        cx = x + rho * ways[i][0]; cy = y + rho * ways[i][1];
-        if (!mayGo(m, cx, cy, x0, y0)) continue;
-        a = airAt(m, cx, cy, n);
-        if (a >= SPREAD_OK) { m.x = cx; m.y = cy; return true; }
-        if (a > best) { best = a; bx = cx; by = cy; }
+    for (lv = 0; lv < (full ? 3 : 1); lv++) {
+      for (k = 1; k <= SPREAD_RINGS; k++) {
+        rho = k * SPREAD_STEP;
+        for (i = 0; i < 16; i++) {
+          cx = x + rho * ways[i][0]; cy = y + rho * ways[i][1];
+          if (!mayGo(m, cx, cy, x0, y0)) continue;
+          a = airAt(m, cx, cy, n);
+          if (a < SPREAD_OK && lv === 0) { if (a > best) { best = a; bx = cx; by = cy; } if (full && a > fa && fits(cx, cy, 2)) { fa = a; fx = cx; fy = cy; } continue; }
+          if (a >= SPREAD_OK && fits(cx, cy, lv)) { m.x = cx; m.y = cy; return true; }
+        }
       }
     }
+    if (fa > -1e9) { bx = fx; by = fy; }                        // nowhere quite clear: the least crowded spot that keeps off the bunkers
     m.x = bx; m.y = by; return false;
   }
   function spreadMarks(n, nMates, mx, my, nLive) {
@@ -1757,16 +2217,16 @@ body{display:grid;place-items:center}
     var x = m.x, y = m.y, col = m.enemy ? C.enemy : C.team, kind = m.kind, k = m.k;
     if (kind === 'x') xmark(x, y, C.label, 7 * k);              // out: quiet grey, it is no threat
     else if (kind === 'ghost') {                                // last known 10 to 30 s ago: faint and dotted, under every live mark
-      diamondPath(x, y, E_GHOST); g.globalAlpha = m.a; g.setLineDash(DASH_GHOST); g.lineCap = 'butt'; g.lineJoin = 'miter';
+      g.beginPath(); g.arc(x, y, E_GHOST, 0, TAU); g.globalAlpha = m.a; g.setLineDash(DASH_GHOST); g.lineCap = 'butt'; g.lineJoin = 'miter';
       g.lineWidth = W_GHOST; g.strokeStyle = col; g.stroke(); g.setLineDash(NODASH); g.globalAlpha = 1;
-    } else if (m.enemy) {
-      if (kind === 'now') { diamondPath(x, y, E_CORE * k); solidFill(col); }
-      else if (kind === 'last') { diamondPath(x, y, E_RING * k); enemyStroke(col); }
-      else { cornersPath(x, y, E_CALL * k); brokenStroke(col, W_HEARD_E); }
+    } else if (m.enemy) {                                       // v0.6: red dots and rings, the same shapes as teammates'
+      if (kind === 'now') { g.beginPath(); g.arc(x, y, E_CORE * k, 0, TAU); solidFill(col); }
+      else if (kind === 'last') { g.beginPath(); g.arc(x, y, E_RING * k, 0, TAU); enemyStroke(col); }
+      else { g.globalAlpha = m.a; g.beginPath(); g.arc(x, y, E_CORE * k, 0, TAU); solidFill(col); g.globalAlpha = 1; }   // a callout: a solid dot, fading
     } else {
       if (kind === 'now') { g.beginPath(); g.arc(x, y, M_R * k, 0, TAU); solidFill(col); }
       else if (kind === 'last') { g.beginPath(); g.arc(x, y, M_R * k, 0, TAU); hollowStroke(col); }
-      else { arcsPath(x, y, M_CALL * k); brokenStroke(col, W_HEARD_M); }
+      else { g.globalAlpha = m.a; g.beginPath(); g.arc(x, y, M_R * k, 0, TAU); solidFill(col); g.globalAlpha = 1; }
     }
   }
   // Your sight cone: where your head points, two thin white rays 60 degrees apart and 150 px long, a step fainter each
@@ -1818,7 +2278,7 @@ body{display:grid;place-items:center}
     txt(gg.name, gg.x, gg.wy, TYPE.tag, C.label, 'center', 'rim', gg.ls);
     list.push(gg.n ? gg.name + ' ' + gg.n : gg.name);
   }
-  function layerKey() { var a = GUT[0], b = GUT[1]; return layoutVer + '|' + (flip ? 1 : 0) + '|' + a.n + ',' + a.dy + ',' + a.ls + '|' + b.n + ',' + b.dy + ',' + b.ls; }
+  function layerKey() { return layoutVer + '|' + (flip ? 1 : 0) + '|' + (field ? field.id : '') + '|' + Math.round(T.s * 1000); }
   function fieldLayer() {
     var key = layerKey(), L = layer, keepWords = WORDS;
     if (L.key === key && L.cv) return L.cv;
@@ -1826,12 +2286,7 @@ body{display:grid;place-items:center}
     g = L.g; fSize = 0; fLs = -1; L.words = []; L.rim = []; WORDS = L.words; L.key = '';
     try {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 600, 600);
-      g.save(); g.beginPath(); g.rect(40, MAP_T, 520, MAP_B - MAP_T); g.clip();
-      worldXform(); drawFieldLens(); g.restore();
-      gutterWords(GUT[0], L.rim);
-      txt('ENEMY', 300, ROW_T, TYPE.tag, C.enemyText, 'center', 'rim', 1.5);   // the top row's middle, over their base
-      L.rim.push('ENEMY');
-      gutterWords(GUT[1], L.rim);
+      drawLensMap(g);                                           // v0.6: the lens map, and the field's name at the bottom right
       L.key = key;
     } finally { g = ctx; fSize = 0; fLs = -1; WORDS = keepWords; }
     return L.cv;
@@ -1842,7 +2297,7 @@ body{display:grid;place-items:center}
   function clockText(sec) { if (sec !== tm.clockSec) { tm.clockSec = sec; tm.clock = Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2); } return tm.clock; }
   function offText(wall) {
     var n = lastMsgAt ? Math.round((wall - lastMsgAt) / 1000) : -1;
-    if (n !== tm.offN) { tm.offN = n; tm.off = n < 0 ? 'CONNECTING' : 'LINK LOST ' + n + 'S'; }
+    if (n !== tm.offN) { tm.offN = n; tm.off = n < 0 ? 'CONNECTING' : n + 's'; }
     return tm.off;
   }
   function youText(me, maxW) {
@@ -1889,6 +2344,145 @@ body{display:grid;place-items:center}
     ctx.beginPath(); ctx.moveTo(xl + 5, y - 9); ctx.lineTo(xl - 4, y); ctx.lineTo(xl + 5, y + 9);
     ctx.moveTo(xr - 5, y - 9); ctx.lineTo(xr + 4, y); ctx.lineTo(xr - 5, y + 9); ctx.stroke();
   }
+  // ---------- camera pings (v0.6) ----------
+  // The phone camera app (camera-app/) sends what it saw in each frame ("a person 12 degrees right, about 40 ft out,
+  // facing me"); the server passes it on as the event 'pings'. pings.js (a copy of camera-app/hud-side/pings.js) turns
+  // that into a spot on the field with this page's heading and his bunker, and decides the team.
+  // On the lens: small dots placed like the callout marks (just behind the bunker, off everything): green his team, red
+  // the enemy. New: a solid dot with a thin halo that blinks twice a second for 1.5 s. Fresh (4 s): the solid dot. Then
+  // a thin ring that dims in four steps until it goes at 30 s. A guess (only the field-half rule decided): outline only.
+  // A bunker that already has a mark on the lens (a callout, the spotter's, an X or a ghost) gets no camera dot: the
+  // callout wins, so there is never a second dot on one bunker. Nothing is drawn without a compass heading, without his
+  // bunker (state.me), in the parked ring view, in the demo or while the link is down, nor for anyone the camera puts
+  // outside the field (a ref, a spectator). A new point, an "out" and the
+  // side switch clear them. With no camera nothing here draws anything: the lens is exactly as before.
+  var PG = window.PINGS || null, CAM = null, CAMHL = null, nC = 0, CAMP = [], camPt = 0, camFX = 1, camLogAt = 0;
+  var CAM_R = 4.5, CAM_HALO = 7.5, CAM_BLINK_MS = 250, CAM_LATE_MS = 3000, CAM_HEAD_MS = 500;
+  try { if (PG) { CAM = PG.make({ spots: function () { return F.SPOTS; } }); CAMHL = PG.makeHeadingLog(); } } catch (_) { CAM = null; }
+  // pings.js counts heading in the field model: 0 = facing their base, +90 = facing the model's dorito side (x+). This
+  // page's heading is the lens's: 0 = their base (up), +90 = to the right on the lens. From the other end of the field
+  // the lens is the model's mirror image (FX = -1) and the dorito side is on his left (calTap: 90 * FX). So the model's
+  // heading is FX times the lens heading, and so is the camera's bearing (+ = right of his head, as on the lens): from the
+  // other end both are turned round before pings.js sees them. At the usual end nothing changes.
+  function camHeadOk() { return !compassQuiet() && !calStep; }
+  function camLog(t) {
+    var pt = cur.st && typeof cur.st === 'object' ? cur.st.point : null, s = pt && typeof pt === 'object' && num(pt.startedAt) ? pt.startedAt : 0;
+    if (!CAM) return;
+    if (s !== camPt) { if (s) camClear(); camPt = s; }        // a new point started elsewhere (the spotter, the other lens)
+    if (FX !== camFX) { camFX = FX; camClear(); CAMHL = PG.makeHeadingLog(); }   // switched ends: the old spots and headings are the other end's
+    if (camHeadOk()) { CAMHL.add(t, wrap(FX * heading)); camLogAt = t; }
+    camGlance(t, wrap(FX * heading));                           // camera glance (v0.6)
+  }
+  // ---------- camera glance (v0.6) ----------
+  // The phone's camera stays off until his head turns and settles: then this page tells the server (POST glance?room=),
+  // which passes it on to the phone as the SSE event 'glance', and the phone snaps a short burst (PING-FORMAT.md step 6).
+  // Live only, on the map, with a real compass heading (not in the demo, not while the compass is quiet or being
+  // calibrated). The heading fed to the detector, and sent, is the one the heading log keeps: the model's (FX times the
+  // lens heading, 0 = their base, +90 = the model's dorito side); the phone uses a glance only as "snap now". at and
+  // sentAt are both this page's estimate of the server's clock (nowMs), so the server's clock fix moves at by the trip
+  // time only. A jump that is not his head (aligned, calibrated, nudged, switched ends) starts a fresh detector and 1 s
+  // of quiet, so it never reads as a turn.
+  var GL = null, glKey = '', glHold = 0, glNet = { sent: 0, failed: 0 };
+  function camGlance(t, h) {
+    var k, g;
+    if (!PG || typeof PG.makeGlanceDetector !== 'function' || mode !== 'live' || screen !== 'hud' || !camHeadOk()) { GL = null; return; }
+    k = FX + '|' + flip + '|' + refFlip + '|' + yawRef + '|' + axisIdx + '|' + cal.sign + '|' + nudge;
+    if (!GL || k !== glKey) { glKey = k; glHold = t + 1000; try { GL = PG.makeGlanceDetector(); } catch (_) { GL = null; return; } }
+    if (t < glHold) return;
+    try { g = GL.add(t, h); } catch (e) { modFail('pings', e); return; }
+    if (!g) return;
+    g.sentAt = nowMs(); glNet.sent++;
+    try {
+      fetch('glance?room=' + ROOM, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(g) })
+        .then(function (r) { if (!r.ok) glNet.failed++; }).catch(function () { glNet.failed++; });
+    } catch (_) { glNet.failed++; }
+  }
+  // ---------- end of camera glance (v0.6) ----------
+  function camHeadAt(at) { return camHeadOk() && cur.t - camLogAt < CAM_HEAD_MS ? CAMHL.at(at) : null; }
+  function camMe() {
+    var st = cur.st, m = st && typeof st === 'object' ? st.me : null;
+    return !cur.offline && m && typeof m === 'object' && pos(m.x) && pos(m.y) ? { x: m.x, y: m.y } : null;
+  }
+  // One frame from the camera. Its capturedAt is on the server's clock, and so is nowMs() (Date.now() + skew): the skew
+  // is already in. A frame from the future counts as now; one more than 3 s late is dropped (his head has moved since).
+  function camTake(ev) {
+    var m, i, t = nowMs();
+    if (!CAM || mode !== 'live' || screen !== 'hud') return;
+    try { m = JSON.parse(ev.data); } catch (_) { return; }
+    if (!m || typeof m !== 'object' || !m.frame || typeof m.frame !== 'object' || !Array.isArray(m.obs) || !num(m.frame.capturedAt)) return;
+    if (m.frame.capturedAt > t) m.frame.capturedAt = t;
+    if (t - m.frame.capturedAt > CAM_LATE_MS) return;
+    if (FX < 0) for (i = 0; i < m.obs.length; i++) if (m.obs[i] && typeof m.obs[i] === 'object' && num(m.obs[i].bearing)) m.obs[i].bearing = -m.obs[i].bearing;
+    try { if (CAM.ingest(m, camHeadAt, camMe(), t) > 0) dirty = true; } catch (e) { modFail('pings', e); }
+  }
+  function camClear() { if (CAM) { CAM.clear(); dirty = true; } }
+  function camOnEvents(events) { for (var i = 0; i < events.length; i++) if (events[i] && events[i].t === 'out') { camClear(); return; } }
+  // Is there a mark on the lens at this ping's bunker (or, for a ping in the open, within 8 ft)?  Then that mark wins.
+  function camHeld(v) {
+    var s = v.spot ? spotOf({ spot: v.spot, x: v.x, y: v.y }, 20) : null, L = [SE, SM, SG], N = [nE, nM, nG], i, j, p, q;
+    for (j = 0; j < 3; j++) for (i = 0; i < N[j]; i++) {
+      p = L[j][i];
+      if (s && s.bi >= 0) { q = spotOf(p, 20); if (q && q.bi === s.bi) return true; }
+      else if (Math.hypot(p.x - v.x, p.y - v.y) < 8) return true;
+    }
+    return false;
+  }
+  // Off every bunker, snake and base box: where it is if that is clear, else the nearest clear place round it.
+  function camClearOf(m) {
+    var k, i, a, cx, cy, need = CAM_HALO + 1.5;
+    if (roomAt(m.x, m.y, need, null) >= 0) return;
+    for (k = 1; k <= 12; k++) for (i = 0; i < 16; i++) {
+      a = i * Math.PI / 8; cx = m.x + Math.cos(a) * k * 3; cy = m.y + Math.sin(a) * k * 3;
+      if (roomAt(cx, cy, need, null) >= 0) { m.x = m.x0 = cx; m.y = m.y0 = cy; return; }
+    }
+  }
+  // The camera's marks, into MK from n0 on (after the ghosts). Returns how many.
+  function camPrep(n0, t) {
+    var list, i, v, m, p, n = 0;
+    if (!CAM || mode !== 'live' || view === 'tac' || cur.offline || !camHeadOk() || !camMe()) return 0;
+    list = CAM.view(t);
+    for (i = 0; i < list.length; i++) {
+      v = list[i];
+      if (!v || !pos(v.x) || !pos(v.y) || (v.team !== 'us' && v.team !== 'them') || camHeld(v)) continue;
+      if (!v.snapped && (Math.abs(v.x) > F.WIDTH / 2 + 3 || Math.abs(v.y) > F.LENGTH / 2 + 3)) continue;   // off the field: a ref, a spectator
+      p = CAMP[n] || (CAMP[n] = {});
+      p.id = 'cam-' + v.id; p.team = v.team; p.x = v.x; p.y = v.y; p.spot = v.snapped && v.spot ? String(v.spot) : '';
+      m = MK[n0 + n] || (MK[n0 + n] = newMark());
+      m.p = p; m.enemy = v.team === 'them'; m.x = m.x0 = sx(v.x, v.y); m.y = m.y0 = sy(v.x, v.y); m.firing = false; m.tag = null; m.bare = false;
+      m.ord = 'c' + v.id; m.k = 1; m.kind = 'cam'; m.cs = v.state; m.cg = !!v.guess;
+      m.a = v.state !== 'last' ? 1 : v.alpha > 0.8125 ? 0.8 : v.alpha > 0.625 ? 0.6 : v.alpha > 0.4375 ? 0.45 : 0.3;   // dims in four steps, 6.5 s each
+      m.cb = v.state === 'new' && Math.floor(Math.max(0, v.age) / CAM_BLINK_MS) % 2 === 0;  // the halo: on, off, on... for 1.5 s
+      if (p.spot) behind(m, p, m.enemy);
+      camClearOf(m);
+      m.r = CAM_HALO + 3; shapeOf(m, 0, CAM_HALO + 1, 0, CAM_HALO + 3);
+      n++;
+    }
+    return n;
+  }
+  function drawCam(m) {
+    var col = m.enemy ? C.enemy : C.team, x = m.x, y = m.y;
+    g.setLineDash(NODASH);
+    if (m.cs === 'last') {                                      // last seen: a thin ring, a step dimmer every 6.5 s; a guess dotted
+      g.globalAlpha = m.a; g.beginPath(); g.arc(x, y, CAM_R, 0, TAU);
+      if (m.cg) g.setLineDash([3, 3]);
+      g.lineCap = 'butt'; g.lineWidth = 2; g.strokeStyle = col; g.stroke(); g.setLineDash(NODASH); g.globalAlpha = 1;
+      return;
+    }
+    g.beginPath(); g.arc(x, y, CAM_R, 0, TAU);
+    if (m.cg) { edge(2 + EDGE_X); g.lineWidth = 2; g.strokeStyle = col; g.stroke(); }   // a guess: outline only
+    else solidFill(col);
+    if (m.cb) { g.beginPath(); g.arc(x, y, CAM_HALO, 0, TAU); g.lineWidth = 1.5; g.strokeStyle = col; g.stroke(); }
+  }
+  function camRec(D, n0) {
+    var i, m;
+    D.cams = [];
+    for (i = n0; i < n0 + nC; i++) {
+      m = MK[i];
+      D.cams.push({ id: m.p.id, team: m.p.team, spot: m.p.spot, state: m.cs, guess: m.cg, halo: m.cb, a: m.a, x: m.x, y: m.y });
+      D.marks.push({ id: m.p.id, team: m.p.team, kind: 'cam', x: m.x, y: m.y, x0: m.x0, y0: m.y0, r: CAM_HALO + 1, a: m.a, s: 1, k: 1, firing: false, tag: null });
+    }
+  }
+
   // What the bottom row shows: ONE message, or between points the side hint, or the status (problems only) and your bunker.
   var row = { key: '', text: '', color: C.text, ls: 1.5, size: TYPE.row }, rowHint = '', rowStatus = '', rowYou = null, ringLit = false, KEY = [];
 
@@ -1900,19 +2494,28 @@ body{display:grid;place-items:center}
     var st = cur.st, D = null, tac = view === 'tac', me = cur.me, shot = cur.shot, th = cur.th, i, k, p, m, age, isOut, ps, sS = 0, sD = 0, known = 0, shooter = null, sub, key;
     g = ctx;
     if (tm.ver !== layoutVer) { tm.ver = layoutVer; tm.youKey = tm.incKey = tm.laneKey = null; }
-    if (cur.offline) {                                          // rule: NO SIGNAL, never an old map
-      sub = cur.slow ? 'LINK TOO SLOW' : offText(wall);
-      if (keyOnly) return 'off|' + sub;
+    if (cur.offline) {                                          // v0.6: the map and your marker stay; no player marks (they could be old); NO LINK
+      sub = cur.slow ? 'TOO SLOW' : offText(wall);
+      setView(me); meAt(me);
+      key = 'off|' + sub + '|' + layerKey() + '|' + Math.round(ME_AT.x) + ',' + Math.round(ME_AT.y) + '|' + (compassQuiet() ? 'nc' : Math.round(heading));
+      if (keyOnly) return key;
       paintNo++;
       if (collect) D = dbg = { noSignal: true, words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [] };
       WORDS = D ? D.words : null; fSize = 0; fLs = -1;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-      blank();
-      glyphNoSignal(300, 196);
-      txt('NO SIGNAL', 300, 300, TYPE.title, C.warn, 'center', 'nosignal', 3);
-      txt(sub, 300, 344, TYPE.row, C.label, 'center', 'nosignal', 1.5);
-      if (D) { D.view = view; D.msg = null; D.hint = null; D.status = null; D.statusDrawn = null; D.you = null; D.count = null; D.time = null; D.mic = mic.state; D.micDown = micDown(wall); D.anim = false; D.rowAlpha = 1; D.key = 'off|' + sub; }
-      return 'off|' + sub;
+      ctx.drawImage(fieldLayer(), 0, 0);
+      if (D) for (i = 0; i < layer.words.length; i++) D.words.push(layer.words[i]);
+      drawMe(ME_AT.x, ME_AT.y, compassQuiet() ? 0 : Math.round(heading));
+      txt('–', FLD.lc, 70, FLD.fs + 12, C.label, 'center', 'count', 0);
+      txt('v', FLD.lc, 96, FLD.fs - 4, TH.v, 'center', 'count', 0);
+      txt('–', FLD.lc, 136, FLD.fs + 12, C.label, 'center', 'count', 0);
+      txt('YOU', FLD.rc, 140, FLD.fs - 2, '#FFFFFF', 'center', 'you', 0);
+      stripText(stripLines(callWords(nameOf(me).lens), FLD.fs - 6, FLD.sw, 2), FLD.rc, 166, FLD.fs - 6, TH.team, 20, 'you');
+      txt('NO', FLD.rc, 300, 24, TH.enemy, 'center', 'nosignal', 0);
+      txt('LINK', FLD.rc, 328, 24, TH.enemy, 'center', 'nosignal', 0);
+      stripText(stripLines(sub, 14, FLD.sw, 2), FLD.rc, 352, 14, TH.quiet, 18, 'nosignal');
+      if (D) { D.view = view; D.msg = 'NO LINK'; D.hint = null; D.status = null; D.statusDrawn = null; D.you = null; D.count = null; D.time = null; D.mic = mic.state; D.micDown = micDown(wall); D.anim = false; D.rowAlpha = 1; D.key = key; D.meAt = [ME_AT.x, ME_AT.y]; }
+      return key;
     }
 
     // who is on the lens
@@ -1961,12 +2564,14 @@ body{display:grid;place-items:center}
     else if (tac && calStep === 'side') { mk = 'cal2'; mt = 'FACE DORITO · TAP'; mc = C.team; }
     else if (tac && flashMsg && wall < flashMsg.until) { mk = 'flash'; mt = String(flashMsg.text).toUpperCase(); mc = flashMsg.color; }
     else if (wall < nReply.until) { mk = nReply.key; mt = nReply.text; mc = nReply.color; mls = nReply.ls; fitted = true; }
+    else if (gps.msg) { mk = 'gps'; mt = gps.msg; mc = C.team; }  // v0.6 GPS magnet: a calibration step
     else if (shot) { mk = 'shot'; mt = incomingText(shooter); mc = C.enemyText; msz = TYPE.danger; }
     else if (wall < nVoice.until) { mk = nVoice.key; mt = nVoice.text; mc = nVoice.color; mls = nVoice.ls; fitted = true; }
     else if (wall < mem.leftUntil) { mk = 'left'; mt = mem.leftN === 0 ? 'POINT OVER' : mem.leftN === 1 ? 'LAST ONE' : leftText(mem.leftN); mc = C.enemyText; }
     else if (th.alarm) { mk = 'lane'; mt = laneText(th.alarm); mc = C.enemyText; msz = TYPE.danger; }
     else if (cur.uav) { uavSec = Math.max(0, Math.min(9, Math.ceil((st.uavUntil - t) / 1000))); mk = 'uav'; mt = uavText(uavSec, known); mc = C.team; }
     else if (wall < noteUntil && field) { mk = 'note'; mt = field.lensNote; mc = C.warn; }
+    row.raw = mt;
     if (mk && !fitted) {                                        // the letter-spacing goes first if a line would pass 512 px, then letters
       if (mt !== tm.fitRaw || msz !== tm.fitSize) { fl = fitLine(mt, EDGE_R - EDGE_L, msz, 1.5); tm.fitRaw = mt; tm.fitSize = msz; tm.fitT = fl.t; tm.fitLs = fl.ls; }
       mt = tm.fitT; mls = tm.fitLs;
@@ -1975,44 +2580,49 @@ body{display:grid;place-items:center}
     var down = micDown(wall), status, statusColor = C.warn;
     if (mode === 'demo') status = down ? 'DEMO · NO MIC' : 'DEMO';
     else if (down) status = 'NO MIC';                           // one problem at a time, the worse first: Jarvis cannot hear you
-    else if (!cur.spotterOn) status = 'NO SPOTTER';
-    else { status = 'LIVE'; statusColor = C.team; }
+    else { status = 'LIVE'; statusColor = C.team; }               // v0.6: no NO SPOTTER (he plays with randoms) and never LIVE
+    if (status === 'LIVE' && gps.word) { status = gps.word; statusColor = C.warn; }   // v0.6 GPS magnet: GPS WEAK, NO GPS
     // Between points: ‹ SNAKE LEFT › says what a swipe does, instead of the status and your bunker. A dead microphone
     // still shows beside it: that matters most before a point.
     rowHint = !mk && between ? (flip ? 'SNAKE RIGHT' : 'SNAKE LEFT') : '';
+    var heardAge = lastCall.at ? Math.max(0, Math.round((wall - lastCall.at) / 1000)) : -1;
+    if (heardAge > 99) heardAge = 99;
     rowStatus = mk || status === 'LIVE' || (rowHint && status !== 'NO MIC') ? '' : status;
     rowYou = mk || rowHint ? null : youText(me, Math.max(100, EDGE_R - EDGE_L - 28 - (rowStatus ? textW(rowStatus, TYPE.row, 0) : 0)));
 
     // ---- the marks, the side words, the ages, the cover label: where each one goes ----
     var noCompass = compassQuiet(), headQ = Math.round(heading), taken = null, rim = null, c0x, c0y, c1x, c1y, a0x, a0y, l, f, id, tr, mx, my;
-    mx = sx(me.x, me.y); my = sy(me.x, me.y);
+    if (tac) { mx = sx(me.x, me.y); my = sy(me.x, me.y); } else { meAt(me); mx = ME_AT.x; my = ME_AT.y; }
     nG = ghosts(nG, known, between);
     for (i = 0; i < nM; i++) prepMark(i, SM[i], false, t, stackK(SM[i], me));
     for (i = 0; i < nE; i++) prepMark(nM + i, SE[i], true, t, stackK(SE[i], me));
     for (i = 0; i < nG; i++) prepGhost(nM + nE + i, SG[i], t);
+    nC = camPrep(nM + nE + nG, t); nG += nC;                    // camera pings (v0.6): after the ghosts, spread and boxed with them...
     spreadMarks(nM + nE + nG, nM, mx, my, nM + nE);             // two at one bunker: side by side, every mark whole
     markBoxes(nM + nE + nG, mx, my);
+    nG -= nC;                                                   // ...camera pings (v0.6): MK[nM + nE + nG] to MK[nM + nE + nG + nC - 1]
     quietWatch(wall, between || tac);
-    if (!tac) gutters(sS, sD);
     placeTags(nM + nE);
     ringLit = !!(shot && shooter && ringOn(t));
     if (nTrails) for (id in trails) { tr = trails[id]; if (!(wall - tr.at < TRAIL_MS && wall >= tr.at)) { delete trails[id]; nTrails--; } }
     if (tac) { taken = takenBoxes(left); rim = ringRim(sS, sD, taken); }
-    if (th.cover && !shot) {                                    // while a shot is live the cover suggestion is hidden: one signal, the shooter
+    if (SHOW_COVER && th.cover && !shot) {                      // while a shot is live the cover suggestion is hidden: one signal, the shooter
       c1x = sx(th.cover.x, th.cover.y); c1y = sy(th.cover.x, th.cover.y);
       if (tac || !th.lbl) th.lbl = coverLabel(th.cover, mx, my, c1x, c1y, taken || takenBoxes(left), rim);
     }
 
     // ---- the key: everything above that the ink below depends on ----
     KEY.length = 0;
+    KEY.push(lastCall.text, heardAge, row.raw || '');
     KEY.push(view, layoutVer, flip ? 1 : 0, sS, sD, cur.us, cur.them, left, clockOn ? 1 : 0, mk, mt, mc, msz, mls, rowHint, rowStatus, statusColor, rowYou || '-',
       tac || !noCompass ? headQ : 'nc', Math.round(mx * 4), Math.round(my * 4), shot && shooter ? (ringLit ? 'R' : 'r') + shooter.id : '');
     if (!tac) KEY.push(layerKey());
-    for (i = 0; i < nM + nE; i++) { m = MK[i]; KEY.push(m.p.id, m.kind, Math.round(m.x * 4), Math.round(m.y * 4), m.tag || '-', m.tag ? Math.round(m.tx) + ',' + Math.round(m.ty) + (m.bare ? 'b' : '') : '-'); }
+    for (i = 0; i < nM + nE; i++) { m = MK[i]; KEY.push(m.p.id, m.kind, m.a, Math.round(m.x * 4), Math.round(m.y * 4), m.tag || '-', m.tag ? Math.round(m.tx) + ',' + Math.round(m.ty) + (m.bare ? 'b' : '') : '-'); }
     for (i = nM + nE; i < nM + nE + nG; i++) { m = MK[i]; KEY.push('g' + m.p.id, Math.round(m.x * 4), Math.round(m.y * 4), m.a); }
+    for (i = nM + nE + nG; i < nM + nE + nG + nC; i++) { m = MK[i]; KEY.push(m.ord, m.cs, m.cg ? 1 : 0, m.cb ? 1 : 0, m.a, Math.round(m.x * 4), Math.round(m.y * 4)); }   // camera pings (v0.6)
     KEY.push(quiet.on ? 'Q' : 'q');
     for (i = 0; i < th.lanes.length; i++) KEY.push(th.lanes[i].p.id, th.lanes[i].fresh ? 1 : 0);
-    if (th.cover && !shot) KEY.push(th.cover.name, th.lbl ? th.lbl.t + '@' + Math.round(th.lbl.x) + ',' + Math.round(th.lbl.y) : '');
+    if (SHOW_COVER && th.cover && !shot) KEY.push(th.cover.name, th.lbl ? th.lbl.t + '@' + Math.round(th.lbl.x) + ',' + Math.round(th.lbl.y) : '');
     if (nTrails) for (id in trails) KEY.push('tr' + id);
     if (tac) KEY.push(Math.round(heading * 10), Math.round(scaleCur * 1000), picker ? picker.i : -1, calStep || '', th.alarm ? 1 : 0, noCompass ? 1 : 0, cur.uav ? Math.floor(wall / 16) : 0);
     key = KEY.join('|');
@@ -2086,7 +2696,8 @@ body{display:grid;place-items:center}
       if (D) D.laneAt.push([l.p.id, a0x + c0x * k, a0y + c0y * k]);
     }
     // cover suggestion: a dotted path to the nearest bunker no known enemy can see, and a ring on it (steady). Not during a shot.
-    if (th.cover && !shot) {
+    // v0.6: off (SHOW_COVER): the lens map stays clean; Jarvis still says the cover when he asks.
+    if (SHOW_COVER && th.cover && !shot) {
       c1x = sx(th.cover.x, th.cover.y); c1y = sy(th.cover.x, th.cover.y);
       f = Math.hypot(c1x - mx, c1y - my); ctx.strokeStyle = C.team;
       if (f > ME_CLEAR + 24) {                                  // the path starts outside your clear disc and ends at the cover's ring
@@ -2132,40 +2743,51 @@ body{display:grid;place-items:center}
       // tall, pointing where your head points (their base is up; the flip needs nothing more: the lens shows your own
       // left and right). With none (not yet, or silent for 10 s) it is an amber dashed ring round a white dot: it claims
       // no direction. A black disc of 24 px round it keeps the field's lines off it.
-      if (!noCompass) cone(mx, my, headQ);                     // where you are looking: under everything else of yours
-      ctx.beginPath(); ctx.arc(mx, my, ME_CLEAR, 0, TAU); ctx.fillStyle = '#000'; ctx.fill();
-      if (!noCompass) chevron(mx, my, headQ, 20, C.me, null, 6);
-      else {
-        ctx.setLineDash(DASH_ME); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(mx, my, 16, 0, TAU); ctx.lineWidth = W_HEARD_M; ctx.strokeStyle = C.warn; ctx.stroke(); ctx.setLineDash(NODASH);
-        ctx.beginPath(); ctx.arc(mx, my, 6, 0, TAU); edge(5); ctx.fillStyle = C.me; ctx.fill();
-      }
+      // v0.6: the approved marker, just under your bunker (see meAt). No sight cone.
+      drawMe(mx, my, noCompass ? 0 : headQ);
     }
     for (i = nM + nE + nG - 1; i >= nM + nE; i--) drawMark(MK[i]);   // ghosts first: under every live mark
+    for (i = nM + nE + nG + nC - 1; i >= nM + nE + nG; i--) drawCam(MK[i]);   // camera pings (v0.6): over the ghosts, under the live marks
     for (i = nM - 1; i >= 0; i--) drawMark(MK[i]);
     for (i = nM + nE - 1; i >= nM; i--) drawMark(MK[i]);
     ctx.globalAlpha = 1;
     if (D) for (i = 0; i < nM + nE; i++) recMark(MK[i], D);
     if (D) {
       D.ghosts = []; for (i = nM + nE; i < nM + nE + nG; i++) D.ghosts.push({ id: MK[i].p.id, x: MK[i].x, y: MK[i].y, x0: MK[i].x0, y0: MK[i].y0, a: MK[i].a, r: E_GHOST });
-      D.cone = !tac && !noCompass ? { x: mx, y: my, deg: headQ, len: CONE_LEN, half: CONE_HALF } : null;
+      camRec(D, nM + nE + nG);                                  // camera pings (v0.6)
+      D.cone = null;
       D.quiet = quiet.on; D.stackK = []; for (i = 0; i < nM + nE; i++) if (MK[i].k !== 1) D.stackK.push(MK[i].p.id);
     }
     ctx.restore(); fSize = 0; fLs = -1;
 
-    // ---- the two rows of words, all inside the 40 px margin; no captions (the colours say which is which) ----
-    var hasCount = cur.us >= 0, us = hasCount ? String(cur.us) : '–', them = hasCount ? String(cur.them) : '–', wU = textW(us, TYPE.num, 0), wV = textW('v', TYPE.row, 0);
-    txt(us, EDGE_L, ROW_T, TYPE.num, hasCount ? C.team : C.label, 'left', 'count');
-    txt('v', EDGE_L + wU + 7, ROW_T, TYPE.row, C.label, 'left', 'count');
-    txt(them, EDGE_L + wU + wV + 14, ROW_T, TYPE.num, hasCount ? C.enemy : C.label, 'left', 'count');
-    drawClock(left, clockOn ? C.text : C.label, D);
-    if (row.key) {
-      if (row.size === TYPE.danger) txt(row.text, 300, ROW_B, TYPE.danger, row.color, 'center', 'msg', row.ls);
-      else txt(row.text, 300, ROW_B, TYPE.row, row.color, 'center', 'msg', row.ls);
+    // ---- the strips (v0.6): the head count on the left; the clock, YOU + your bunker, HEARD + the last callout and its
+    // age, any message, and the field's name (in the kept picture) on the right. No LIVE: only problems are shown. ----
+    var hasCount = cur.us >= 0, us = hasCount ? String(cur.us) : '–', them = hasCount ? String(cur.them) : '–', fsz = FLD.fs, lc = FLD.lc, rc = FLD.rc, msgLines;
+    if (tac) {
+      txt(us + ' v ' + them, EDGE_L, ROW_T, TYPE.row, C.label, 'left', 'count');
+      drawClock(left, clockOn ? C.text : C.label, D);
     } else {
-      if (rowHint) { txt(rowHint, 300, ROW_B, TYPE.row, C.teamText, 'center', 'hint', 1.5); sideArrows(textW(rowHint, TYPE.row, 1.5)); }
-      if (rowStatus) txt(rowStatus, EDGE_L, ROW_B, TYPE.row, statusColor, 'left', 'status');
-      if (rowYou) txt(rowYou, EDGE_R, ROW_B, TYPE.row, C.label, 'right', 'you');
+      txt(us, lc, 70, fsz + 12, hasCount ? TH.team : C.label, 'center', 'count', 0);
+      txt('v', lc, 96, fsz - 4, TH.v, 'center', 'count', 0);
+      txt(them, lc, 136, fsz + 12, hasCount ? TH.enemy : C.label, 'center', 'count', 0);
+      if (left) txt(left, rc, 70, fsz, clockOn ? '#FFFFFF' : C.label, 'center', 'time', 0);
+      txt('YOU', rc, 140, fsz - 2, '#FFFFFF', 'center', 'you', 0);
+      stripText(stripLines(callWords(nameOf(me).lens), fsz - 6, FLD.sw, 2), rc, 166, fsz - 6, TH.team, 20, 'you');
+      if (lastCall.text) {
+        txt('HEARD', rc, 218, 13, TH.quiet, 'center', 'heard', 0);
+        var hl = stripLines(lastCall.text, fsz - 6, FLD.sw, 2);
+        stripText(hl, rc, 244, fsz - 6, lastCall.team ? TH.team : TH.enemy, 22, 'heard');
+        txt(heardAge + 's ago', rc, 244 + (hl.length - 1) * 22 + 22, 13, TH.quiet, 'center', 'heard', 0);
+      }
+      // one message (danger first), or between points the side the snake is on, or a problem (NO MIC, DEMO)
+      // the echo of a callout (ENEMY · THEIR S2) is not shown again: HEARD already says it
+      if (row.key && row.raw !== 'NO SPOTTER' && !(lastCall.show && lensText(row.raw, 40) === lastCall.show)) {   // no spotter is normal with randoms
+        msgLines = stripLines(callWords(row.raw || row.text), row.size === TYPE.danger ? 22 : 20, FLD.sw, 5);
+        stripText(msgLines, rc, 330, row.size === TYPE.danger ? 22 : 20, row.color, 26, 'msg');
+      } else if (rowHint) stripText(stripLines(rowHint, 20, FLD.sw, 3), rc, 330, 20, C.teamText, 26, 'hint');
+      if (rowStatus) stripText(stripLines(rowStatus, 18, FLD.sw, 2), lc, 520, 18, statusColor, 22, 'status');
     }
+    rowYou = callWords(nameOf(me).lens);
 
     if (D) {
       D.view = view; D.noCompass = noCompass; D.spotter = cur.spotterOn; D.me = tac || !noCompass ? 'arrow' : 'nocompass'; D.meAt = [mx, my]; D.scale = T.s; D.meAngle = tac ? 0 : headQ;
@@ -2177,7 +2799,13 @@ body{display:grid;place-items:center}
       D.shot = shot && shooter ? { id: shooter.id, r: E_SHOT, on: ringLit, at0: blink.at0, x: sx(shooter.x, shooter.y), y: sy(shooter.x, shooter.y) } : null;
       if (D.shot) for (k = nM; k < nM + nE; k++) if (MK[k].firing) { D.shot.x = MK[k].x; D.shot.y = MK[k].y; break; }
       D.crowded = spr.crowded; D.spread = spr.moved;
-      D.gutters = tac ? null : GUT.map(function (gg) { return { name: gg.name, n: gg.n, x: gg.x, dy: gg.dy, ls: gg.ls, box: gg.box.slice() }; });
+      D.gutters = null;
+      D.bunkers = tac ? null : F.BUNKERS.map(function (b) {           // where each bunker is on the lens and how far its ink reaches (for the overlap check)
+        var q = b.ts, o = { n: b.name || '', x: 0, y: 0, e: bExt(b), tube: !!(q && q.kind === 'tube') };
+        bAt(b, BP); o.x = BP.x; o.y = BP.y;
+        if (o.tube) { o.p1 = [sx(q.p1[0], q.p1[1]), sy(q.p1[0], q.p1[1])]; o.p2 = [sx(q.p2[0], q.p2[1]), sy(q.p2[0], q.p2[1])]; o.w = q.app === 'snake' ? 6 : 3; }
+        return o;
+      });
       D.key = key;
       if (rim) rim.forEach(function (lb) { (lb.show ? D.rim : D.hidden).push(!lb.n ? lb.t : lb.numFirst ? lb.n + ' ' + lb.t : lb.t + ' ' + lb.n); });
     }
@@ -2265,6 +2893,7 @@ body{display:grid;place-items:center}
       if (isFinite(want) && Math.abs(wrap(want - heading)) > 0.02) heading = wrap(heading + wrap(want - heading) * 0.35);
     }
     step(t, wall, true);
+    camLog(t);                                                  // camera pings (v0.6): his heading, kept for 4 s
     lastT = t; lastWall = wall;
     p1 = performance.now();
     perf.frames++; perf.stepMs += (p1 - p0 - perf.stepMs) * 0.05;
@@ -2318,6 +2947,7 @@ body{display:grid;place-items:center}
       else return false;
       startBtns[i].focus(); return true;
     }
+    if (gpsTap(key)) return true;                               // v0.6 GPS magnet: a tap while a calibration step waits
     if (view !== 'tac') {
       // Full field: between points a swipe left or right says which side the snake is on. During a point (or with no
       // signal, when nobody knows) no gesture does anything at all.
@@ -2455,10 +3085,98 @@ body{display:grid;place-items:center}
     newPoint(nowMs()); jarvisSay('New point.', 'NEW POINT', 1, 'np' + (++sideN), C.text); updateBar();
   });
 
+  // ---------- GPS magnet (v0.6) ----------
+  // Off unless the address asks for it: hud.html?gps=1, live games only (the demo never uses GPS, and without ?gps no
+  // location is ever asked for). ?gps=recal: forget the kept calibration and do the two steps again. ?gpsmirror=1: GPS
+  // has his left and right the wrong way round (he runs up the snake and the marker goes up the doritos).
+  // The steps, on the lens: STAND ON YOUR BASE · TAP, hold still 8 s; STAND ON THEIR BASE · TAP, hold still 8 s. The
+  // calibration is kept on this device for the room and field. Then GPS moves his marker from bunker to bunker
+  // (gpsmagnet.js, through field.js's magnet): never into open field, only after GPS clearly favours another bunker for
+  // 2 s, back on the base at every new point. "I'm in X" still wins. Trouble shows in the status line: GPS WEAK, NO GPS.
+  var GPS_ASK = qs.get('gps'), gps = { on: false, g: null, watch: null, poll: 0, timer: 0, msg: '', word: '', err: '', n: 0 };
+  var GPS_GEO = { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 };
+  function gpsKey() { return 'shud.gps.' + ROOM + '.' + (field ? field.id : ''); }
+  function gpsStart() {
+    var kept = null, geo = navigator.geolocation;
+    gpsStop();
+    if ((GPS_ASK !== '1' && GPS_ASK !== 'recal') || mode !== 'live' || !field || !window.GPSMAGNET || !window.WALKMAP) return;
+    gps.on = true; gps.g = GPSMAGNET.create({ F: F, W: WALKMAP, flip: flip });
+    if (GPS_ASK !== 'recal') { try { kept = JSON.parse(localStorage.getItem(gpsKey())); } catch (_) {} }
+    if (!(kept && gps.g.load(kept))) gps.g.calStart();
+    if (qs.get('gpsmirror') === '1') gps.g.setMirror(true);
+    gps.timer = setInterval(gpsTick, 250);
+    if (!geo || typeof geo.watchPosition !== 'function') { gps.err = 'NO GPS'; gps.g.calCancel(); return; }
+    try { gps.watch = geo.watchPosition(gpsFix, gpsFail, GPS_GEO); } catch (_) { gps.err = 'NO GPS'; gps.g.calCancel(); return; }
+    // some phones stop reporting while nothing moves, and he stands still in a bunker: asked once a second as well
+    gps.poll = setInterval(function () { try { geo.getCurrentPosition(gpsFix, function () {}, GPS_GEO); } catch (_) {} }, 1000);
+    if (gps.g.step) jarvisSay('GPS on. Stand on your base and tap.', '', 1, 'gps' + (++gps.n));
+  }
+  function gpsStop() {
+    try { if (gps.watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(gps.watch); } catch (_) {}
+    clearInterval(gps.poll); clearInterval(gps.timer);
+    gps.on = false; gps.g = null; gps.watch = null; gps.poll = gps.timer = 0; gps.msg = gps.word = gps.err = '';
+  }
+  function gpsFix(p) {
+    var c = p && p.coords, wall = Date.now(), ts, s;
+    if (!gps.on || !gps.g || !c) return;
+    ts = num(p.timestamp) && Math.abs(wall - p.timestamp) < 60000 ? p.timestamp : wall;   // a clock that is far off: when it came
+    gps.err = '';
+    s = gps.g.fix({ lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: ts }, wall);
+    if (s) gpsMove(s);
+  }
+  function gpsFail(e) { if (gps.on && e && e.code === 1) gps.err = 'GPS BLOCKED'; }
+  // GPS put him at another bunker: on the lens at once, and the server is told the way a callout's "me" is.
+  function gpsMove(s) {
+    var me = { x: s.x, y: s.y, spot: s.name }, o = {}, k;
+    if (screen !== 'hud' || mode !== 'live') return;
+    if (state && typeof state === 'object') for (k in state) o[k] = state[k];
+    if (!Array.isArray(o.players)) o.players = [];
+    o.me = me; state = o; cur.me = me;
+    post({ me: me }); holdMe(me); touched();
+  }
+  function gpsName(m) { return m && typeof m === 'object' ? (typeof m.spot === 'string' && m.spot.trim() ? m.spot.trim() : nameOf(m).raw) : ''; }
+  function gpsTick() {
+    var g = gps.g, wall = Date.now(), r, name, st, msg = '', word = '', ev, i;
+    if (!gps.on || !g || screen !== 'hud') return;
+    g.setFlip(flip);                                            // "switch sides": our base is now the other end
+    if (g.step) {
+      r = g.calTick(wall);
+      if (r.done && r.ok && r.next === 'them') jarvisSay('Got it. Now stand on their base and tap.', 'GPS · YOUR BASE SET', 1, 'gps' + (++gps.n), C.team);
+      else if (r.done && r.ok && r.cal) {
+        try { localStorage.setItem(gpsKey(), JSON.stringify(g.calibration())); } catch (_) {}
+        jarvisSay('GPS calibrated.', 'GPS CALIBRATED', 1, 'gps' + (++gps.n), C.team);
+        name = gpsName(cur.me); if (name && name.toUpperCase() !== 'BASE') g.override(name); else g.reset();
+      } else if (r.done && !r.ok) {
+        if (!g.step) g.calStart();                              // the calibration was refused: both steps again
+        jarvisSay('GPS: ' + String(r.why || 'no fix').toLowerCase() + '. Tap to try again.', 'GPS · ' + (r.why || 'NO FIX'), 1, 'gps' + (++gps.n), C.warn);
+      }
+    }
+    if (g.step && !gps.err) msg = g.hold ? 'HOLD STILL · ' + (g.step === 'us' ? 'YOUR' : 'THEIR') + ' BASE' : 'STAND ON ' + (g.step === 'us' ? 'YOUR' : 'THEIR') + ' BASE · TAP';
+    // Who else moved him: a callout, a new point, the server. GPS starts from there (a new point: from the base).
+    if (!g.step && !cur.offline) {
+      name = gpsName(cur.me);
+      if (name && name.toLowerCase() !== g.spot().name.toLowerCase()) { if (name.toUpperCase() === 'BASE') g.reset(); else g.override(name); }
+    }
+    ev = g.takeEvents();
+    for (i = 0; i < ev.length; i++) if (ev[i].t === 'ends') jarvisSay('GPS: you are at the other end.', 'GPS · OTHER END', 1, 'gps' + (++gps.n), C.warn);
+    st = g.status(wall);
+    if (gps.err) word = gps.err;
+    else if (st.calibrated && !g.step) word = st.gps === 'none' ? 'NO GPS' : st.gps === 'good' ? '' : 'GPS WEAK';
+    if (msg !== gps.msg || word !== gps.word) { gps.msg = msg; gps.word = word; dirty = true; }
+  }
+  // A tap (the band's Enter) while a step waits starts its hold. Taps do nothing else here.
+  function gpsTap(key) {
+    if (!gps.on || !gps.g || !gps.g.step || gps.err || (key !== 'Enter' && key !== ' ')) return false;
+    if (!gps.g.hold) { gps.g.calBegin(gps.g.step, Date.now()); jarvisSay('Hold still.', '', 1, 'gps' + (++gps.n)); dirty = true; }
+    return true;
+  }
+  cv.addEventListener('click', function () { if (screen === 'hud') gpsTap('Enter'); });   // a phone: tap the lens (only while a GPS step waits)
+  window.__gps = function () { return { on: gps.on, msg: gps.msg, word: gps.word, err: gps.err, step: gps.g ? gps.g.step : null, status: gps.g ? gps.g.status(Date.now()) : null }; };   // for the checks
+
   // ---------- screens ----------
   function titleCase(s) { s = String(s).toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
   function enterHud(m, fid) {
-    mode = m; screen = 'hud'; picker = null; field = m === 'live' && fid ? FL.by[fid] : null;
+    mode = m; screen = 'hud'; picker = null; field = m === 'live' && fid ? FL.by[fid] : m === 'demo' ? (FL.by[fid] || FL.by[ROOM_URL] || FL.by[lastField()] || FL.by[FL.list[0]] || null) : null;   // v0.6: the demo runs on a real field's map
     ROOM = ROOM_URL || (field ? cleanRoom(field.id) : 'main');
     flip = sideSaved(sideId()); FX = flip ? -1 : 1;             // which end he starts from: remembered for each field
     clearInterval(hiddenTimer); hiddenTimer = 0; if (myMe) { clearTimeout(myMe.timer); myMe = null; }
@@ -2466,10 +3184,11 @@ body{display:grid;place-items:center}
     trails = {}; nTrails = 0; lastPos = {}; nPos = 0; losCache.at = 0; blink.id = null; blink.at = blink.at0 = 0;
     fixes = []; fixVer++; hideCallsBefore = 0; undoStack = []; track = null; countKeptAt = 0; prevSt = null; wakeAt = 0;
     nReply.text = nVoice.text = ''; nReply.until = nVoice.until = 0; row.key = ''; noteUntil = 0; flashMsg = null;
-    lastHeard = ''; lastHeardOk = true; lastSaid = ''; echoLog = []; speakingAt = 0;
+    lastHeard = ''; lastHeardOk = true; lastSaid = ''; echoLog = []; speakingAt = 0; lastCall.text = ''; lastCall.at = 0;
     demo.ov = newOverlay(); demo.undo = []; demo.ovVer++; demo.c0 = -1; demo.base = null; localIds = [];
+    camClear();                                                 // camera pings (v0.6)
     probeStop();
-    if (m === 'demo') { demo.t0 = Date.now(); layoutFrom = 'template'; useLayout(null); noteArmed = false; leadStop(); }
+    if (m === 'demo') { demo.t0 = Date.now(); useLayout(null); noteArmed = false; leadStop(); }
     else { state = null; stVer++; lastMsgAt = 0; spotterAt = 0; useLayout(null); layoutFrom = ''; noteArmed = true; connect(); leadStart(); }
     compass = false; axes = null; axisIdx = null; nudge = 0; heading = 0; calStep = null;
     clearTimeout(compassTimer); compassTimer = 0;               // a check left over from the last Start must not fire into this one
@@ -2494,6 +3213,7 @@ body{display:grid;place-items:center}
     if (mode === 'live') { try { var ul = new SpeechSynthesisUtterance(''); ul.volume = 0; speechSynthesis.speak(ul); } catch (_) {} }
     audioUnlock();                                              // inside the tap: the lane tone can play later
     if (view === 'tac') jarvisSay('Face their base and tap.', '', 1, 'cal');
+    gpsStart();                                                 // v0.6 GPS magnet: only with ?gps=1, live only
     $('start').classList.add('hidden'); cv.classList.remove('hidden'); cv.focus();
     history.pushState({ s: 'hud' }, '');
     dirty = true; paintedKey = null; layoutPage(); updateBar();
@@ -2506,6 +3226,7 @@ body{display:grid;place-items:center}
   }
   function exitHud() {
     screen = 'start'; cancelAnimationFrame(raf); raf = 0; disconnect(); probeStop(); leadStop(); stopSensors(); calStep = null; ptt.held = false; micStop(false); hush();
+    gpsStop();                                                  // v0.6 GPS magnet
     clearTimeout(compassTimer); compassTimer = 0; clearInterval(hiddenTimer); hiddenTimer = 0; if (myMe) { clearTimeout(myMe.timer); myMe = null; }
     if (wake) { try { wake.release(); } catch (_) {} wake = null; }
     blank();
@@ -2636,6 +3357,7 @@ body{display:grid;place-items:center}
     for (i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++;
     return n;
   };
+  window.__hud.side = function (right) { setFlip(!!right, false); dirty = true; return flip; };   // which end he plays from (the checks flip it)
   window.__hud.now = nowMs;                                     // the clock the lens goes by (the server's, in live mode)
   // Exactly the path a final transcript from the microphone takes.
   window.__hud.hear = function (text) { return hear(text, false); };

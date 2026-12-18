@@ -1,0 +1,239 @@
+
+# public/callouts.js: 72 planted bugs, each must make test_callouts.js fail
+ok      the unchanged copy passes: TOTAL 1940 / 1940
+CAUGHT  1. the wake-word gate is dropped: questions and commands answer without "Jarvis"
+          175 check(s) failed, first: without the wake word, "who's left" is nothing  question who
+CAUGHT  2. a bare bunker name about an enemy lands on OUR side
+          394 check(s) failed, first: works with no DOM, no timers, no console in sight (pure functions)  null
+CAUGHT  3. one everyday word alone ("home", "middle") is taken as a callout
+          37 check(s) failed, first: without the wake word, "start over" is nothing  enemy@their BASE
+CAUGHT  4. a number is taken as a bunker: any fifty will do when the field has two ("one fifty")
+          1 check(s) failed, first: two numbers are nothing (784 pairs)  ["five zero","five 0","5 zero","5 0"]
+CAUGHT  5. apply() writes into the state it was given
+          1 check(s) failed, first: pure: a deep-frozen state and event list go through without a write  TypeError: Cannot assign to read only property 'x' of object '#<Object>'
+CAUGHT  6. a head count can go below zero
+          3 check(s) failed, first: a count never goes below 0  {"us":-1,"them":-2}
+CAUGHT  7. at the 40-player limit a live mark is pushed out to make room
+          3 check(s) failed, first: 40 live marks already: a new one is NOT added and nobody live is pushed out (limit 40)
+CAUGHT  8. a refreshed mark keeps its old source (src does not become "call")
+          7 check(s) failed, first: a callout about a bunker that already holds a live mark refreshes THAT mark: same id, seenAt = now, src becomes "call", no second mark  [{"id":"e1-1","team":"them",
+CAUGHT  9. a callout about a bunker that is already marked makes a second mark (the id is not kept)
+          23 check(s) failed, first: a callout about a bunker that already holds a live mark refreshes THAT mark: same id, seenAt = now, src becomes "call", no second mark  [{"id":"e1-1","team":"them",
+CAUGHT  10. a question to a teammate ("snake fifty?") is taken as a callout
+          7 check(s) failed, first: nothing: "snake fifty?"  enemy@their S50
+CAUGHT  11. "I'm in ..." lands on THEIR side
+          66 check(s) failed, first: "I'm in D2"  ->  ME D2  got me@their D2
+CAUGHT  12. the lens line may be longer than 28 characters
+          10 check(s) failed, first: "taking paint from the snake side and the dorito side"  ->  SH~ their S2 ; SH~ their D2  show "INCOMING · THEIR SNAKE SIDE +1"
+CAUGHT  13. an elimination lowers the OTHER team's count
+          17 check(s) failed, first: out, at a bunker with a live mark: out = true, outAt = now, id kept, their count 5 -> 4
+CAUGHT  14. "dorito to" / "snake too" are no longer heard as "two"
+          30 check(s) failed, first: "dorito to"  ->  E their D2  got none
+CAUGHT  15. doubt and the past are let through ("he was down at our snake one")
+          9 check(s) failed, first: nothing: "he was down at our snake one"  out:us@S1
+CAUGHT  16. of several callouts in one breath only the first is kept
+          23 check(s) failed, first: "got two and three left"  ->  O them ; O them ; C - 3  got out:them, out:them
+CAUGHT  17. of several bunkers in one callout only the first is kept ("pinned from A and B")
+          37 check(s) failed, first: "snake fifty dorito two"  ->  E their S50 ; E their D2  got enemy@their S50
+CAUGHT  18. Jarvis forgets an enemy after 10 s, like the lens (nothing is "kept longer")
+          14 check(s) failed, first: kept longer than the lens shows: 64 s after the sighting the enemy is still remembered, with the time he was last seen
+CAUGHT  19. Jarvis keeps remembering a mark that was taken off the map
+          6 check(s) failed, first: teammates are not in it
+CAUGHT  20. with nobody in sight, "where do I go" still sends him to a bunker
+          5 check(s) failed, first: go, nobody in sight: no bunker is made up: "Dorito three is clear. Bump up. Three unaccounted for."
+CAUGHT  21. old information is said as if it were fresh (no age)
+          15 check(s) failed, first: who: the count, then each known enemy and how old that is: "They have three. Their snake fifty, seen a moment ago. Their dorito one, called a moment ago. No eyes on
+CAUGHT  22. a side-level guess is spoken as an exact bunker
+          64 check(s) failed, first: "there's someone in the snake"  ->  E~ their S2  not "where first": "Their snake two, enemy, copy that."
+CAUGHT  23. a side-level guess is not marked as a guess
+          72 check(s) failed, first: "there's someone in the snake"  ->  E~ their S2  got enemy@their S2
+CAUGHT  24. a head count no team has ("fifty left") is taken
+          12 check(s) failed, first: nothing: "fifty left"  count them=50
+CAUGHT  25. "pinned" is lost: the mark is a plain enemy
+          35 check(s) failed, first: "their center is pinned"  ->  P their CENTER  got enemy@their CENTER
+CAUGHT  26. "pinned from ..." marks the enemy but not the shot
+          83 check(s) failed, first: "pinned from snake fifty"  ->  SH their S50  got enemy@their S50
+CAUGHT  27. undo leaves the scratched mark on the map
+          7 check(s) failed, first: undo right after a callout gives back the state from before it (marks, refreshed marks, count, me, shot)  {"alive":{"us":5,"them":5},"point":{"startedAt":940000,"le
+CAUGHT  28. "snake fifty, go go go" (an order to a teammate) is taken as an enemy
+          14 check(s) failed, first: nothing: "go snake one"  enemy@their S1
+CAUGHT  29. the same elimination called twice counts twice
+          4 check(s) failed, first: the same elimination called again 5 s later counts once
+CAUGHT  30. "<anything> down at ..." loses us a player even without "our"
+          12 check(s) failed, first: "one down at snake fifty"  ->  O them their S50  got out:us@S50
+CAUGHT  31. a stranger's name puts a teammate on an everyday word ("mike is at home")
+          8 check(s) failed, first: "mike is at home"  ->  NONE  mate@HOME
+CAUGHT  32. "near" is read as "our": "one near the cake" puts an enemy on OUR cake
+          11 check(s) failed, first: "one near the cake"  ->  E their CAKE  got enemy@CAKE
+CAUGHT  33. a full stop at the end changes what a callout means ("Pinned from snake 50, and their D1.")
+          4 check(s) failed, first: 767 callouts, questions and commands with a capital and a full stop ("Snake fifty."): each is taken exactly as before  ["Pinned from snake fifty and their D1.","Pin
+CAUGHT  34. an everyday word is a bunker in any sentence ("cake is gone", "one cake")
+          32 check(s) failed, first: confidence: a full callout (0.9) above a bare name (0.8) above an everyday word with a marker (0.9) above a side-level guess (0.55)
+CAUGHT  35. an elimination leaves the "someone on that lane" guess behind as a ghost
+          1 check(s) failed, first: "snake fifty is out" when all that was known was "someone in their snake": that someone is the one out (one X at their S50, no ghost left on the lane)  [{"id":"clfl
+CAUGHT  36. "Jarvis, switch sides" is nothing (the flip command is gone)
+          15 check(s) failed, first: "Jarvis switch sides"  ->  K flip  got none
+CAUGHT  37. Jarvis' own words do not stop a callout ("you're down at our snake one" loses us a player)
+          1 check(s) failed, first: "you're down at our snake one" (to a teammate, or Jarvis) is nothing: without "you" it would lose us a player  out:us@S1
+CAUGHT  38. lens text is read as a callout ("ENEMY · THEIR S50" heard back marks an enemy)
+          2 check(s) failed, first: every lens line (561) reads back as nothing, also right after "Jarvis"  ["\"ENEMY · THEIR S1\" -> enemy@their S1","\"ENEMY · THEIR S1\" -> enemy@their S1","\"ENEMY 
+CAUGHT  39. a confirmation loses its "copy that": "Their snake fifty down." heard back counts one more out
+          11 check(s) failed, first: "two on D2": two events at their D2, said "Their dorito two, two enemies, copy that.", shown "2 ENEMIES · THEIR D2"  ["Their dorito two, two enemies.","2 ENEMIES · 
+CAUGHT  40. "who's left" answers "Three left." again (heard back, a count callout)
+          15 check(s) failed, first: who: the count, then each known enemy and how old that is: "Three left. Their snake fifty, four seconds ago. Their dorito one, called twelve seconds ago. No eyes on
+CAUGHT  41. a command's confirmation is the command again ("Tactical." right after "Jarvis")
+          3 check(s) failed, first: ... and as nothing right after "Jarvis" too (no answer or confirmation is itself a question or a command)  ["\"Tactical.\" -> command tactical   (said for: Jarvis t
+CAUGHT  42. real field names are only known as written ("cake to", "center dorito", "fifty can" are nothing)
+          36 check(s) failed, first: Maui (true size, fields.js) with field.js: all 25 bunker names, 112 ways of saying them, each found as exactly that bunker ("one at ...": theirs; "I'm in ...": ours
+CAUGHT  43. a side letter at the end of a name is only a letter ("center dorito" is nothing)
+          27 check(s) failed, first: Maui (true size, fields.js) with field.js: all 25 bunker names, 112 ways of saying them, each found as exactly that bunker ("one at ...": theirs; "I'm in ...": ours
+CAUGHT  44. a number at the end of a name is not heard as a homophone ("cake to", "temple won")
+          17 check(s) failed, first: Maui (true size, fields.js) with field.js: all 25 bunker names, 112 ways of saying them, each found as exactly that bunker ("one at ...": theirs; "I'm in ...": ours
+CAUGHT  45. vocabulary() is not capped at 100 phrases
+          2 check(s) failed, first: eighty pieces: a list of 1 to 100 different lower-case phrases, "jarvis" first (112)  ["jarvis","post one","post ten","post eleven","post twelve"]
+CAUGHT  46. vocabulary() puts the lanes last
+          6 check(s) failed, first: template: the lanes first (snake, then dorito), then the other bunkers, then the questions and commands  ["jarvis","center","tree","maya","brick","cake","m t","snak
+CAUGHT  47. on a map never measured, "am I open" and "where do I go" sound as sure as on a measured one
+          9 check(s) failed, first: unmeasured map, open, a lane on him: "Yes. Their snake fifty has a lane on you. Your cover, dorito one." / OPEN · THEIR S50
+CAUGHT  48. two players at one bunker are merged into one mark (the second report takes the first one's mark)
+          16 check(s) failed, first: apply "two on D2" on an empty game: two marks at their D2, distinct ids, the same spot, both heard (src "call")  ["clfls"]
+CAUGHT  49. two kinds of report about one player ("D2 is shooting at me, enemy D2") make two marks
+          3 check(s) failed, first: two KINDS of report at one bunker ("D2 is shooting at me, enemy D2") are still one player: one mark
+CAUGHT  50. a count before a bunker is one player ("two on D2" is one event)
+          64 check(s) failed, first: "two in the snake"  ->  E~ their S2; E~ their S2  got enemy@their S2~
+CAUGHT  51. no cap at one bunker ("five on D2" is five players there)
+          12 check(s) failed, first: "four on D2"  ->  E their D2; E their D2; E their D2  got enemy@their D2, enemy@their D2, enemy@their D2, enemy@their D2
+CAUGHT  52. six or more at one bunker is taken
+          8 check(s) failed, first: nothing: "fifty snake fifty"  enemy@their S50, enemy@their S50, enemy@their S50
+CAUGHT  53. the second player at one bunker is dropped as "the same bunker twice"
+          61 check(s) failed, first: "two in the snake"  ->  E~ their S2; E~ their S2  got enemy@their S2~
+CAUGHT  54. a callout may name only four bunkers (the fifth enemy of a 5 v 5 is lost)
+          20 check(s) failed, first: "snake fifty, D2, D3, home and the cake"  ->  E their S50; E their D2; E their D3; E their HOME; E their CAKE  got none
+CAUGHT  55. four bunkers out in one callout at most
+          10 check(s) failed, first: "snake fifty, D2, D3, home and the cake are out"  ->  O them their S50; O them their D2; O them their D3; O them their HOME; O them their CAKE  got none
+CAUGHT  56. four callouts in one breath at most
+          10 check(s) failed, first: "one on D2, one on D3, one at home, one at the cake, one in snake fifty"  ->  E their D2; E their D3; E their HOME; E their CAKE; E their S50  got none
+CAUGHT  57. a callout of 17 words or more is not read (five bunkers with "one on ..." each)
+          10 check(s) failed, first: "one on D2, one on D3, one at home, one at the cake, one in snake fifty"  ->  E their D2; E their D3; E their HOME; E their CAKE; E their S50  got none
+CAUGHT  58. one callout holds at most six events ("three on D2, three on D3 and two at home" is nothing)
+          11 check(s) failed, first: "three on D2, three on D3 and two at home"  ->  E their D2; E their D2; E their D2; E their D3; E their D3; E their D3; E their HOME; E their HOME  got none
+CAUGHT  59. in a list, "home" and "cake" are refused ("snake fifty, D2, D3, home and the cake" is nothing)
+          16 check(s) failed, first: "snake fifty, D2, D3, home and the cake"  ->  E their S50; E their D2; E their D3; E their HOME; E their CAKE  got none
+CAUGHT  60. in a list, a lane word alone is a bunker ("snake fifty and dorito")
+          6 check(s) failed, first: nothing: "snake fifty and dorito"  enemy@their S50, enemy@their D2~
+CAUGHT  61. a list needs no "and" or pause ("snake fifty home" is two enemies)
+          6 check(s) failed, first: nothing: "snake fifty home"  enemy@their S50, enemy@their HOME
+CAUGHT  62. "two in the snake" with one known puts both on him
+          2 check(s) failed, first: "two in the snake" with one marked at snake fifty: he is refreshed where he is (exact), the second is a guess on the snake side beside him  ["Their snake fifty, two
+CAUGHT  63. "two of us in snake fifty" is two enemies
+          18 check(s) failed, first: "two of us in snake fifty"  ->  MT S50; MT S50  got enemy@their S50, enemy@their S50
+CAUGHT  64. settle lets one exact mark take every guess on its lane
+          3 check(s) failed, first: settle: two guesses and one newer exact mark leave one guess (the newer)
+CAUGHT  65. settle takes a guess made in the same moment as the exact mark (one callout)
+          2 check(s) failed, first: the file is exactly what the tables above generate (run with --write-fixtures after changing a table)
+CAUGHT  66. settle ignores "beside": a player seen again takes the guess made beside him
+          3 check(s) failed, first: ... the spotter seeing HIM again does not take the guess away (he is another player)
+CAUGHT  67. a guess made beside a marked player does not name him (no "beside")
+          4 check(s) failed, first: "two in the snake" with one marked at snake fifty: he is refreshed where he is (exact), the second is a guess on the snake side beside him  ["Their snake fifty and 
+CAUGHT  68. Jarvis remembers one enemy per bunker again (two at D2 are one)
+          7 check(s) failed, first: two marks at one bunker are two enemies ("two on D2"): both kept, each with its own report
+CAUGHT  69. "who's left" names at most three, even with five left
+          5 check(s) failed, first: who: every known position, up to five (5 left, 4 known: all four, and the fifth unseen)  They have five. Their snake fifty, four seconds ago. Their dorito one, six 
+CAUGHT  70. "who's left" says a shared bunker once per player ("their dorito two ... their dorito two")
+          4 check(s) failed, first: "who's left" with five known: all five, the two at one bunker said once: "They have five. Their dorito two, called two seconds ago. Their dorito two, called two sec
+CAUGHT  71. the confirmation says a shared bunker twice ("their dorito two and their dorito two, enemies")
+          7 check(s) failed, first: "two on D2": two events at their D2, said "Their dorito two, two enemies, copy that.", shown "2 ENEMIES · THEIR D2"  ["Their dorito two and their dorito two, enemie
+CAUGHT  72. the lens hides how many share the bunker ("ENEMY · THEIR D2" for two)
+          6 check(s) failed, first: "two on D2": two events at their D2, said "Their dorito two, two enemies, copy that.", shown "2 ENEMIES · THEIR D2"  ["Their dorito two, two enemies, copy that.","E
+
+# server.js: 42 planted bugs, each must make test_callouts_server.js fail
+ok      the unchanged copy passes: TOTAL 137 / 137
+CAUGHT  1. a callout counts as a spotter heartbeat
+          8 check(s) failed, first: this is NOT a spotter heartbeat: spotterAt stays 0  1797581307255
+CAUGHT  2. a bunker that is not on the room's field is stored anyway
+          11 check(s) failed, first: 35 malformed events, one at a time, are each refused with 400 (a bunker that is not on this field, wrong types, no team ...)  ["{\"t\":\"enemy\",\"spot\":\"their S9
+CAUGHT  3. positions are taken from the sender
+          1 check(s) failed, first: a position the sender gives is never stored: the mark sits exactly where the server's field has the bunker  {"id":"cmxspipiz","team":"them","x":-51,"y":-5.4,"spot":
+CAUGHT  4. a callout from a page that is looking at another field is placed anyway
+          4 check(s) failed, first: a sender whose position for a bunker is not where this room's field has it (it is looking at another field) is refused: 7 events, each 400  ["{\"t\":\"enemy\",\"spo
+CAUGHT  5. a page that had not seen the callout wipes it with its next push
+          11 check(s) failed, first: a push drawn BEFORE the callout arrived (older updatedAt) does not wipe it: the spoken mark is put back, with the same id  ["their D1","their S50","their D2","their
+CAUGHT  6. a scratched mark comes back with the next stale push
+          2 check(s) failed, first: a page that had not yet seen the undo pushes its picture: the scratched mark stays scratched  ["their D1","their S50","their MT"]
+CAUGHT  7. an older page's pinnedAt is left on its own clock
+          1 check(s) failed, first: an older page that sends sentAt: its seenAt and pinnedAt are moved to the server clock  {"id":"e1","team":"them","x":-51.4,"y":-5,"spot":"their S50","seenAt":179758
+CAUGHT  8. every room is checked against the template, whatever its own layout
+          6 check(s) failed, first: a bunker of the room's own layout is taken, at that layout's position  null
+CAUGHT  9. a broken callout falls through to the other handlers (a heartbeat, a whole state)
+          3 check(s) failed, first: a broken callout is refused whole (no heartbeat, no state taken)
+CAUGHT  10. the glasses' own "I am here" is lost to a stale push
+          2 check(s) failed, first: a stale push does not move me back to where the page last saw me  {"alive":{"us":5,"them":4},"me":{"x":0,"y":72,"spot":"BASE"},"players":[],"updatedAt":179758148655
+CAUGHT  11. a side-level guess stays beside the spotter's exact mark (two marks for one enemy)
+          2 check(s) failed, first: the spotter marks the enemy exactly where a callout only knew the side: the guess is dropped, one mark stays  [{"id":"cmxspm5w7","team":"them","x":-51.4,"y":-15,"sp
+CAUGHT  12. undo takes back nothing
+          7 check(s) failed, first: ... everything it did is taken back: the new mark, the refreshed mark, the shot, the count, me  {"alive":{"us":5,"them":4},"me":{"x":46,"y":35.5,"spot":"D2"},"playe
+CAUGHT  13. a callout can be dated as far back as the sender likes
+          2 check(s) failed, first: an "at" on the sender's own clock (far off) is not trusted: the callout is at most 10 s old  -1797576531800
+CAUGHT  14. a callout can be dated in the future (it would look fresh for longer)
+          1 check(s) failed, first: ... nor dated into the future
+CAUGHT  15. a callout is dated when its post arrived, not when it was heard (a slow post looks fresh)
+          5 check(s) failed, first: "at" is when the words were heard, on the server clock: said 3 s ago, the mark is 3 s old  [2]
+CAUGHT  16. a new point from the glasses counts as a spotter heartbeat
+          1 check(s) failed, first: ... and it is not a spotter heartbeat  [1797581595032,1797581595059]
+CAUGHT  17. after a new point, "scratch that" reaches back into the last point
+          1 check(s) failed, first: "scratch that" after a new point does not reach back into the last point
+CAUGHT  18. a page that had not seen the new point brings the last point back
+          2 check(s) failed, first: a page that had not yet seen the new point pushes last point's picture: the room stays wiped  {"alive":{"us":5,"them":2},"point":{"startedAt":1797581541224,"lengthS
+CAUGHT  19. a new point keeps the last point's head count
+          3 check(s) failed, first: new point: 204; no marks, no shot, no sweep, no count, no clock  {"alive":{"us":5,"them":3},"point":null,"me":{"x":0,"y":72,"spot":"BASE"},"uavUntil":0,"players":[]
+CAUGHT  20. the room's number can stand still, so a page cannot tell which state it started from
+          13 check(s) failed, first: a push drawn BEFORE the callout arrived (older updatedAt) does not wipe it: the spoken mark is put back, with the same id  ["their D1","their S50","their D2","their
+CAUGHT  21. a refused talker is granted anyway: two HUDs both talk
+          2 check(s) failed, first: a second HUD, mic off, while the first is fresh: refused (still 204), nothing changes  {"serverNow":1797581673711,"spotterAt":0,"leadId":"glasses-2","leadMic":false
+CAUGHT  22. a live microphone does not win the lead
+          5 check(s) failed, first: a HUD with a live microphone over a lead without one: it takes over  {"serverNow":1797581691776,"spotterAt":0,"leadId":"phone_1","leadMic":false,"state":null}
+CAUGHT  23. a silent talker keeps the lead for good
+          4 check(s) failed, first: a lead silent for 6 s is no lead: GET says null, null  [{"serverNow":1797581718054,"spotterAt":0,"leadId":"glasses-2","leadMic":true,"state":null},6103]
+CAUGHT  24. a malformed talker id is taken
+          2 check(s) failed, first: 20 malformed leads (id empty, over 32 characters, not [A-Za-z0-9_-]; mic not true/false; not an object) are each 400 and change nothing  ["{\"lead\":{\"id\":\"\",\"
+CAUGHT  25. a talker's "I am here" counts as a spotter heartbeat
+          2 check(s) failed, first: a talker's "I am here" ({lead}) is not a heartbeat and not a change of the game, even with a ping or a state beside it  {"serverNow":1797581740983,"spotterAt":17975
+CAUGHT  26. a talker's "I am here" is sent and saved as a change of the game
+          2 check(s) failed, first: a new talker is told to the room at once (a clock event within 250 ms, not at the next beat)  [["","phone_1",1],["","glasses-2",2]]
+CAUGHT  27. a new talker is only told at the next 1 s beat
+          1 check(s) failed, first: a new talker is told to the room at once (a clock event within 250 ms, not at the next beat)  []
+CAUGHT  28. the clock beats and GET /state do not say who talks
+          16 check(s) failed, first: it is broadcast like any state change (a listening page gets the new state, with serverNow, spotterAt, leadId, leadMic)  2
+CAUGHT  29. a spotter page's older post, overtaken on the way, overwrites its newer one
+          3 check(s) failed, first: the same page's post #3 then its post #2 (overtaken on the way): #2 is dropped (204), #3 stands  ["e1-1","cmxspt4vx","e2-2"]
+CAUGHT  30. a picture older than the server's memory moves the glasses' player back
+          1 check(s) failed, first: ... a picture drawn before the restart cannot move the glasses' player (the server cannot replay what it forgot)  {"x":0,"y":72,"spot":"BASE"}
+CAUGHT  31. the spotter's New point leaves the last point's callouts to be replayed into later pushes
+          2 check(s) failed, first: ... and what was called before it cannot be scratched any more ({"undone": false})
+CAUGHT  32. one malformed request line kills the server
+          2 check(s) failed, first: a malformed request line ("//", "/\\", "//x:99999/" ...) gets 400 and the server stays up  ["// -> (nothing)","//?rsd -> (nothing)","/\\\\ -> (nothing)","//x:99999/
+CAUGHT  33. bodies up to 128 KB are taken
+          1 check(s) failed, first: a body over 32 KB (a good state padded to 40 KB) is cut off, not stored  204
+CAUGHT  34. rooms are not bounded
+          1 check(s) failed, first: 200 rooms in use (each with a live page): a new room is refused with 503 (state, live link, lead); reading still works (200)  [204,200,204,200]
+CAUGHT  35. of more than 40 marks the OLDEST are kept (new sightings are thrown away)
+          1 check(s) failed, first: of more than 40 marks the newest 40 are kept (the new sighting is among them)  40
+CAUGHT  36. a mark without a real position is kept (null becomes "0, 0" on a lens)
+          1 check(s) failed, first: marks without a real position within 1000 ft are dropped; a long name is cut to 24 characters  [{"id":"nul","team":"them","x":null,"y":null,"seenAt":1797581938842,"
+CAUGHT  37. a {me} without a real position is taken
+          1 check(s) failed, first: a {me} without a real position is refused (400), never "0, 0"  [204,204,204]
+CAUGHT  38. GET /time is gone
+          2 check(s) failed, first: a malformed request line ("//", "/\\", "//x:99999/" ...) gets 400 and the server stays up  ["// -> HTTP/1.1 400 Bad Request","//?rsd -> HTTP/1.1 400 Bad Request","/
+CAUGHT  39. a saved layout is answered 204 with no date
+          2 check(s) failed, first: POST /layout answers 200 {savedAt}, and the layout is on disk at once  [204,"",true]
+CAUGHT  40. an older layout put back by a phone replaces the current one
+          1 check(s) failed, first: a phone putting back an OLDER copy ({restore: true}) is refused with 409; the current field stays  [200,"old copy"]
+CAUGHT  41. what changed in the last 1.5 s is lost when the server is told to stop
+          5 check(s) failed, first: the room, with the spoken mark, is on disk at once when the server is told to stop (no 1.5 s wait)  ["a","b","b32","utf","c","junk","c2","t","t2","p","Ls","s","m","
+CAUGHT  42. a posted body is decoded chunk by chunk (a character split between two chunks is destroyed)
+          1 check(s) failed, first: a body sent in two pieces with a character split between them is stored as sent ("Maui · Olowalu")  Maui �� Olowalu
+
+# public/spotter.html: 7 planted bugs, each must make test_callouts_server.py fail
+STOP    the unchanged copy does not pass its own suite: ModuleNotFoundError: No module named 'playwright'
+
+PLANTED BUGS CAUGHT: 114 of 114   (1 could not be planted)

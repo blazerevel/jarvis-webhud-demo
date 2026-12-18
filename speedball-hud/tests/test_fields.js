@@ -117,8 +117,11 @@ check('both layouts are different fields (not one copied)', !same(FIELDS.maui.la
 // The view the HUD draws the whole field in: a box read from hud.html (v0.3: 320 x 400 px on the 600 px lens).
 var box = [320, 400], boxFrom = 'v0.3 default';
 try {
-  var hm = fs.readFileSync(path.join(ROOT, 'public', 'hud.html'), 'utf8').match(/Math\.min\(\s*(\d+)\s*\/\s*F\.WIDTH\s*,\s*(\d+)\s*\/\s*F\.LENGTH\s*\)/);
+  var hsrc = fs.readFileSync(path.join(ROOT, 'public', 'hud.html'), 'utf8');
+  var hm = hsrc.match(/Math\.min\(\s*(\d+)\s*\/\s*F\.WIDTH\s*,\s*(\d+)\s*\/\s*F\.LENGTH\s*\)/);
+  var hm2 = hsrc.match(/Math\.min\(\s*(\d+)\s*\/\s*F\.LENGTH\s*,\s*(\d+)\s*\/\s*F\.WIDTH\s*\)/);   // v0.6: length first
   if (hm) { box = [Number(hm[1]), Number(hm[2])]; boxFrom = 'hud.html'; }
+  else if (hm2) { box = [Number(hm2[2]), Number(hm2[1])]; boxFrom = 'hud.html'; }
 } catch (e) { /* keep the default */ }
 
 var doc = '';
@@ -133,6 +136,12 @@ function docBlock(tag) {   // the fenced block that follows <!-- tag --> in docs
 FIELDS.list.forEach(function (id) {
   var f = FIELDS[id] || {}, L = f.layout || {}, T = id.toUpperCase() + ': ';
   var pieces = Array.isArray(L.pieces) ? L.pieces : [];
+  // v0.6: Maui and Sunol are true-size layouts (format 'truesize'): every piece of both halves is listed with its real
+  // size and turn, tubes by their two ends. The template format's rules (40 pieces, mirror copies made by field.js) do
+  // not apply; the same things are checked on the data instead: the halves mirror, nothing overlaps, every spot of ours
+  // has its twin on their side.
+  var TS = L.format === 'truesize';
+  var solid = pieces.filter(function (p) { return p.kind !== 'tube'; });
 
   check(T + 'id, name, title, layout, mapped are all there', f.id === id && f.name === id.toUpperCase() && typeof f.title === 'string' && f.title.length > 3 && !!f.layout && typeof f.mapped === 'boolean',
     JSON.stringify({ id: f.id, name: f.name, title: f.title, mapped: f.mapped }));
@@ -148,11 +157,16 @@ FIELDS.list.forEach(function (id) {
   check(T + 'FIELD.validate returns the layout unchanged', deepEqual(v, L) && same(v, L), same(v, L) ? '' : 'first difference: ' + firstDiff(v, L));
   check(T + 'name fits (48), size is inside the limits validate allows', typeof L.name === 'string' && L.name.length > 0 && L.name.length <= 48 && L.width >= 40 && L.width <= 300 && L.length >= 60 && L.length <= 400,
     L.name + ' · ' + L.width + ' x ' + L.length + ' ft');
-  check(T + 'every piece is a catalog type with x, y, rot; labels are at most 10 of A-Z 0-9 space', pieces.length > 0 && pieces.every(function (p) {
+  if (TS) check(T + 'every piece has an id, a kind (box, can, tube...), a shape word, x, y, rot and its size; a tube has two ends', pieces.length > 0 && pieces.every(function (p) {
+    return typeof p.id === 'string' && p.id && typeof p.kind === 'string' && typeof p.app === 'string' && p.app && ['x', 'y', 'rot', 'L', 'W', 'diam', 'h'].every(function (k) { return typeof p[k] === 'number' && isFinite(p[k]); }) &&
+      (p.kind !== 'tube' || (Array.isArray(p.p1) && Array.isArray(p.p2) && p.p1.length === 2 && p.p2.length === 2));
+  }) && same(pieces.map(function (p) { return p.id; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).length, pieces.length), pieces.length + ' pieces, ' + solid.length + ' of them bunkers (the rest snake tubes)');
+  else check(T + 'every piece is a catalog type with x, y, rot; labels are at most 10 of A-Z 0-9 space', pieces.length > 0 && pieces.every(function (p) {
     return F.TYPES[p.type] && typeof p.x === 'number' && typeof p.y === 'number' && Number.isInteger(p.rot) && !Object.is(p.x, -0) && !Object.is(p.y, -0) &&
       (p.label === undefined || (/^[A-Z0-9]+( [A-Z0-9]+)*$/.test(p.label) && p.label.length <= 10)) && (p.mid === undefined || p.mid === true);
   }), pieces.length + ' pieces');
-  check(T + 'at most 40 pieces (the editor stops adding at 40; validate keeps 80)', pieces.length <= 40, pieces.length);
+  if (TS) check(T + 'at most 160 pieces (what validate keeps for a true-size layout)', pieces.length <= 160, pieces.length);
+  else check(T + 'at most 40 pieces (the editor stops adding at 40; validate keeps 80)', pieces.length <= 40, pieces.length);
 
   var before = JSON.stringify(f), ret = F.load(L), first = snapshot();
   check(T + 'FIELD.load takes it: name, width and length arrive, and FIELDS is left untouched', same(ret, L) && F.NAME === L.name && F.WIDTH === L.width && F.LENGTH === L.length && JSON.stringify(f) === before);
@@ -164,11 +178,22 @@ FIELDS.list.forEach(function (id) {
 
   var B = F.BUNKERS, S = F.SPOTS, W = F.WIDTH, Ln = F.LENGTH;
   var mids = pieces.filter(function (p) { return p.mid; }).length;
-  check(T + 'bunkers drawn = 2 for each piece of our half + 1 for each piece on the 50', B.length === 2 * (pieces.length - mids) + mids, B.length + ' bunkers from ' + pieces.length + ' pieces (' + mids + ' on the 50)');
+  if (TS) check(T + 'one footprint drawn for each piece, in the same order', B.length === pieces.length && B.every(function (b, k) { return b.index === k; }), B.length + ' footprints from ' + pieces.length + ' pieces');
+  else check(T + 'bunkers drawn = 2 for each piece of our half + 1 for each piece on the 50', B.length === 2 * (pieces.length - mids) + mids, B.length + ' bunkers from ' + pieces.length + ' pieces (' + mids + ' on the 50)');
 
   // the two halves
   var mirrorBad = [];
-  pieces.forEach(function (p, i) {
+  if (TS) pieces.forEach(function (p, i) {          // its twin: same kind, shape word, x and size, y turned over
+    function ends(q) { return [q.p1, q.p2].map(function (e) { return e[0].toFixed(2) + ',' + (e[1] === 0 ? 0 : e[1]).toFixed(2); }).sort().join(' '); }
+    function flipEnds(q) { return [q.p1, q.p2].map(function (e) { return e[0].toFixed(2) + ',' + (e[1] === 0 ? 0 : -e[1]).toFixed(2); }).sort().join(' '); }
+    var twin = pieces.filter(function (q) {
+      return q.kind === p.kind && q.app === p.app && near(q.x, p.x) && near(q.y, -p.y) && near(q.L, p.L) && near(q.W, p.W) && near(q.diam, p.diam) && near(q.h, p.h) &&
+        (p.kind !== 'tube' || ends(q) === flipEnds(p));
+    });
+    if (twin.length !== 1) mirrorBad.push(p.id + ': ' + twin.length + ' twins');
+    else if (Math.abs(p.y) <= 2 && twin[0] !== p) mirrorBad.push(p.id + ' on the 50 is not its own mirror');
+  });
+  else pieces.forEach(function (p, i) {
     var mine = B.filter(function (b) { return b.index === i; });
     if (p.mid) {
       if (!(mine.length === 1 && mine[0].side === 'mid' && p.y === 0)) mirrorBad.push('#' + i + ' on the 50: ' + mine.length + ' copies, y ' + p.y);
@@ -181,14 +206,17 @@ FIELDS.list.forEach(function (id) {
     else if (ok) ok = us.pts.length === th.pts.length && us.pts.every(function (q) { return th.pts.some(function (r) { return near(q[0], r[0]) && near(q[1], -r[1]); }); });
     if (!ok) mirrorBad.push('#' + i + ' ' + us.name);
   });
-  check(T + 'the halves mirror as the format expects: our half stays on our side, theirs is its mirror image, pieces on the 50 sit at y = 0 once', !mirrorBad.length, mirrorBad.join('; '));
+  if (TS) check(T + 'the halves mirror: every piece has exactly one twin turned over the 50 (a piece on the 50 is its own)', !mirrorBad.length, mirrorBad.join('; '));
+  else check(T + 'the halves mirror as the format expects: our half stays on our side, theirs is its mirror image, pieces on the 50 sit at y = 0 once', !mirrorBad.length, mirrorBad.join('; '));
 
   var hits = [], tight = 9;
   for (var i = 0; i < B.length; i++) for (var j = i + 1; j < B.length; j++) {
-    var o = overlap(B[i], B[j]); tight = Math.min(tight, -o);
+    var o = overlap(B[i], B[j]);
+    if (TS && chained(pieces[B[i].index], pieces[B[j].index])) continue;   // two tubes of one snake meeting at a bend
+    tight = Math.min(tight, -o);
     if (o > 0.05) hits.push(B[i].name + ' / ' + B[j].name + ' by ' + o.toFixed(2) + ' ft');
   }
-  check(T + 'no two bunkers overlap (touching end to end is allowed)', !hits.length, hits.join('; '));
+  check(T + 'no two bunkers overlap (touching end to end is allowed; ' + (TS ? 'two snake tubes may meet end to end at a bend)' : ')'), !hits.length, hits.join('; '));
 
   var outside = B.filter(function (b) { var q = bbox(b); return q[0] < -W / 2 - 1e-6 || q[2] > W / 2 + 1e-6 || q[1] < -Ln / 2 - 1e-6 || q[3] > Ln / 2 + 1e-6; });
   check(T + 'every bunker is inside the field', !outside.length, outside.map(function (b) { return b.name; }).join(', '));
@@ -196,17 +224,20 @@ FIELDS.list.forEach(function (id) {
   // spots and names
   var us = S.filter(function (s) { return s.side === 'us'; }), them = S.filter(function (s) { return s.side === 'them'; });
   var names = us.map(function (s) { return s.name; });
-  check(T + 'one spot per side for every piece, plus the two bases', us.length === pieces.length + 1 && them.length === pieces.length + 1 && S.length === us.length + them.length, us.length + ' + ' + them.length);
+  var perSide = TS ? solid.filter(function (p) { return p.y >= -2; }).length : pieces.length;   // true size: a tube is cover, not a spot
+  check(T + 'one spot per side for every ' + (TS ? 'bunker of that half and every bunker on the 50' : 'piece') + ', plus the two bases', us.length === perSide + 1 && them.length === perSide + 1 && S.length === us.length + them.length, us.length + ' + ' + them.length);
   function dups(list) { var seen = {}, d = []; list.forEach(function (s) { if (seen[s.name]) d.push(s.name); seen[s.name] = 1; }); return d; }
   check(T + 'spot names are unique on our side and on theirs', !dups(us).length && !dups(them).length, dups(us).concat(dups(them)).join(', '));
-  check(T + 'names are callouts a lens line can hold: A-Z, 0-9, at most 10 characters; theirs are "their " + ours',
-    names.every(function (n) { return /^[A-Z0-9]+( [A-Z0-9]+)*$/.test(n) && n.length <= 10; }) && same(them.map(function (s) { return s.name; }), names.map(function (n) { return 'their ' + n; })), names.join(' · '));
+  var maxN = TS ? 11 : 10;   // v0.6: a name sits on its own in the side strip ("TEMPLE 50 S"), not after "ENEMY ·"
+  check(T + 'names are callouts a lens line can hold: A-Z, 0-9, at most ' + maxN + ' characters; theirs are "their " + ours',
+    names.every(function (n) { return /^[A-Z0-9]+( [A-Z0-9]+)*$/.test(n) && n.length <= maxN; }) &&
+    same(them.map(function (s) { return s.name; }).sort(), names.map(function (n) { return 'their ' + n; }).sort()), names.join(' · '));
   var spotOut = S.filter(function (s) { return Math.abs(s.x) > W / 2 + 1e-6 || Math.abs(s.y) > Ln / 2 + 1e-6; });
   check(T + 'every spot (where a player stands) is on the field', !spotOut.length, spotOut.map(function (s) { return s.name + ' ' + s.x + ',' + s.y; }).join('; '));
   var buried = [];
   S.forEach(function (s) { B.forEach(function (b) { if (depthIn(s.x, s.y, b) > 0.02) buried.push(s.name + ' in ' + b.name); }); });
   check(T + 'no spot is inside a bunker (a player there could never be seen)', !buried.length, buried.join('; '));
-  var lop = us.filter(function (s, k) { return !(near(s.x, them[k].x, 1e-6) && near(s.y, -them[k].y, 0.1001)); });   // field.js rounds a spot to 0.1 ft, and -20.95 does not round like 20.95
+  var lop = us.filter(function (s, k) { var t = TS ? them.filter(function (q) { return q.name === 'their ' + s.name; })[0] : them[k]; return !t || !(near(s.x, t.x, 1e-6) && near(s.y, -t.y, 0.1001)); });   // field.js rounds a spot to 0.1 ft, and -20.95 does not round like 20.95
   check(T + 'every spot of ours has its mirror on their side (to the 0.1 ft field.js rounds to)', !lop.length, lop.map(function (s) { return s.name; }).join(', '));
 
   var base = us.filter(function (s) { return s.name === 'BASE'; })[0], tbase = them.filter(function (s) { return s.name === 'their BASE'; })[0];
@@ -252,8 +283,9 @@ FIELDS.list.forEach(function (id) {
 
   // the comments in fields.js and the two blocks in docs/FIELDS.md must say what the code builds
   var body = src.split('var ' + id.toUpperCase() + ' = {')[1] || '', cm = [];
-  body.split('\n').some(function (line) { if (/^\s*\];?\s*$/.test(line)) return true; var m = line.match(/\{ type: .*\/\/ ([A-Z0-9 ]+?)(?: ·|\s*$)/); if (m) cm.push(m[1]); return false; });
-  check(T + 'the comment beside each piece in fields.js gives its real callout name', same(cm, names.slice(0, pieces.length)), same(cm, names.slice(0, pieces.length)) ? '' : cm.join(' ') + ' vs ' + names.join(' '));
+  body.split('\n').some(function (line) { if (/^\s*\];?\s*$/.test(line)) return true; var m = line.match(TS ? /\{id: .*\/\/ ([A-Za-z0-9 ]+?)(?: ·|\s*$)/ : /\{ type: .*\/\/ ([A-Z0-9 ]+?)(?: ·|\s*$)/); if (m) cm.push(m[1]); return false; });
+  var want = TS ? B.filter(function (b) { return pieces[b.index].kind !== 'tube'; }).map(function (b) { return b.name; }) : names.slice(0, pieces.length);
+  check(T + 'the comment beside each ' + (TS ? 'bunker' : 'piece') + ' in fields.js gives its real callout name', same(cm, want), same(cm, want) ? '' : cm.join(' ') + ' vs ' + want.join(' '));
   var jb = docBlock('layout:' + id), parsed = null;
   try { parsed = JSON.parse(jb); } catch (e) { parsed = null; }
   check(T + 'docs/FIELDS.md carries this exact layout as JSON (for the editor\'s Paste JSON)', !!parsed && same(parsed, L));
@@ -264,6 +296,11 @@ FIELDS.list.forEach(function (id) {
   console.log('      names: ' + names.join(' · '));
 });
 
+// Two tubes of one snake that meet end to end (a bend in the snake): their corners cross a little at the bend.
+function chained(a, b) {
+  if (!a || !b || a.kind !== 'tube' || b.kind !== 'tube') return false;
+  return [a.p1, a.p2].some(function (e) { return [b.p1, b.p2].some(function (g) { return Math.hypot(e[0] - g[0], e[1] - g[1]) < 0.05; }); });
+}
 function firstDiff(a, b) {
   var x = JSON.stringify(a), y = JSON.stringify(b), i = 0;
   while (i < x.length && x[i] === y[i]) i++;

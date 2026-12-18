@@ -231,6 +231,7 @@ body.wait .tools,body.wait canvas,body.wait .row,body.wait .grid2 button{pointer
       var key = 'shud.layout.' + ROOM, mine = null;
       try { mine = JSON.parse(localStorage.getItem(key)); } catch (_) {}
       if (!mine || !Array.isArray(mine.pieces)) mine = null;
+      if (mine && m.layout && m.layout.format === 'truesize' && mine.format !== 'truesize' && mine.over !== 'truesize') mine = null;     // v0.6: an old-format copy never replaces a true-size map
       // The newest saved field wins. The server forgot this room's field, or holds an older copy that another phone put back:
       // send ours (the server keeps its date, and refuses it if it has a newer one).
       if (mine && (!m.layout || (mine.savedAt || 0) > (m.layout.savedAt || 0))) {

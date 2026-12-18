@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mrbd-web-app-capable" content="yes">
+<!-- This page can load nothing and send nothing: every network route is closed by its own policy. Frames stay on the device. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="data:,">
+<title>Glasses camera test</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#E8F7FA;font-family:Roboto,"Noto Sans",system-ui,sans-serif;font-weight:700}
+main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding:40px;display:flex;flex-direction:column;gap:10px}
+#head{font-size:26px;letter-spacing:.04em;color:#FFC400;min-height:32px}
+#head.ok{color:#3EE07A}#head.bad{color:#FF5A3C}
+#why{font-size:20px;line-height:1.3;color:#E8F7FA;min-height:26px}
+#box{display:flex;gap:14px;align-items:flex-start}
+video{width:150px;height:200px;object-fit:contain;background:#000;border:3px solid #23444D;border-radius:6px;flex:none}
+video.live{border-color:#3EE07A}
+#stats{font-size:20px;line-height:1.35;white-space:pre-line;flex:1;min-width:0}
+#stats b{color:#00D8FF}
+#btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+button{font:inherit;font-size:21px;color:#E8F7FA;background:#000;border:3px solid #23444D;border-radius:10px;padding:10px 6px;cursor:pointer}
+button:focus,button:focus-visible{outline:none;border-color:#00D8FF;color:#fff;box-shadow:0 0 12px rgba(0,216,255,.5)}
+#note{font-size:20px;color:#8FB7C2;line-height:1.25}
+</style>
+</head>
+<body>
+<main>
+  <div id="head" role="status">CAMERA TEST · READY</div>
+  <div id="why">Press Start. The glasses should ask for camera permission.</div>
+  <div id="box">
+    <video id="v" playsinline muted aria-label="Live camera preview"></video>
+    <div id="stats"></div>
+  </div>
+  <div id="note">Frames stay on the glasses. This page cannot send anything.</div>
+  <div id="btns">
+    <button id="hi" type="button">Start 720 × 1280</button>
+    <button id="lo" type="button">Start 480 × 640</button>
+    <button id="fps" type="button" aria-pressed="true">Ask 30 fps</button>
+    <button id="stop" type="button">Stop</button>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $('v'), head = $('head'), why = $('why'), stats = $('stats');
+  var stream = null, track = null, askFps = 30, asked = null, timer = 0, cbId = 0, rafId = 0;
+  var m = null;   // measurement for the current run
+
+  // What each camera error means on the glasses, and what to check (wording follows Meta's camera page for web apps).
+  var HELP = {
+    NotAllowedError: ['CAMERA BLOCKED', 'Access was not granted. Check Developer Mode is on, your developer account is verified, and this page was added AFTER verifying. Then open the app menu > Permissions.'],
+    NotFoundError: ['NO CAMERA FOR THIS PAGE', 'The glasses did not offer a camera. Check glasses software v131 or later, the test account, Developer Mode, and that the page was added by link after verifying.'],
+    NotReadableError: ['CAMERA BUSY', 'The camera could not be opened. Another capture or a call may be using it. Close it, then press Start again.'],
+    OverconstrainedError: ['SIZE NOT AVAILABLE', 'That size could not be met.'],
+    SecurityError: ['BLOCKED BY THE BROWSER', 'The page must be opened over https, as the top page.'],
+    AbortError: ['CAMERA START STOPPED', 'Starting was interrupted. Press Start again.']
+  };
+
+  function show(kind, title, detail) {
+    head.className = kind; head.textContent = title; why.textContent = detail || '';
+  }
+  function fmt(n, d) { return (isFinite(n) ? n : 0).toFixed(d == null ? 1 : d); }
+
+  function stop(reason) {
+    if (timer) { clearInterval(timer); timer = 0; }
+    if (cbId && video.cancelVideoFrameCallback) { video.cancelVideoFrameCallback(cbId); }
+    if (rafId) { cancelAnimationFrame(rafId); }
+    cbId = 0; rafId = 0;
+    if (stream) { stream.getTracks().forEach(function (t) { t.onended = null; t.stop(); }); }
+    stream = null; track = null; video.srcObject = null; video.classList.remove('live');
+    if (reason) { show('', 'STOPPED', reason); }
+  }
+
+  function onFrame(now) {
+    if (!m) { return; }
+    if (m.last) { var gap = now - m.last; if (gap > m.worstGap) { m.worstGap = gap; } }
+    else { m.first = now; }
+    m.last = now; m.frames++; m.times.push(now);
+    while (m.times.length && now - m.times[0] > 2000) { m.times.shift(); }
+  }
+  function pump() {
+    if (!stream) { return; }
+    if (video.requestVideoFrameCallback) {
+      cbId = video.requestVideoFrameCallback(function (now) { onFrame(now); pump(); });
+    } else {                                        // older browsers: count a frame each time the picture time moves
+      rafId = requestAnimationFrame(function (now) {
+        if (video.currentTime !== m.mediaTime) { m.mediaTime = video.currentTime; onFrame(now); }
+        pump();
+      });
+    }
+  }
+
+  function report() {
+    if (!m || !track) { return; }
+    var s = track.getSettings ? track.getSettings() : {};
+    var w = video.videoWidth, h = video.videoHeight;
+    var span = m.times.length > 1 ? (m.times[m.times.length - 1] - m.times[0]) / 1000 : 0;
+    var nowFps = span > 0 ? (m.times.length - 1) / span : 0;
+    var total = m.frames > 1 ? (m.last - m.first) / 1000 : 0;
+    var avg = total > 0 ? (m.frames - 1) / total : 0;
+    var ran = (performance.now() - m.started) / 1000;
+    var quiet = m.last ? performance.now() - m.last : performance.now() - m.started;
+    stats.innerHTML = 'ASKED <b>' + asked.w + ' × ' + asked.h + ' @ ' + asked.fps + '</b>\n' +
+      'PICTURE <b>' + w + ' × ' + h + '</b>\n' +
+      'TRACK SAYS <b>' + (s.width || '?') + ' × ' + (s.height || '?') + ' @ ' + (s.frameRate ? fmt(s.frameRate, 0) : '?') + '</b>\n' +
+      'FPS NOW <b>' + fmt(nowFps) + '</b> · AVG <b>' + fmt(avg) + '</b>\n' +
+      'FRAMES <b>' + m.frames + '</b> in <b>' + fmt(ran, 0) + ' s</b>\n' +
+      'WORST GAP <b>' + fmt(m.worstGap, 0) + ' ms</b>';
+    window.__camtest = { state: 'running', width: w, height: h, settings: s, fpsNow: nowFps, fpsAvg: avg, frames: m.frames, seconds: ran, worstGapMs: m.worstGap };
+    if (m.frames > 5 && quiet < 3000) {
+      show('ok', 'CAMERA WORKS · ' + w + ' × ' + h + ' · ' + fmt(avg) + ' FPS', 'Let it run 10 seconds, then tell Claude the numbers below.');
+    } else if (quiet >= 3000) {
+      show('bad', 'NO PICTURES', 'The camera opened but no frames have arrived for ' + fmt(quiet / 1000, 0) + ' s. Press Stop, then Start.');
+      window.__camtest.state = 'no-frames';
+    }
+  }
+
+  function fail(e, retried) {
+    var name = (e && e.name) || 'Error', help = HELP[name] || ['CAMERA FAILED', 'Unexpected error.'];
+    stop();
+    stats.textContent = 'ERROR ' + name + (e && e.message ? '\n' + String(e.message).slice(0, 120) : '') + (retried ? '\n(after retrying with default size)' : '');
+    show('bad', help[0], help[1]);
+    window.__camtest = { state: 'error', error: name, message: e && e.message };
+  }
+
+  function start(w, h, defaults) {
+    stop();
+    stats.textContent = '';
+    if (!window.isSecureContext) { return fail({ name: 'SecurityError', message: 'not a secure (https) page' }); }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      show('bad', 'NO CAMERA API', 'This browser does not offer getUserMedia to web pages.');
+      window.__camtest = { state: 'error', error: 'NoGetUserMedia' };
+      return;
+    }
+    asked = { w: w, h: h, fps: askFps };
+    show('', 'ASKING FOR THE CAMERA…', 'If a permission card appears on the glasses, allow it.');
+    var c = defaults ? { video: true, audio: false }
+      : { video: { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: askFps } }, audio: false };
+    navigator.mediaDevices.getUserMedia(c).then(function (s) {
+      stream = s; track = s.getVideoTracks()[0];
+      m = { started: performance.now(), frames: 0, times: [], first: 0, last: 0, worstGap: 0, mediaTime: -1 };
+      track.onended = function () { stop('The camera track ended. Press Start to try again.'); window.__camtest = { state: 'ended' }; };
+      video.srcObject = s; video.classList.add('live');
+      var p = video.play(); if (p && p.catch) { p.catch(function () {}); }
+      show('', 'CAMERA OPEN · WAITING FOR PICTURES', '');
+      pump(); timer = setInterval(report, 500);
+    }).catch(function (e) {
+      if (e && e.name === 'OverconstrainedError' && !defaults) { return start(w, h, true); }
+      fail(e, !!defaults);
+    });
+  }
+
+  $('hi').addEventListener('click', function () { start(720, 1280); });
+  $('lo').addEventListener('click', function () { start(480, 640); });
+  $('fps').addEventListener('click', function () {
+    askFps = askFps === 30 ? 15 : 30;
+    this.textContent = 'Ask ' + askFps + ' fps'; this.setAttribute('aria-pressed', String(askFps === 30));
+  });
+  $('stop').addEventListener('click', function () { stop('Camera off.'); window.__camtest = { state: 'stopped' }; });
+  // Meta's rule: stop capture when the page is hidden; it never restarts without the wearer pressing Start.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && stream) { stop('Stopped because the page was hidden. Press Start.'); window.__camtest = { state: 'stopped' }; }
+  });
+  window.addEventListener('pagehide', function () { stop(); });
+  window.__camtest = { state: 'ready' };
+  $('hi').focus();
+})();
+</script>
+</body>
+</html>

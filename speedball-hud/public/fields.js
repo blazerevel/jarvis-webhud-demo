@@ -1,97 +1,140 @@
-/* The two fields Blaze plays, as layouts FIELD.load() accepts (see field.js for the format).
+/* The two fields Blaze plays, as true-size layouts FIELD.load() accepts (see field.js, "true-size layouts").
    Units: feet. Origin: field center. x+ = dorito side, x- = snake side, y+ = toward OUR base.
-   Each layout holds OUR half (y >= 0); field.js mirrors it onto their half. `mid: true` = one piece on the 50.
+   Every piece is listed where it stands, on both halves (true-size layouts are not mirrored by field.js).
 
-   NEITHER FIELD HAS BEEN MEASURED ON SITE. `mapped: false` means: sizes and bunker positions are estimates,
-   the HUD must say so (lensNote), and the map is to be fixed on site in the editor. docs/FIELDS.md has the
-   sources, every guess, every difference from the source data, the bunker names and the on-site procedure.
-
-   MAUI   the far half of the iPhone app's Maui v4 model (bunkers SEEN in an Oct 2026 video), copied onto
-          both halves because this format can only mirror. The app's 180-degree copies are not used.
-          Size 100 x 130 ft is read off the public satellite view (+-10 ft); the app drew it at a 120 x 150 demo scale.
-   SUNOL  fitted in one frame of a drone video of the turf field that Blaze sent (about a year old), scaled from the
-          football markings on the turf, each pair across the 50 averaged (they agree to 2.1 ft median, 3.5 ft at worst).
-          120 x 151 ft. A public aerial photo shows a different layout, so this field gets re-set: check it on site.
-
-   Both layouts come back unchanged from FIELD.validate(), so
-     JSON.stringify(FIELD.validate(roomLayout)) === JSON.stringify(FIELDS.maui.layout)
-   tells the HUD that a room is still on the untouched estimate. tests/test_fields.js checks all of this. */
+   v0.6: these are the pieces of the approved lens map (Dec 17, v4-true-size/export/layout_final.json): each bunker its
+   real shape, size and turn from the photo models, both halves exact mirror images, no two pieces overlapping.
+   MAUI   112 x 176 ft, 56 pieces.
+   SUNOL  120 x 190 ft, 55 pieces. One change from layout_final.json: snkCap9 (the snake-end bunker on OUR half) stood
+          9 ft from the mirror of its twin snkCap0; it is moved onto that mirror spot, (-45, 67.93), so both halves match,
+          and the two heights (6.05 and 6.29 ft) are averaged to 6.17. And snkTube4 (the snake across the 50) ran 2.5 ft
+          into the tubes on either side of it; it now runs from -7.5 to 7.5, end to end with them.
+   The comment after each bunker is its callout name (field.js works the names out; tests/test_fields.js checks these).
+   They were traced from photos and video, not measured with a tape on site: a field that has been re-set since will
+   differ, and the editor (layout.html) can still save a room's own map. tests/test_fields.js checks these layouts. */
 (function () {
   'use strict';
 
-  // Maui Paintball, Olowalu: speedball field. Comment = callout name · id in the app's model (· what was moved).
   var MAUI = {
-    name: 'Maui speedball · video estimate, not measured', width: 100, length: 130,
+    format: 'truesize', name: 'Maui speedball · true-size lens map', width: 112, length: 176,
     pieces: [
-      { type: 'can',     x: 19.2,  y: 60.5, rot: 0 },                               // CAN 1 · E401 · 1 ft toward the 50
-      { type: 'brick',   x: -0.4,  y: 56.6, rot: 0, label: 'HOME' },                // HOME · E406
-      { type: 'temple',  x: -1.1,  y: 48.5, rot: 0 },                               // TEMPLE 1 · E407
-      { type: 'dorito',  x: 33,    y: 47.7, rot: 0 },                               // D1 · E402
-      { type: 'dorito',  x: 38.1,  y: 41.5, rot: 0 },                               // D2 · E403
-      { type: 'can',     x: -13.9, y: 41.2, rot: 0 },                               // CAN 2 · E408
-      { type: 'can',     x: -30.4, y: 39.5, rot: 0 },                               // CAN 3 · E431
-      { type: 'can',     x: 6.7,   y: 36.8, rot: 0 },                               // CAN 4 · E409
-      { type: 'dorito',  x: 41,    y: 34.3, rot: 0 },                               // D3 · E404
-      { type: 'cake',    x: -4.5,  y: 33.8, rot: 0 },                               // CAKE 1 · E410
-      { type: 'temple',  x: 28.5,  y: 28.6, rot: 0 },                               // TEMPLE 2 · E412 (far end of beam SB1)
-      { type: 'cake',    x: 37.7,  y: 24.1, rot: 0 },                               // CAKE 2 · E414
-      { type: 'can',     x: -16.1, y: 23.3, rot: 0 },                               // CAN 5 · E426
-      { type: 'snake',   x: 27.9,  y: 20.7, rot: 86, label: 'BEAM 1' },             // BEAM 1 · E4B1 (SB1), 10 ft of it
-      { type: 'cake',    x: 42.5,  y: 20.2, rot: 0 },                               // CAKE 3 · E405
-      { type: 'snake',   x: -41.7, y: 20,   rot: 90 },                              // S1 · E4B2 (ZB-A)
-      { type: 'cake',    x: 10.4,  y: 19.9, rot: 0 },                               // CAKE 4 · E417
-      { type: 'cake',    x: -2.2,  y: 18.2, rot: 0 },                               // CAKE 5 · E418 · 2.5 ft toward the snake side
-      { type: 'brick',   x: 3.4,   y: 17.2, rot: 0 },                               // BRICK 1 · E411
-      { type: 'can',     x: -12.9, y: 17,   rot: 0 },                               // CAN 6 · E427
-      { type: 'can',     x: 30.8,  y: 16.6, rot: 0 },                               // CAN 7 · E416
-      { type: 'cake',    x: 39.1,  y: 16.5, rot: 0 },                               // CAKE 6 · E415
-      { type: 'brick',   x: -5.5,  y: 10.9, rot: 0 },                               // BRICK 2 · E419
-      { type: 'snake',   x: 27.1,  y: 10.7, rot: 86, label: 'BEAM 2' },             // BEAM 2 · E4B1 (SB1), 10 ft of it
-      { type: 'snake',   x: -41.7, y: 10,   rot: 90 },                              // S2 · E4B2 (ZB-A)
-      { type: 'brick',   x: -46.5, y: 8.3,  rot: 90, label: 'WING' },               // WING · E438 + E439 · 1.5 ft outward
-      { type: 'dorito',  x: 40.8,  y: 3.8,  rot: 0 },                               // D4 · E422
-      { type: 'temple',  x: -47.4, y: 0,    rot: 0, mid: true, label: 'CUBE' },     // CUBE · E437 · onto the 50, 1 ft outward
-      { type: 'snake',   x: -41.3, y: 0,    rot: 90, mid: true },                   // S50 · E4B3 (ZB-B)
-      { type: 'brick',   x: -38.6, y: 0,    rot: 90, mid: true, label: 'WING 50' }, // WING 50 · E440 · onto the 50, 0.8 ft inward
-      { type: 'can',     x: -14,   y: 0,    rot: 0, mid: true },                    // CAN 8 · E436 · onto the 50
-      { type: 'cake',    x: 2.7,   y: 0,    rot: 0, mid: true, label: 'CENTER' },   // CENTER · E428 · onto the 50
-      { type: 'temple',  x: 26.3,  y: 0,    rot: 0, mid: true }                     // TEMPLE 3 · E413 · onto the 50 (near end of SB1)
+      {id: 'tallPinkR', kind: 'box', app: 'brick', x: 0, y: 77.5, rot: 0, L: 6, W: 3, diam: 0, h: 2.8},   // HOME
+      {id: 'edgeL_twin', kind: 'tower', app: 'maya', x: -37.5, y: 65, rot: 90, L: 4.8, W: 4.8, diam: 0, h: 5.2},   // S1
+      {id: 'canFarR', kind: 'cyl', app: 'can', x: 25, y: 65, rot: 0, L: 3.4, W: 3.4, diam: 3.4, h: 5},   // D1
+      {id: 'lowBlockR', kind: 'tower', app: 'maya', x: 0, y: 62.5, rot: 90, L: 4.6, W: 4.6, diam: 0, h: 5},   // MAYA 1
+      {id: 'doritoR4', kind: 'dorito', app: 'dorito', x: 40, y: 60, rot: 0, L: 6, W: 5.2, diam: 0, h: 5},   // D2
+      {id: 'blockR2', kind: 'tower', app: 'maya', x: -17.5, y: 57.5, rot: 90, L: 4.6, W: 4.6, diam: 0, h: 5},   // MAYA 2
+      {id: 'doritoR3', kind: 'dorito', app: 'dorito', x: 45, y: 47.5, rot: 0, L: 6, W: 5.2, diam: 0, h: 5},   // D3
+      {id: 'snkR3', kind: 'tube', app: 'snake', x: -40, y: 41.25, rot: 0.1, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,47.5], p2: [-40,35]},
+      {id: 'bagSnR', kind: 'tower', app: 'maya', x: -44.86, y: 35, rot: 90, L: 3.8, W: 3.4, diam: 0, h: 2.8},   // S2
+      {id: 'pinkCubeR', kind: 'box', app: 'temple', x: -7.5, y: 35, rot: 90, L: 3.9, W: 3.9, diam: 0, h: 4.3},   // TEMPLE
+      {id: 'canR', kind: 'cyl', app: 'can', x: 12.5, y: 35, rot: 0, L: 3.7, W: 3.7, diam: 3.7, h: 4},   // CAN
+      {id: 'doritoR2', kind: 'dorito', app: 'dorito', x: 47.5, y: 32.5, rot: 0, L: 6, W: 5.2, diam: 0, h: 5},   // D4
+      {id: 'snkR2', kind: 'tube', app: 'snake', x: -40, y: 30, rot: 1.1, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,35], p2: [-40,25]},
+      {id: 'barTombR', kind: 'tower', app: 'maya', x: 30, y: 27.5, rot: 0, L: 4, W: 4, diam: 0, h: 5.9},   // D5
+      {id: 'tombBackR', kind: 'node', app: 'temple', x: -46.44, y: 25, rot: 0, L: 7.5, W: 4.5, diam: 0, h: 3.4},   // S3
+      {id: 'snkR1', kind: 'tube', app: 'snake', x: -40, y: 20, rot: -1.5, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,25], p2: [-40,15]},
+      {id: 'doritoR1', kind: 'dorito', app: 'dorito', x: 47.5, y: 20, rot: 0, L: 6, W: 5.2, diam: 0, h: 5},   // D6
+      {id: 'bigBlockR', kind: 'box', app: 'gbrick', x: 0, y: 17.5, rot: 0, L: 8.5, W: 5.4, diam: 0, h: 3.4},   // BIG BRICK
+      {id: 'canSnR', kind: 'cyl', app: 'can', x: -27.5, y: 15, rot: 0, L: 3.4, W: 3.4, diam: 3.4, h: 4.4},   // S4
+      {id: 'barTube4', kind: 'tube', app: 'snake', x: 32.5, y: 15, rot: -0.5, L: 4, W: 4, diam: 2.1, h: 2.1, p1: [32.5,20], p2: [32.5,10]},
+      {id: 'snkNodeR', kind: 'node', app: 'temple', x: -45.81, y: 13.06, rot: 15, L: 7, W: 4.5, diam: 0, h: 4.1},   // S5
+      {id: 'snkArmR', kind: 'tube', app: 'snake', x: -35, y: 10, rot: 50.8, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,15], p2: [-30,5]},
+      {id: 'barCubeR', kind: 'box', app: 'brick', x: 36.72, y: 7.5, rot: 0, L: 4, W: 3.5, diam: 0, h: 3.5},   // D7
+      {id: 'barTube3', kind: 'tube', app: 'snake', x: 32.5, y: 5, rot: 1.6, L: 4, W: 4, diam: 2.1, h: 2.1, p1: [32.5,10], p2: [32.5,0]},
+      {id: 'pinkBig50', kind: 'box', app: 'temple', x: -50.56, y: 0, rot: 180, L: 7, W: 6.5, diam: 0, h: 4.9},   // S50
+      {id: 'snk50', kind: 'tube', app: 'snake', x: -30, y: 0, rot: -0.6, L: 4, W: 4, diam: 3.4, h: 3.4, p1: [-30,-5], p2: [-30,5]},
+      {id: 'canSn50', kind: 'cyl', app: 'can', x: -20, y: 0, rot: 0, L: 3.4, W: 3.4, diam: 3.4, h: 4.5},   // CAN 50 S
+      {id: 'cubeMid50', kind: 'box', app: 'temple', x: -7.5, y: 0, rot: 180, L: 6.5, W: 6, diam: 0, h: 4.7},   // TEMPLE 50
+      {id: 'smallCube50', kind: 'box', app: 'temple', x: 2.5, y: 0, rot: 180, L: 3.8, W: 3.3, diam: 0, h: 3.8},   // CENTER
+      {id: 'cube50', kind: 'cyl', app: 'can', x: 15, y: 0, rot: 0, L: 3.4, W: 3.4, diam: 3.4, h: 4.5},   // CAN 50
+      {id: 'can50', kind: 'cyl', app: 'can', x: 25, y: 0, rot: 0, L: 3.5, W: 3.5, diam: 3.5, h: 3.9},   // CAN 50 D
+      {id: 'top50', kind: 'box', app: 'temple', x: 47.5, y: 0, rot: 90, L: 5.5, W: 5.5, diam: 0, h: 4.2},   // D50
+      {id: 'barTube2', kind: 'tube', app: 'snake', x: 32.5, y: -5, rot: -2.2, L: 4, W: 4, diam: 2.1, h: 2.1, p1: [32.5,-10], p2: [32.5,0]},
+      {id: 'barCubeL', kind: 'box', app: 'brick', x: 36.72, y: -7.5, rot: 180, L: 4, W: 3.5, diam: 0, h: 3.5},   // their D7
+      {id: 'snkArmL', kind: 'tube', app: 'snake', x: -35, y: -10, rot: -48, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,-15], p2: [-30,-5]},
+      {id: 'snkNodeL', kind: 'node', app: 'temple', x: -45.81, y: -13.06, rot: 165, L: 7, W: 4.5, diam: 0, h: 4.1},   // their S5
+      {id: 'canSnL', kind: 'cyl', app: 'can', x: -27.5, y: -15, rot: 0, L: 3.4, W: 3.4, diam: 3.4, h: 4.4},   // their S4
+      {id: 'barTube1', kind: 'tube', app: 'snake', x: 32.5, y: -15, rot: 3.7, L: 4, W: 4, diam: 2.1, h: 2.1, p1: [32.5,-20], p2: [32.5,-10]},
+      {id: 'bigBlockL', kind: 'box', app: 'gbrick', x: 0, y: -17.5, rot: 180, L: 8.5, W: 5.4, diam: 0, h: 3.4},   // their BIG BRICK
+      {id: 'snkL3', kind: 'tube', app: 'snake', x: -40, y: -20, rot: 0.5, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,-25], p2: [-40,-15]},
+      {id: 'doritoL1', kind: 'dorito', app: 'dorito', x: 47.5, y: -20, rot: 180, L: 6, W: 5.2, diam: 0, h: 5},   // their D6
+      {id: 'tombBackL', kind: 'node', app: 'temple', x: -46.44, y: -25, rot: 180, L: 7.5, W: 4.5, diam: 0, h: 3.4},   // their S3
+      {id: 'barTombL', kind: 'tower', app: 'maya', x: 30, y: -27.5, rot: 180, L: 4, W: 4, diam: 0, h: 5.9},   // their D5
+      {id: 'snkL2', kind: 'tube', app: 'snake', x: -40, y: -30, rot: 0.4, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,-35], p2: [-40,-25]},
+      {id: 'doritoL2', kind: 'dorito', app: 'dorito', x: 47.5, y: -32.5, rot: 180, L: 6, W: 5.2, diam: 0, h: 5},   // their D4
+      {id: 'bagSnL', kind: 'tower', app: 'maya', x: -44.86, y: -35, rot: 90, L: 3.8, W: 3.4, diam: 0, h: 2.8},   // their S2
+      {id: 'pinkCubeL', kind: 'box', app: 'temple', x: -7.5, y: -35, rot: 90, L: 3.9, W: 3.9, diam: 0, h: 4.3},   // their TEMPLE
+      {id: 'canL', kind: 'cyl', app: 'can', x: 12.5, y: -35, rot: 0, L: 3.7, W: 3.7, diam: 3.7, h: 4},   // their CAN
+      {id: 'snkL1', kind: 'tube', app: 'snake', x: -40, y: -41.25, rot: 1, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-40,-47.5], p2: [-40,-35]},
+      {id: 'doritoL3', kind: 'dorito', app: 'dorito', x: 45, y: -47.5, rot: 180, L: 6, W: 5.2, diam: 0, h: 5},   // their D3
+      {id: 'blockL2', kind: 'tower', app: 'maya', x: -17.5, y: -57.5, rot: 90, L: 4.6, W: 4.6, diam: 0, h: 5},   // their MAYA 2
+      {id: 'doritoL4', kind: 'dorito', app: 'dorito', x: 40, y: -60, rot: 180, L: 6, W: 5.2, diam: 0, h: 5},   // their D2
+      {id: 'lowBlockL', kind: 'tower', app: 'maya', x: 0, y: -62.5, rot: 90, L: 4.6, W: 4.6, diam: 0, h: 5},   // their MAYA 1
+      {id: 'edgeL', kind: 'tower', app: 'maya', x: -37.5, y: -65, rot: 90, L: 4.8, W: 4.8, diam: 0, h: 5.2},   // their S1
+      {id: 'lyingCanL', kind: 'cyl', app: 'can', x: 25, y: -65, rot: 0, L: 3.4, W: 3.4, diam: 3.4, h: 5},   // their D1
+      {id: 'tallPinkL', kind: 'box', app: 'brick', x: 0, y: -77.5, rot: 180, L: 6, W: 3, diam: 0, h: 2.8}   // their HOME
     ]
   };
 
-  // Sunol Paintball: turf speedball field, from the drone frame Blaze sent. Comment = callout name · what it is in the frame.
   var SUNOL = {
-    name: 'Sunol speedball · drone photo, not measured', width: 120, length: 151,
+    format: 'truesize', name: 'Sunol speedball · true-size lens map', width: 120, length: 190,
     pieces: [
-      { type: 'brick',   x: -37.5, y: 57.7, rot: 8, label: 'SC' },                   // SC · brick across the end of the snake · moved 0.2 ft toward our base
-      { type: 'snake',   x: -39.5, y: 51,   rot: 90 },                               // S1 · snake beam 1
-      { type: 'dorito',  x: -44,   y: 43.9, rot: -17, label: 'KNUCKLE 1' },          // KNUCKLE 1 · low three-sided block on the outside of the snake · moved 2 ft outward and 0.6 ft toward the 50
-      { type: 'snake',   x: -39.5, y: 39,   rot: 90 },                               // S2 · snake beam 2
-      { type: 'brick',   x: -42.5, y: 32,   rot: 3, label: 'KNUCKLE 2' },            // KNUCKLE 2 · brick across the snake, sticking out toward the net
-      { type: 'snake',   x: -39.5, y: 25.5, rot: 90 },                               // S3 · snake beam 3
-      { type: 'tree',    x: -42.5, y: 20.5, rot: 0, label: 'KNUCKLE 3' },            // KNUCKLE 3 · tall box about 3.7 ft square on the outside of the snake (catalog has no small box: the 3.3 ft round Tree is the nearest size)
-      { type: 'snake',   x: -39.5, y: 15.5, rot: 90 },                               // S4 · snake beam 4
-      { type: 'tree',    x: -42.5, y: 7,    rot: 0, label: 'KNUCKLE 4' },            // KNUCKLE 4 · tall box about 3.7 ft square on the outside of the snake, the last cover before the 50
-      { type: 'snake',   x: -39.5, y: 5,    rot: 90 },                               // S50 · snake beam 5, ends on the 50
-      { type: 'temple',  x: -20.5, y: 63,   rot: 0, label: 'TOWER' },                // TOWER · tall temple (about 7.5 ft high)
-      { type: 'temple',  x: 0,     y: 63.5, rot: 0, label: 'HOME' },                 // HOME · temple 12 ft in front of the start brick
-      { type: 'can',     x: 20,    y: 64,   rot: 0, label: 'BACK CAN' },             // BACK CAN · can
-      { type: 'brick',   x: -7,    y: 46,   rot: -1 },                               // BRICK · two-tone brick, long side across the field
-      { type: 'temple',  x: -28,   y: 34.5, rot: 0, label: 'TEMPLE' },               // TEMPLE · temple
-      { type: 'can',     x: 21,    y: 26.5, rot: 0 },                                // CAN · auto name CAN
-      { type: 'mdorito', x: 35.5,  y: 60,   rot: -43 },                              // D1 · medium dorito
-      { type: 'dorito',  x: 45.5,  y: 46.5, rot: 35 },                               // D2 · small dorito
-      { type: 'mdorito', x: 34,    y: 34,   rot: 55 },                               // D3 · medium dorito
-      { type: 'temple',  x: 42,    y: 25,   rot: 0, label: 'BOX' },                  // BOX · upright box about 5 x 3 ft and 6.5 ft tall
-      { type: 'mdorito', x: 44.5,  y: 6.5,  rot: 43 },                               // D4 · medium dorito next to the 50
-      { type: 'gbrick',  x: 10.4,  y: 0,    rot: 0, mid: true, label: 'CENTER D' },  // CENTER D · big brick on the 50, dorito side of the centre · moved 0.4 ft outward
-      { type: 'gbrick',  x: -11.8, y: 0,    rot: 0, mid: true, label: 'CENTER S' },  // CENTER S · big brick on the 50, snake side of the centre · moved 0.3 ft outward
-      { type: 'temple',  x: 0,     y: 13.9, rot: 0, label: 'CENTER' },               // CENTER · temple at the point of the centre diamond that faces each base · moved 0.4 ft toward our base
-      { type: 'snake',   x: 3.5,   y: 6.5,  rot: -58, label: 'BEAM D' },             // BEAM D · beam of the centre diamond, dorito side
-      { type: 'snake',   x: -4,    y: 6,    rot: 54, label: 'BEAM S' },              // BEAM S · beam of the centre diamond, snake side
-      { type: 'tree',    x: 0.5,   y: 0,    rot: 0, mid: true, label: 'MID CAN' },   // MID CAN · small can in the middle of the diamond
-      { type: 'tree',    x: -29,   y: 0,    rot: 0, mid: true, label: '50 CAN' },    // 50 CAN · small can on the 50, 10 ft inside the snake
-      { type: 'tree',    x: 30,    y: 9.5,  rot: 0, label: 'MINI CAN' }              // MINI CAN · small can by the dorito-side 50; ours stands 14 ft from the 50, theirs 5 ft
+      {id: 'towerR1', kind: 'tower', app: 'temple', x: 0, y: 82.5, rot: 135, L: 3.82, W: 6.48, diam: 0, h: 4.03},   // HOME
+      {id: 'towerR4', kind: 'tower', app: 'temple', x: -22.5, y: 70, rot: 105, L: 6.23, W: 7.26, diam: 0, h: 6.11},   // S1
+      {id: 'towerR2', kind: 'tower', app: 'temple', x: 0, y: 70, rot: 15, L: 3.3, W: 5.69, diam: 0, h: 5.81},   // TEMPLE 1
+      {id: 'canR1', kind: 'cyl', app: 'can', x: 22.5, y: 70, rot: 0, L: 4, W: 4, diam: 4.36, h: 6.34},   // D1
+      {id: 'snkCap9', kind: 'tower', app: 'temple', x: -45, y: 67.93, rot: 90, L: 4, W: 4, diam: 0, h: 6.17},   // S2
+      {id: 'coneR4', kind: 'pyr', app: 'mdorito', x: 37.5, y: 65, rot: 120, L: 7.79, W: 7.79, diam: 0, h: 9.63},   // D2
+      {id: 'snkTube8', kind: 'tube', app: 'snake', x: -45, y: 55, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,62.5], p2: [-45,47.5]},
+      {id: 'coneR3', kind: 'pyr', app: 'mdorito', x: 50, y: 52.5, rot: 120, L: 5.4, W: 5.4, diam: 0, h: 5.94},   // D3
+      {id: 'snkCap8', kind: 'tower', app: 'cake', x: -49.48, y: 50, rot: 90, L: 4.2, W: 3, diam: 0, h: 3.23},   // S3
+      {id: 'towerR3', kind: 'tower', app: 'temple', x: -7.5, y: 50, rot: 120, L: 3.29, W: 4.24, diam: 0, h: 6.11},   // TEMPLE 2
+      {id: 'snkTube7', kind: 'tube', app: 'snake', x: -45, y: 41.25, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,47.5], p2: [-45,35]},
+      {id: 'towerR5', kind: 'tower', app: 'temple', x: -32.5, y: 37.5, rot: 30, L: 2.31, W: 5.15, diam: 0, h: 5.86},   // S4
+      {id: 'coneR2', kind: 'pyr', app: 'mdorito', x: 35, y: 37.5, rot: 120, L: 6.23, W: 6.23, diam: 0, h: 8.8},   // D4
+      {id: 'snkCap7', kind: 'tower', app: 'temple', x: -50.43, y: 35, rot: 90, L: 4.2, W: 3, diam: 0, h: 7.6},   // S5
+      {id: 'canR2', kind: 'cyl', app: 'can', x: 22.5, y: 30, rot: 0, L: 4, W: 4, diam: 4.57, h: 6.49},   // D5
+      {id: 'snkTube6', kind: 'tube', app: 'snake', x: -45, y: 28.75, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,35], p2: [-45,22.5]},
+      {id: 'blockTopR', kind: 'box', app: 'temple', x: 45, y: 27.5, rot: 150, L: 3.87, W: 6, diam: 0, h: 7.52},   // D6
+      {id: 'snkCap6', kind: 'tower', app: 'cake', x: -49.67, y: 22.5, rot: 90, L: 4.2, W: 3, diam: 0, h: 7.02},   // S6
+      {id: 'starR', kind: 'tower', app: 'temple', x: 0, y: 20, rot: 105, L: 4.43, W: 3.17, diam: 0, h: 8.82},   // TEMPLE 3
+      {id: 'snkTube5', kind: 'tube', app: 'snake', x: -45, y: 15, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,22.5], p2: [-45,7.5]},
+      {id: 'canTopR', kind: 'cyl', app: 'can', x: 32.5, y: 10, rot: 0, L: 4, W: 4, diam: 3.32, h: 5.29},   // D7
+      {id: 'snkCap5', kind: 'tower', app: 'cake', x: -49.67, y: 7.5, rot: 90, L: 4.2, W: 3, diam: 0, h: 6.95},   // S7
+      {id: 'armBR', kind: 'tube', app: 'brick', x: -3.75, y: 7.5, rot: 24, L: 4, W: 4, diam: 2, h: 2, p1: [-5,2.5], p2: [-2.5,12.5]},
+      {id: 'armTR', kind: 'tube', app: 'brick', x: 3.75, y: 7.5, rot: -31.3, L: 4, W: 4, diam: 2, h: 2, p1: [5,2.5], p2: [2.5,12.5]},
+      {id: 'coneR1', kind: 'pyr', app: 'mdorito', x: 47.5, y: 7.5, rot: 135, L: 5.45, W: 5.45, diam: 0, h: 8.84},   // D8
+      {id: 'snkTube4', kind: 'tube', app: 'snake', x: -45, y: 0, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,-7.5], p2: [-45,7.5]},
+      {id: 'can50', kind: 'cyl', app: 'can', x: -32.5, y: 0, rot: 0, L: 4, W: 4, diam: 3.5, h: 5.09},   // S50
+      {id: 'starHub', kind: 'box', app: 'temple', x: -15, y: 0, rot: 90, L: 5.77, W: 9.6, diam: 0, h: 5.22},   // TEMPLE 50 S
+      {id: 'starMid', kind: 'cyl', app: 'can', x: 0, y: 0, rot: 0, L: 4, W: 4, diam: 2.88, h: 4.42},   // CENTER
+      {id: 'starTop', kind: 'box', app: 'temple', x: 15, y: 0, rot: 90, L: 5.77, W: 9.6, diam: 0, h: 5.22},   // TEMPLE 50 D
+      {id: 'snkCap4', kind: 'tower', app: 'cake', x: -49.67, y: -7.5, rot: 90, L: 4.2, W: 3, diam: 0, h: 6.95},   // their S7
+      {id: 'armBL', kind: 'tube', app: 'brick', x: -3.75, y: -7.5, rot: -30.7, L: 4, W: 4, diam: 2, h: 2, p1: [-5,-2.5], p2: [-2.5,-12.5]},
+      {id: 'armTL', kind: 'tube', app: 'brick', x: 3.75, y: -7.5, rot: 19, L: 4, W: 4, diam: 2, h: 2, p1: [5,-2.5], p2: [2.5,-12.5]},
+      {id: 'coneL1', kind: 'pyr', app: 'mdorito', x: 47.5, y: -7.5, rot: 45, L: 5.45, W: 5.45, diam: 0, h: 8.84},   // their D8
+      {id: 'canTopL', kind: 'cyl', app: 'can', x: 32.5, y: -10, rot: 0, L: 4, W: 4, diam: 3.32, h: 5.29},   // their D7
+      {id: 'snkTube3', kind: 'tube', app: 'snake', x: -45, y: -15, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,-22.5], p2: [-45,-7.5]},
+      {id: 'starL', kind: 'tower', app: 'temple', x: 0, y: -20, rot: 75, L: 4.43, W: 3.17, diam: 0, h: 8.82},   // their TEMPLE 3
+      {id: 'snkCap3', kind: 'tower', app: 'cake', x: -49.67, y: -22.5, rot: 90, L: 4.2, W: 3, diam: 0, h: 7.02},   // their S6
+      {id: 'blockTopL', kind: 'box', app: 'temple', x: 45, y: -27.5, rot: 30, L: 3.87, W: 6, diam: 0, h: 7.52},   // their D6
+      {id: 'snkTube2', kind: 'tube', app: 'snake', x: -45, y: -28.75, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,-35], p2: [-45,-22.5]},
+      {id: 'canL2', kind: 'cyl', app: 'can', x: 22.5, y: -30, rot: 0, L: 4, W: 4, diam: 4.57, h: 6.49},   // their D5
+      {id: 'snkCap2', kind: 'tower', app: 'temple', x: -50.43, y: -35, rot: 90, L: 4.2, W: 3, diam: 0, h: 7.6},   // their S5
+      {id: 'towerL5', kind: 'tower', app: 'temple', x: -32.5, y: -37.5, rot: 150, L: 2.31, W: 5.15, diam: 0, h: 5.86},   // their S4
+      {id: 'coneL2', kind: 'pyr', app: 'mdorito', x: 35, y: -37.5, rot: 60, L: 6.23, W: 6.23, diam: 0, h: 8.8},   // their D4
+      {id: 'snkTube1', kind: 'tube', app: 'snake', x: -45, y: -41.25, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,-47.5], p2: [-45,-35]},
+      {id: 'snkCap1', kind: 'tower', app: 'cake', x: -49.48, y: -50, rot: 90, L: 4.2, W: 3, diam: 0, h: 3.23},   // their S3
+      {id: 'towerL3', kind: 'tower', app: 'temple', x: -7.5, y: -50, rot: 60, L: 3.29, W: 4.24, diam: 0, h: 6.11},   // their TEMPLE 2
+      {id: 'coneL3', kind: 'pyr', app: 'mdorito', x: 50, y: -52.5, rot: 60, L: 5.4, W: 5.4, diam: 0, h: 5.94},   // their D3
+      {id: 'snkTube0', kind: 'tube', app: 'snake', x: -45, y: -55, rot: 0, L: 4, W: 4, diam: 2.3, h: 2.3, p1: [-45,-62.5], p2: [-45,-47.5]},
+      {id: 'coneL4', kind: 'pyr', app: 'mdorito', x: 37.5, y: -65, rot: 60, L: 7.79, W: 7.79, diam: 0, h: 9.63},   // their D2
+      {id: 'snkCap0', kind: 'tower', app: 'temple', x: -45, y: -67.93, rot: 90, L: 4, W: 4, diam: 0, h: 6.17},   // their S2
+      {id: 'towerL4', kind: 'tower', app: 'temple', x: -22.5, y: -70, rot: 75, L: 6.23, W: 7.26, diam: 0, h: 6.11},   // their S1
+      {id: 'towerL2', kind: 'tower', app: 'temple', x: 0, y: -70, rot: 165, L: 3.3, W: 5.69, diam: 0, h: 5.81},   // their TEMPLE 1
+      {id: 'canL1', kind: 'cyl', app: 'can', x: 22.5, y: -70, rot: 0, L: 4, W: 4, diam: 4.36, h: 6.34},   // their D1
+      {id: 'towerL1', kind: 'tower', app: 'temple', x: 0, y: -82.5, rot: 45, L: 3.82, W: 6.48, diam: 0, h: 4.03}   // their HOME
     ]
   };
 
@@ -99,15 +142,13 @@
     list: ['maui', 'sunol'],
     maui: {
       id: 'maui', name: 'MAUI', title: 'Maui Paintball · Olowalu speedball field',
-      layout: MAUI, mapped: false,
-      note: 'Rough map from an Oct 2026 video, never measured: check every bunker on site.',
-      lensNote: 'MAP NOT MEASURED'
+      layout: MAUI, mapped: false, lensNote: 'PHOTO MAP NOT MEASURED',
+      note: 'Lens map traced from photos and video (Dec 17), not measured on site.'
     },
     sunol: {
       id: 'sunol', name: 'SUNOL', title: 'Sunol Paintball · turf speedball field',
-      layout: SUNOL, mapped: false,
-      note: 'Traced from your drone video frame, never measured: check the bunkers on site.',
-      lensNote: 'MAP NOT MEASURED'
+      layout: SUNOL, mapped: false, lensNote: 'PHOTO MAP NOT MEASURED',
+      note: 'Lens map traced from your drone video (Dec 17), not measured on site.'
     }
   };
 

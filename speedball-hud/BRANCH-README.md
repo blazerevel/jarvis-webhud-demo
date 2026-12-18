@@ -1,26 +1,30 @@
-# Speedball HUD v0.5 (candidate, unreviewed)
+# Speedball HUD v0.6 (candidate, unreviewed)
 
-This branch holds the v0.5 web HUD in the `speedball-hud/` folder. **Do not merge it**: it is a candidate for review
-by Blaze's Grok reviewer. The files at the top of the repository are the earlier static demo and are unchanged.
-It builds on the `speedball-hud-v0.4` branch.
+A separate copy of v0.5 (branch `speedball-hud-v0.5`, commit `caf9c95`) with the lens map Blaze approved on 17 Dec
+built in. **Do not merge**: it is a candidate for review by Blaze's Grok reviewer. v0.5 is untouched. Nothing has
+been pushed or published.
 
 ## What is new
 
-Small UAV-style marks (red enemies, cyan teammates, a step smaller when doubled up), ghosts for enemies last known 10
-to 30 s ago (never counted as live), a faint sight cone from your arrow, a rising tone when an enemy gets an open lane
-on you, a map that dims when nothing changes, and doubled-up callouts ("two on D2"). Details:
-`speedball-hud/docs/REVIEW-BRIEF-v0.5.md`. Results: `speedball-hud/docs/TEST-RESULTS-v0.5.md`.
+The true-size Maui and Sunol maps filling the lens, side strips (score; clock, YOU + bunker, HEARD + last callout),
+his marker in a ring behind his bunker, green teammates and red enemies just behind their bunkers, NO LINK only when
+the link drops, and callout names the way players call them. Details: `docs/REVIEW-BRIEF-v0.6.md`. Results:
+`docs/TEST-RESULTS-v0.6.md`. Picture: `docs/v0.6-lens.png`.
+
+18 Dec update (0.6.1): GPS magnet (opt-in `?gps=1`), camera pings and glances (`/pings`, `/glance`), true-size field
+editor with old-format protection, overlap fixes, v0.6 lens tests. See section 4 of the review brief.
 
 ## Run it
 
 ```
-cd speedball-hud
-node server.js            # PORT=3000 by default; open http://localhost:3000/
+node server.js            # PORT=3000 by default
 ```
 
-`/hud?auto=demo` runs the lens on a demo point (5 v 5, doubled-up bunkers, ghosts after 10 s).
+Open `http://localhost:3000/hud?auto=demo&room=maui` (or `room=sunol`) for the demo point on the new map, or `/hud`
+and pick MAUI / SUNOL with `/spotter?room=maui` in a second tab to drive it.
 
 ## Status
 
 Tested on a computer only. **Nothing has run on the glasses, a phone, a real microphone or a real field yet.** Both
-field maps are traced from photos and video and have never been measured.
+maps are traced from photos and video and have never been measured on site. GPS does not move his marker yet (he is
+placed at the bunker he names).

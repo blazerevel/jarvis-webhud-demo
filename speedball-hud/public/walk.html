@@ -585,7 +585,7 @@ h2{font-size:21px;font-weight:900}
   $('shTurn').addEventListener('click', function () { var id = S.sel; closeSheet(); changed(W.turn(S.walk, id)); });
   $('shDel').addEventListener('click', function () { var id = S.sel; closeSheet(); if (changed(W.removeBunker(S.walk, id))) toast('Deleted. Undo brings it back.'); });
   function post(layout, done) {                            // exactly what the editor does when it saves
-    fetch('layout?room=' + S.room, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: layout }) })
+    fetch('layout?room=' + S.room, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layout: layout, replace: true }) })     // replace: asked first (confirm); v0.6 server refuses an old-format map over a true-size one without it
       .then(function (r) { if (!r.ok) throw new Error(r.status); try { localStorage.setItem(layoutKey(), JSON.stringify(layout)); localStorage.removeItem(layoutKey() + '.draft'); } catch (_) {} done(); })
       .catch(function () { toast('Save failed. Check your connection, then save again.', 6000); });
   }

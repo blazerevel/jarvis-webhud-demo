@@ -1,18 +1,29 @@
-"""Speedball HUD v0.5: checks of the lens rules, of the "never show old as live" rules, of the hands-free flow
-   and of the voice path.
+"""Speedball HUD: checks of the lens rules, of the "never show old as live" rules, of the hands-free flow and of the voice
+   path.
+
+   *** v0.6 (18 Dec 2026): NOT RUN. Playwright is not installed on the machine that built v0.6, so nothing in this file
+   *** that needs a browser has been run against v0.6. Updated for the v0.6 lens so it tests the right things once it
+   *** can run: the new section "v06" checks the v0.6 lens in Chromium with the same rule set as tests/test_lens_v06.js
+   *** (tests/lens_harness/v06rules.js, recorder.js, checklib.js, loaded into the page); the code checks ("static")
+   *** were rewritten for v0.6 and run without a browser (python3 tests/test_lens_rules.py static works here); the
+   *** sections in V05_LENS below check the v0.5 lens design (white bunkers on #6E9DAA, cyan teammates, red diamonds,
+   *** the sight cone, the white chevron / amber ring marker, LIVE / NO SPOTTER / NO SIGNAL, the bottom row, the
+   *** v0.5 field box) and are left out of a default run; name one to run it anyway (it will fail where v0.6 differs).
 
    python3 tests/test_lens_rules.py [section ...]
-   sections: static start hands demo ring picker fonts phone bar caps marks called facing skew fuzz errorscreen
-             spotter signal restart spotterpage compass voice mic fields modules anim perf flip lead late hidden review
-             look shot you row layout   (v0.5: the design review's items, each measured on the drawn lens)
+   sections: static v06 start hands demo ring picker phone bar caps facing skew fuzz errorscreen compass voice mic
+             modules anim perf flip lead hidden review
+             (v0.5 lens design, not run by default: fonts marks called signal restart spotter spotterpage fields late
+              look shot you row layout crowd v05)
 
    Starts its own team server on a test port (HUD_TEST_PORT, default 3124). Needs Node 18+, Python 3 and Playwright.
    HUD_PAGE=/some.html and HUD_FILE=path check another copy of the page (used by planted_bugs.py).
    The three v0.4 modules are replaced by the stand-ins in tests/doubles, so every check means the same whatever
-   the real callouts.js, voice.js and fields.js say; the "modules" section also runs the repo's own modules."""
+   the real callouts.js, voice.js and fields.js say; the "modules" and "v06" sections also run the repo's own modules."""
 import asyncio, json, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from playwright.async_api import async_playwright
+try: from playwright.async_api import async_playwright
+except ImportError: async_playwright = None          # no Playwright: only the code checks ("static") can run
 from hudlib import *
 
 PAGE = os.environ.get('HUD_PAGE', '/hud')
@@ -21,8 +32,33 @@ SRV = Server()
 ALL = ['static', 'start', 'hands', 'demo', 'ring', 'picker', 'fonts', 'phone', 'bar', 'caps', 'marks', 'called', 'facing', 'skew', 'fuzz',
        'errorscreen', 'spotter', 'signal', 'restart', 'spotterpage', 'compass', 'voice', 'mic', 'fields', 'modules', 'anim', 'perf',
        'flip', 'lead', 'late', 'hidden', 'review', 'look', 'shot', 'you', 'row', 'layout', 'crowd', 'v05']
-want = [a for a in sys.argv[1:] if not a.startswith('-')] or ALL
+ALL.insert(1, 'v06')
+# Sections that check the v0.5 lens design. v0.6 replaced it (SPEC.md of the Dec 17 export; docs/REVIEW-BRIEF-v0.6.md):
+# they are left out of a default run, and say so; the v06 section checks the v0.6 lens instead.
+V05_LENS = {
+    'fonts': 'every word 20 px or larger: v0.6 draws HEARD, its age and the 50 at 13 px and strip words down to 14 px',
+    'marks': 'v0.5 enemy marks 20-32 px red diamonds and SNAKE / DORITO side counts; v0.6: small red dots and rings, no side words',
+    'called': 'v0.5 called marks (broken diamonds) and the bottom row; v0.6: HEARD in the right strip',
+    'signal': 'v0.5 NO SIGNAL screen with no map; v0.6 keeps the map and his marker and shows a red NO LINK in the right strip',
+    'restart': 'v0.5 NO SPOTTER status; v0.6 never shows NO SPOTTER (he plays with randoms)',
+    'spotter': 'v0.5 NO SPOTTER / LIVE status; v0.6 shows neither',
+    'spotterpage': 'v0.5 LIVE / NO SPOTTER status around the spotter page',
+    'fields': 'v0.5 stand-in field box and MAP NOT MEASURED on the lens (dropped in v0.6)',
+    'late': 'v0.5 NO SIGNAL · LINK TOO SLOW; v0.6 shows NO LINK with TOO SLOW under it',
+    'look': 'v0.5 item 1: the map all #6E9DAA, red diamonds, cyan team',
+    'shot': 'v0.5 item 2: the danger line on the bottom row, cover path and label (SHOW_COVER is off in v0.6)',
+    'you': 'v0.5 item 3: white arrow 34 x 29 / amber dashed ring; v0.6: green arrow, white edge, thin white ring',
+    'row': 'v0.5 item 4: the bottom row and its status corner; v0.6 has no bottom row',
+    'layout': 'v0.5 item 5: the 345 x 432 field box, ENEMY / SNAKE / DORITO words; v0.6: true-size map 40..560 with side strips',
+    'crowd': 'v0.5 crowd layout of diamonds, age tags and side words',
+    'v05': 'v0.5 ghosts as dotted diamonds, stack step 0.8, sight cone, quiet-map dimming (QUIET_MS is out of reach in v0.6)',
+}
+ALL = [a for a in ALL if a not in V05_LENS] + list(V05_LENS)
+named = [a for a in sys.argv[1:] if not a.startswith('-')]
+want = named or [a for a in ALL if a not in V05_LENS]
 results = []
+if not named: results.extend('SKIP  %s: checks the v0.5 lens design (%s); run it by name to see where v0.6 differs' % (k, v) for k, v in V05_LENS.items())
+results.extend('NOTE  %s: v0.5 lens design, expected to fail where v0.6 differs: %s' % (k, V05_LENS[k]) for k in named if k in V05_LENS)
 def check(name, ok, detail=''):
     results.append(('PASS' if ok else 'FAIL') + '  ' + name + ('  ' + str(detail)[:230] if detail != '' else ''))
 def url(room=None, ring=False, extra=None):
@@ -73,7 +109,7 @@ SWEEP = """(a) => {
   const cv = document.getElementById('hud'), c2 = cv.getContext('2d'), MH = """ + MARKHITS + """;
   const out = { paints: 0, marginLit: 0, minSize: 99, maxBig: 0, maxLit: 0, outside: [], overlaps: [], markHits: [], maxE: 0, maxM: 0, hidden: 0, msgs: {}, sizes: {}, errs: 0, me: {}, views: {} };
   const hit = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
-  const fixedRoles = ['count', 'time', 'status', 'you', 'msg', 'hint', 'rim', 'nosignal'];
+  const fixedRoles = ['count', 'time', 'status', 'you', 'msg', 'hint', 'rim', 'nosignal', 'heard'];
   for (const k of a.ks) for (const h of a.headings) {
     if (a.pre) (0, eval)(a.pre);
     const d = __hud.paintAt({ demoAt: k, heading: h, anim: !!a.anim });
@@ -105,7 +141,7 @@ SWEEP = """(a) => {
 }"""
 def rules(tag, o, big=20):
     check(tag + ': nothing lit in the 40 px margin (%d paints)' % o['paints'], o['marginLit'] == 0 and o['errs'] == 0, '' if o['marginLit'] == 0 and o['errs'] == 0 else (o['marginLit'], o['errs']))
-    check(tag + ': every word 20 px or larger', o['minSize'] >= 20, 'sizes ' + str(o['sizes']))
+    check(tag + ': every word 13 px or larger (v0.6: HEARD, its age and the 50 are 13 px; strip words shrink to 14 px, never less)', o['minSize'] >= MIN_WORD, 'sizes ' + str(o['sizes']))
     check(tag + ': words inside the margin', not o['outside'], o['outside'] or '')
     check(tag + ': no word on top of another', not o['overlaps'], o['overlaps'] or '')
     check(tag + ': no filled areas (largest solid block %d px, limit %d; %.1f%% of the lens lit)' % (o['maxBig'], big, o['maxLit'] * 100), o['maxBig'] <= big and o['maxLit'] < 0.12)
@@ -119,7 +155,8 @@ ONE = """() => { const h = __hud(), d = h.dbg, cv = document.getElementById('hud
     if (x < 40 || x >= 560 || y < 40 || y >= 560) margin++; const v = (x && y) ? 1 + Math.min(sq[n - 1], sq[n - 600], sq[n - 601]) : 1; sq[n] = v; if (v > big) big = v; }
   const out = d.words.filter(w => w.box[0] < 40 || w.box[1] < 40 || w.box[2] > 560 || w.box[3] > 560).map(w => w.t);
   return { margin, big, min: Math.min(99, ...d.words.map(w => w.size)), out, e: d.enemies.length, m: d.mates.length, err: d.error || null, n: h.paintErrors }; }"""
-def one_ok(o): return o['margin'] == 0 and o['big'] <= 20 and o['min'] >= 20 and not o['out'] and o['e'] <= 5 and o['m'] <= 4 and not o['err']
+MIN_WORD = 13                      # v0.6 (v0.5: 20)
+def one_ok(o): return o['margin'] == 0 and o['big'] <= 20 and o['min'] >= MIN_WORD and not o['out'] and o['e'] <= 5 and o['m'] <= 4 and not o['err']
 
 QUIET = "__hud.quiet()"            # Jarvis has finished speaking and his echo window is closed (the microphone is listened to again)
 def server_stop(): SRV.stop()
@@ -245,6 +282,133 @@ OVERLAPS = """(d) => { const bad = [], W = d.words.filter(w => w.t && w.box), hi
   }
   return bad; }"""
 
+# ---- v0.6: the lens rules of the true-size map, checked in a real browser with the same rule set as
+# tests/test_lens_v06.js (tests/lens_harness: recorder.js notes every draw call, checklib.js the overlaps, v06rules.js
+# the rules). The three files are loaded into the page before the HUD; every 2d canvas is wrapped by the recorder.
+HARNESS = os.path.join(ROOT, 'tests', 'lens_harness')
+V06HOOK = """;(function () { window.__rec = LensRecorder(); var g0 = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function () { var g = g0.apply(this, arguments); if (g && arguments[0] === '2d' && !g.__rec) window.__rec.wrap(this, g); return g; };
+  window.__v06 = function (d, a) {
+    var R = [], ck = function (n, ok, det) { R.push([n, !!ok, det === undefined || det === '' ? '' : String(det).slice(0, 300)]); };
+    var V = LensV06(LensCheck), cv = document.getElementById('hud'), f = window.__rec.frame(cv), o = Object.assign({}, a.o || {});
+    if (!o.fieldName && o.room && window.FIELDS && FIELDS[o.room]) o.fieldName = FIELDS[o.room].name;
+    var S = V.snap({ d: d, f: f, img: cv.getContext('2d').getImageData(0, 0, 600, 600).data, lay: f.layerCanvas ? f.layerCanvas.getContext('2d').getImageData(0, 0, 600, 600).data : null,
+      F: FIELD, tag: a.tag, prev: window.__v06prev });
+    if (d.bunkers) window.__v06prev = { d: { bunkers: d.bunkers } };
+    V.rules(S, o, ck);
+    var boxes = (S.shapes || []).filter(function (x) { return x.ops.length; }).map(function (x) { return LensCheck.bboxOf([].concat.apply([], x.ops.map(function (op) { return op.subs; }))); });
+    return { r: R, boxes: boxes, shot: d.shot || null };
+  };
+})();"""
+def v06_init():
+    return '\n'.join(open(os.path.join(HARNESS, f), encoding='utf-8').read() for f in ('recorder.js', 'checklib.js', 'v06rules.js')) + V06HOOK
+# A live game on the loaded field: teammates and enemies on named bunkers, seen now for ten minutes; a.raw adds two taps
+# with no bunker name (they snap to the nearest bunker); a.shot: who is shooting at him.
+LIVE06 = """(a) => { const t = __hud.now(), S = FIELD.SPOTS, at = (n) => { const s = S.filter(q => q.name === n)[0]; return s ? { x: s.x, y: s.y, spot: s.name } : null; };
+  const P = (l, team) => l.map(e => Object.assign({ id: e[0], team: team, seenAt: t + 600000 }, at(e[1]))).filter(p => p.spot);
+  return { alive: { us: 5, them: 5 }, point: { startedAt: t - 20000, lengthSec: 180 }, me: at(a.me || 'D2'),
+    players: P(a.us || [], 'us').concat(P(a.them || [], 'them')).concat(a.raw ? [{ id: 'e6', team: 'them', x: 10, y: -20, seenAt: t + 600000 }, { id: 't5', team: 'us', x: -20, y: 30, seenAt: t + 600000 }] : []),
+    shot: a.shot ? { id: a.shot, at: t } : null }; }"""
+# His marker on every bunker of his half: just behind (below) it, centred, touching nothing.
+SCAN06 = """() => { const C = LensCheck, F = FIELD, cv = document.getElementById('hud'), bad = []; let n = 0;
+  const mine = F.SPOTS.filter(s => !/^their\\b/i.test(s.name) && s.bi >= 0 && s.y >= 0);
+  for (const s of mine) {
+    const d = __hud.paintAt({ state: { alive: { us: 5, them: 5 }, point: { startedAt: __hud.now() - 20000, lengthSec: 180 }, me: { x: s.x, y: s.y, spot: s.name }, players: [] } });
+    const f = window.__rec.frame(cv), sh = C.bunkerShapes(d, f);
+    if (!d.meAt || !sh || !sh[s.bi] || !sh[s.bi].ops.length) { bad.push(s.name + ': not drawn'); continue; }
+    n++; const mx = d.meAt[0], my = d.meAt[1], gap = my - C.ME_R - sh[s.bi].box[3];
+    if (!(Math.abs(mx - d.bunkers[s.bi].x) <= 1.5 && gap >= -0.5 && gap <= 12)) bad.push(s.name + ': gap ' + gap.toFixed(1) + ' dx ' + (mx - d.bunkers[s.bi].x).toFixed(1));
+    const on = sh.filter(x => x.ops.length && C.inkD(x, mx, my) < C.ME_R).map(x => x.n || 'tube'); if (on.length) bad.push(s.name + ': marker on ' + on.join(','));
+  }
+  return { n: n, total: mine.length, bad: bad }; }"""
+def mirrored_lr(A, B):
+    """The bunker boxes of his side right are those of his side left mirrored left to right (within 1.5 px)."""
+    return [a for a in A if not any(abs(b[0] - (600 - a[2])) <= 1.5 and abs(b[2] - (600 - a[0])) <= 1.5 and abs(b[1] - a[1]) <= 1.5 and abs(b[3] - a[3]) <= 1.5 for b in B)]
+
+
+# ---- the code itself (v0.6): checked on the page's source, no browser needed ----
+def static_checks(src):
+    scale = re.search(r"var TYPE = \{([^}]*)\}", src)
+    sizes = sorted(int(x) for x in re.findall(r":\s*(\d+)", scale.group(1))) if scale else []
+    check('code: the type scale has no size under 20', bool(sizes) and min(sizes) >= 20, sizes)
+    # v0.6: strip words are sized from the strip (FLD.fs is 20 or 24; fsz is FLD.fs): every size written as a number or
+    # as FLD.fs / fsz minus at most 7 is 13 px or more, and the strip shrinks a word to 14 px at the least
+    calls = js_calls(src, 'txt')
+    def size_ok(a):
+        a = a.strip()
+        if a.startswith('TYPE.') or a in ('size', 'sz', 'fsz', 'FLD.fs'): return True
+        if re.fullmatch(r'\d+', a): return int(a) >= MIN_WORD
+        m = re.fullmatch(r'(?:FLD\.fs|fsz) *([+-]) *(\d+)', a)
+        if m: return m.group(1) == '+' or 20 - int(m.group(2)) >= MIN_WORD
+        m = re.fullmatch(r"row\.size === TYPE\.danger \? (\d+) : (\d+)", a)
+        return bool(m) and min(int(m.group(1)), int(m.group(2))) >= MIN_WORD
+    bad = [c for c in calls if len(c) < 4 or not size_ok(c[3])]
+    check('code (v0.6): every word is drawn at 13 px or more (%d places)' % len(calls), len(calls) >= 12 and not bad, bad[:2] or '')
+    st = re.search(r"function stripText\((.*?)\n  \}", src, re.S)
+    check('code (v0.6): a strip word too wide for the strip shrinks to 14 px at the least, never smaller', bool(st) and 'while (sz > 14 &&' in st.group(1), st and st.group(1)[:200])
+    fonts = re.findall(r"\.font = ([^;]+);", src)
+    check('code: every font is set through fontOf, always bold (700)', bool(fonts) and all(f.startswith('fontOf(') for f in fonts) and "(FS[size] = '700 ' + size + 'px ' + FONT)" in src, fonts)
+    lm = re.search(r"function drawLensMap\(gg\) \{(.*?)\n  \}\n", src, re.S)
+    lmb = lm.group(1) if lm else ''
+    check('code (v0.6): text reaches the canvas in four places only (words, the clock digits, and in the field picture the faint 50 and the field name)',
+          len(re.findall(r"\.fillText\(", src)) == 4 and lmb.count('fillText(') == 2 and "fillText('50'" in lmb, len(re.findall(r"\.fillText\(", src)))
+    chev = [l.strip() for l in src.split('\n') if 'chevron(' in l and 'function chevron' not in l]
+    dm = [l.strip() for l in src.split('\n') if re.search(r'(?<![\w.])drawMe\(', l) and 'function drawMe' not in l]
+    check('code (v0.6): the ring view\'s arrow is the only chevron; on the full field his marker is drawMe (green arrow, white edge, thin white ring), also with the link down',
+          len(chev) == 1 and 'C.me' in chev[0] and len(dm) == 2, (chev, dm))
+    me = re.search(r"function drawMe\(x, y, deg\) \{(.*?)\n  \}", src, re.S)
+    meb = me.group(1) if me else ''
+    check('code (v0.6): his marker: a thin white ring (2 px, 14 out), a green arrow (TH.team) with a white edge',
+          'g.arc(0, 0, 14, 0, TAU); g.lineWidth = 2;' in meb and 'g.fillStyle = TH.team; g.fill();' in meb and "g.strokeStyle = '#FFFFFF'" in meb, meb[:200])
+    glow = [m.start() for m in re.finditer(r"shadowBlur = [1-9]|filter = 'blur", src)]
+    check('code (v0.6): no gradient and no facing field; the soft glow is under the bunkers only (in the field picture)',
+          all(x not in src for x in ('createRadialGradient', 'createLinearGradient', 'p.h')) and bool(glow) and lm and all(lm.start() <= g_ <= lm.end() for g_ in glow), glow)
+    ptr = re.findall(r"(\w+)\.addEventListener\('(pointer\w+|touch\w+|lostpointercapture)'", src)
+    check('code: no touch or pointer gesture is wired to the lens: the only pointer handlers are on the phone\'s HOLD TO TALK button (no touch handlers at all)',
+          bool(ptr) and all(o == 'talk' and not e.startswith('touch') for o, e in ptr) and 'touchstart' not in src and 'touchend' not in src and "var talk = $('talk');" in src, ptr)
+    keys = sorted(set(re.findall(r"'(shud\.[\w.]*)'", src)))
+    check('code: nothing is saved but the compass sign, the last field, the side of each field and the last map of each room (no saved view)', keys == ['shud.field', 'shud.layout.', 'shud.side.', 'shud.sign'], keys)
+    sp_ = re.search(r"function safePaint\(t, wall\) \{(.*?)\n  \}\n", src, re.S)
+    win = re.search(r"function windowed\(draw\) \{(.*?)\n  \}\n", src, re.S)
+    draws = re.findall(r"(?<!function )(?<![\w.])paint\(([^)]*)\)", src)
+    check('code: every picture (the map, NO LINK, HUD ERROR) is drawn through the 520 x 520 window inside the margin; the one call that only settles the picture (a key, no ink) draws nothing',
+          bool(sp_ and win) and 'ctx.rect(40, 40, 520, 520); ctx.clip();' in win.group(1) and sp_.group(1).count('windowed(') == 2 and 'windowed(function () { return paint(t, wall, false); })' in sp_.group(1)
+          and len(re.findall(r"\bsafePaint\(", src)) >= 3 and sorted(draws) == ['lastT, lastWall, false', 't, wall, false', 't, wall, true']
+          and src.count('windowed(function () { return paint(') == 2 and 'try { return paint(t, wall, true); }' in src, draws)
+    lit_ = sorted(set(x for x in re.findall(r"'([A-Z][A-Z0-9 ·:/?!-]{2,})'", src) if x not in ('POST',)))
+    def words_(t): return len([w for w in re.sub(r'\bTHEIR BASE\b', 'X', t.replace('·', ' ')).split() if w])
+    long_ = [x for x in lit_ if words_(x) > 3]
+    check('code: every lens message the page writes is three words or fewer (a bunker name is one word, "·" is none), the status included: one problem at a time', not long_ and len(lit_) >= 30 and 'NO MIC · NO SPOTTER' not in src, long_ or len(lit_))
+    i_tag, i_mark = src.rfind('drawTag(MK[i])'), src.find('drawMark(MK[i])')
+    i_me = [src.find('chevron(PX, PY - 2, 0, 18, C.me, C.team)'), src.find('drawMe(mx, my, noCompass ? 0 : headQ)')]
+    i_ring = src.find('ctx.lineWidth = W_BOLD * 2; ctx.strokeStyle = \'#000\'; ctx.stroke();')
+    after = src[i_mark:src.find('ctx.restore(); fSize = 0; fLs = -1;', i_mark)] if i_mark > 0 else ''
+    check('code: nothing is drawn over a player mark but a more important mark: the shooter\'s ring, the age tags (with their black boxes) and his own marker come first, then the marks',
+          0 < i_ring < i_tag < i_mark and all(0 < i < i_mark for i in i_me) and src.count('drawMark(MK[i])') == 3 and not re.search(r"fill\(|fillRect|stroke\(|txt\(|drawTag|chevron|drawMe", after.split('drawMark(MK[i]);')[-1]), (i_ring, i_tag, i_mark, i_me))
+    def rgbs(t):
+        m = re.fullmatch(r"rgb\((\d+), ?(\d+), ?(\d+)\)", t) or None
+        if m: return [int(v) for v in m.groups()]
+        m = re.fullmatch(r"#([0-9A-Fa-f]{6})", t)
+        return [int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4)] if m else None
+    th = re.search(r"var TH = \{(.*?)\};", src, re.S); pal = re.search(r"var C = \{(.*?)\};", src, re.S)
+    TH = {k: rgbs(v) for k, v in re.findall(r"(\w+): '([^']+)'", th.group(1))} if th else {}
+    CC = {k: rgbs(v) for k, v in re.findall(r"(\w+): '([^']+)'", pal.group(1))} if pal else {}
+    blue = lambda c: bool(c) and c[2] > c[0] + 30 and c[2] >= c[1] - 5 and not min(c) > 200
+    green = lambda c: bool(c) and c[1] > 170 and c[0] < 160 and c[1] > c[2] + 40
+    red = lambda c: bool(c) and c[0] > 190 and c[1] < 140 and c[2] < 140
+    check('code (v0.6 palette): bunkers blue in three steps, brighter for taller (b1 < b2 < b3), none white; the map lines blue; his team green, the enemy red, in the map and the words',
+          all(blue(TH.get(k)) for k in ('b1', 'b2', 'b3', 'line')) and sum(TH['b1']) < sum(TH['b2']) < sum(TH['b3']) and green(TH.get('team')) and red(TH.get('enemy'))
+          and green(CC.get('team')) and red(CC.get('enemy')) and not any(k in CC and blue(CC[k]) and CC[k][0] < 70 and CC[k][2] > 200 for k in ('team', 'teamText')), (TH, CC))
+    bc = re.search(r"function bColor\(h\) \{(.*?)\}", src)
+    check('code (v0.6): a bunker\'s colour and line come from its height (bColor: TH.b1 / b2 / b3; 3 px under 6 ft, 4 px from 6 ft)',
+          bool(bc) and 'TH.b1' in bc.group(1) and 'TH.b3' in bc.group(1) and 'w = q.h < 6 ? 3 : 4; col = bColor(q.h);' in src, bc and bc.group(1))
+    check('code (v0.6): no LIVE word, no sight cone, no cyan: LIVE is never drawn, cone() is never called, D.cone is null',
+          not re.search(r"txt\('LIVE'", src) and not re.search(r"(?<![\w.])cone\((?!x, y, angDeg)", src.replace('function cone(', '')) and 'D.cone = null;' in src)
+    check('code (item 9): nothing eases, fades or cross-fades any more, and nothing is redrawn on a timer: the lens is drawn when the key of what it shows changes',
+          all(x not in src for x in ('EASE_IN_MS', 'FADE_MS', 'ROW_OUT_MS', 'ROW_IN_MS', 'IDLE_PAINT_MS', 'easeIn(', 'fadeOf(')) and 'k = dirty || errRun ? null : planKey(t, wall);' in src and 'if (k === null || k !== paintedKey) {' in src)
+    check('code: the "no compass" check of a Start is cancelled by the next Start and by Back', src.count('clearTimeout(compassTimer)') >= 2 and 'compassTimer = setTimeout(' in src)
+
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME)
@@ -260,47 +424,60 @@ async def main():
             return pg
 
         # ------------------------------------------------------------------ the code itself
-        if 'static' in want:
-            scale = re.search(r"var TYPE = \{([^}]*)\}", src)
-            sizes = sorted(int(x) for x in re.findall(r":\s*(\d+)", scale.group(1))) if scale else []
-            check('code: the type scale has no size under 20', bool(sizes) and min(sizes) >= 20, sizes)
-            calls = js_calls(src, 'txt')
-            bad = [c for c in calls if len(c) < 4 or not c[3].strip().startswith('TYPE.')]
-            check('code: every word is drawn in a size from the type scale (%d places)' % len(calls), len(calls) >= 12 and not bad, bad[:2] or '')
-            fonts = re.findall(r"\.font = ([^;]+);", src)
-            check('code: one place sets the font, always bold (700)', fonts == ['fontOf(size)'] and "(FS[size] = '700 ' + size + 'px ' + FONT)" in src, fonts)
-            check('code: text reaches the canvas in two places only (words, and the clock digits)', len(re.findall(r"\.fillText\(", src)) == 2, len(re.findall(r"\.fillText\(", src)))
-            chev = [l.strip() for l in src.split('\n') if 'chevron(' in l and 'function chevron' not in l]
-            check('code: the only arrow on the lens is your own marker (the ring view\'s, and the full field\'s when a compass reads)', len(chev) == 2 and all('C.me' in c for c in chev), chev)
-            check('code: no gradient, no glow, no facing field', all(x not in src for x in ('createRadialGradient', 'createLinearGradient', 'shadowBlur', 'p.h')))
-            ptr = re.findall(r"(\w+)\.addEventListener\('(pointer\w+|touch\w+|lostpointercapture)'", src)
-            check('code: no touch or pointer gesture is wired to the lens: the only pointer handlers are on the phone\'s HOLD TO TALK button (no touch handlers at all)',
-                  bool(ptr) and all(o == 'talk' and not e.startswith('touch') for o, e in ptr) and 'touchstart' not in src and 'touchend' not in src and "var talk = $('talk');" in src, ptr)
-            keys = sorted(set(re.findall(r"'(shud\.[\w.]*)'", src)))
-            check('code: nothing is saved but the compass sign, the last field, the side of each field and the last map of each room (no saved view)', keys == ['shud.field', 'shud.layout.', 'shud.side.', 'shud.sign'], keys)
-            sp_ = re.search(r"function safePaint\(t, wall\) \{(.*?)\n  \}\n", src, re.S)
-            win = re.search(r"function windowed\(draw\) \{(.*?)\n  \}\n", src, re.S)
-            draws = re.findall(r"(?<!function )(?<![\w.])paint\(([^)]*)\)", src)
-            check('code: every picture (the map, NO SIGNAL, HUD ERROR) is drawn through the 520 x 520 window inside the margin; the one call that only settles the picture (a key, no ink) draws nothing',
-                  bool(sp_ and win) and 'ctx.rect(40, 40, 520, 520); ctx.clip();' in win.group(1) and sp_.group(1).count('windowed(') == 2 and 'windowed(function () { return paint(t, wall, false); })' in sp_.group(1)
-                  and len(re.findall(r"\bsafePaint\(", src)) >= 3 and sorted(draws) == ['lastT, lastWall, false', 't, wall, false', 't, wall, true']
-                  and src.count('windowed(function () { return paint(') == 2 and 'try { return paint(t, wall, true); }' in src, draws)
-            lit_ = sorted(set(x for x in re.findall(r"'([A-Z][A-Z0-9 ·:/?!-]{2,})'", src) if x not in ('POST',)))
-            def words_(t): return len([w for w in re.sub(r'\bTHEIR BASE\b', 'X', t.replace('·', ' ')).split() if w])
-            long_ = [x for x in lit_ if words_(x) > 3]
-            check('code: every lens message the page writes is three words or fewer (a bunker name is one word, "·" is none), the status included: one problem at a time', not long_ and len(lit_) >= 30 and 'NO MIC · NO SPOTTER' not in src, long_ or len(lit_))
-            i_tag, i_mark = src.rfind('drawTag(MK[i])'), src.find('drawMark(MK[i])')
-            i_me = [src.find('chevron(PX, PY - 2, 0, 18, C.me, C.team)'), src.find('chevron(mx, my, headQ, 20, C.me, null, 6)'), src.find("ctx.arc(mx, my, ME_CLEAR, 0, TAU); ctx.fillStyle = '#000'; ctx.fill();")]
-            i_ring = src.find('ctx.lineWidth = W_BOLD * 2; ctx.strokeStyle = \'#000\'; ctx.stroke();')
-            after = src[i_mark:src.find('ctx.restore(); fSize = 0; fLs = -1;', i_mark)] if i_mark > 0 else ''
-            check('code: nothing is drawn over a player mark but a more important mark: the shooter\'s ring, the age tags (with their black boxes) and your own marker come first, then the marks',
-                  0 < i_ring < i_tag < i_mark and all(0 < i < i_mark for i in i_me) and src.count('drawMark(MK[i])') == 3 and not re.search(r"fill\(|fillRect|stroke\(|txt\(|drawTag|chevron", after.split('drawMark(MK[i]);')[-1]), (i_ring, i_tag, i_mark, i_me))
-            pal = re.search(r"var C = \{(.*?)\};", src, re.S).group(1)
-            check('code (item 1): the palette, one meaning each: the whole map #6E9DAA, enemy marks #FF6152 and their words #FF8A7D, team cyan, you white, warnings amber, quiet words #8FB7C2',
-                  all(x in pal for x in ("line: '#6E9DAA'", "bunker: '#6E9DAA'", "enemy: '#FF6152'", "enemyText: '#FF8A7D'", "team: '#00D8FF'", "me: '#FFFFFF'", "warn: '#FFC400'", "label: '#8FB7C2'")), pal)
-            check('code (item 9): nothing eases, fades or cross-fades any more, and nothing is redrawn on a timer: the lens is drawn when the key of what it shows changes',
-                  all(x not in src for x in ('EASE_IN_MS', 'FADE_MS', 'ROW_OUT_MS', 'ROW_IN_MS', 'IDLE_PAINT_MS', 'easeIn(', 'fadeOf(')) and 'k = dirty || errRun ? null : planKey(t, wall);' in src and 'if (k === null || k !== paintedKey) {' in src)
-            check('code: the "no compass" check of a Start is cancelled by the next Start and by Back', src.count('clearTimeout(compassTimer)') >= 2 and 'compassTimer = setTimeout(' in src)
+        if 'static' in want: static_checks(src)
+
+        # ------------------------------------------------------------------ v0.6: the true-size lens map
+        if 'v06' in want:
+            V06 = v06_init()
+            async def v06(pg, tag, o, at=None):
+                r = await pg.evaluate("(a) => window.__v06(__hud.paintAt(a.at), a)", dict(tag=tag, o=o, at=at or {}))
+                for n_, ok_, det_ in r['r']: check('v06 ' + n_, ok_, det_)
+                return r
+            async def page06(u):
+                ctx = await lens_context(b, modules='repo', init=V06)
+                pg = await ctx.new_page(); watch(pg, errors, 'v06 ' + u); await pg.goto(BASE + u)
+                return pg
+            for room in ('maui', 'sunol'):
+                first = {}
+                for right in (False, True):
+                    side = 'right' if right else 'left'; tag = '%s %s' % (room, side)
+                    pg = await page06(url(room, extra='auto=demo'))
+                    await pg.wait_for_function("window.__hud && __hud().screen === 'hud'", timeout=8000)
+                    await pg.evaluate("(r) => __hud.side(r)", right); await pg.wait_for_timeout(300)
+                    check('v06 %s: the side hook puts him at the %s' % (tag, side), (await pg.evaluate("__hud().side")) == side)
+                    for ph in (2000, 11000, 16000, 22000, 29000):
+                        r = await v06(pg, '%s demo@%d' % (tag, ph), dict(room=room, heardNone=True, meSpot='D2'), dict(demoAt=ph))
+                        if ph == 2000: first[right] = r['boxes']
+                    await pg.wait_for_function(QUIET, timeout=12000)
+                    await pg.evaluate("__hud.hear('two snake')"); await pg.wait_for_timeout(3000)
+                    await v06(pg, '%s heard "two snake"' % tag, dict(room=room, heard=dict(age=3, enemy=True), meSpot='D2'))
+                    await pg.context.close()
+                miss = mirrored_lr(first[False], first[True])
+                check('v06 %s: his side right is his side left mirrored left to right (team still at the bottom)' % room, len(first[False]) == len(first[True]) and not miss, miss[:4] or (len(first[False]), len(first[True])))
+            for room in ('maui', 'sunol'):
+                for right in (False, True):
+                    side = 'right' if right else 'left'; tag = '%s %s' % (room, side)
+                    pg = await page06(url('t6' + room + side)); await start(pg, '#go-' + room); await pg.wait_for_timeout(400)
+                    await pg.evaluate("(r) => __hud.side(r)", right)
+                    us_ = [['t1', 'S1'], ['t2', 'HOME'], ['t3', 'HOME'], ['t4', 'D1']]; them_ = [['e1', 'their S2'], ['e2', 'their HOME'], ['e3', 'their D1'], ['e4', 'their S1'], ['e5', 'their D3']]
+                    spots = dict((k, v) for k, v in us_ + them_)
+                    st = await pg.evaluate(LIVE06, dict(us=us_, them=them_, raw=True))
+                    await v06(pg, '%s live 5v5' % tag, dict(room=room, spots=spots, meSpot='D2'), dict(state=st))
+                    st = await pg.evaluate(LIVE06, dict(us=us_, them=them_, shot='e1'))
+                    for _ in range(20):                                   # the shooter's ring blinks: check it lit
+                        lit_ = await pg.evaluate("(st) => { const d = __hud.paintAt({ state: st }); return !!(d.shot && d.shot.on); }", st)
+                        if lit_: break
+                        await pg.wait_for_timeout(100)
+                    r = await v06(pg, '%s incoming' % tag, dict(room=room, spots=spots, meSpot='D2'))   # the state as set, the ring lit
+                    words = await pg.evaluate("__hud.paintAt({}).words.map(w => w.t).join(' ')")
+                    check('v06 %s incoming: INCOMING shows and the shooter has his ring' % tag, 'INCOMING' in words and bool(r['shot']) and r['shot'].get('on') is True, (words, r['shot']))
+                    sc = await pg.evaluate(SCAN06)
+                    check('v06 %s: his marker sits just behind each of his %d bunkers, touching none' % (tag, sc['total']), sc['n'] == sc['total'] and not sc['bad'], sc['bad'][:8])
+                    await v06(pg, '%s before the link drops' % tag, dict(room=room, meSpot='D2'), dict(state=await pg.evaluate(LIVE06, dict())))
+                    server_stop(); await pg.wait_for_timeout(5500)
+                    await v06(pg, '%s link lost' % tag, dict(room=room, offline=True, meSpot='D2'))
+                    server_start(); await pg.wait_for_timeout(1500)
+                    await pg.context.close()
 
         # ------------------------------------------------------------------ start screen: the only setup
         if 'start' in want:
@@ -2174,20 +2351,29 @@ async def main():
             check('v0.5 quiet map: during a point, nothing new for 5 s dims the field a step; a new mark brings it straight back', (q1, q2, q3) == (False, True, False), (q1, q2, q3))
             await pg.context.close()
 
-        ignore = ('t4sig', 't4keep', 'ERR_CONNECTION_REFUSED', 'ERR_INCOMPLETE_CHUNKED_ENCODING', 'ERR_EMPTY_RESPONSE')
+        ignore = ('t4sig', 't4keep', 't6maui', 't6sunol', 'ERR_CONNECTION_REFUSED', 'ERR_INCOMPLETE_CHUNKED_ENCODING', 'ERR_EMPTY_RESPONSE')
         real = [e for e in errors if 'PAGEERROR' in e or not any(x in e for x in ignore)]
         check('no page errors', not real, real[:3] or '')
         await b.close()
-    print('\n'.join(results))
-    ok = sum(r.startswith('PASS') for r in results)
-    print('TOTAL %d / %d' % (ok, len(results)))
-    return ok == len(results)
+    return summary()
 
+def summary():
+    """Print every line and the TOTAL (PASS and FAIL lines only: SKIP and NOTE lines are not checks)."""
+    print('\n'.join(results))
+    ok, bad = sum(r.startswith('PASS') for r in results), sum(r.startswith('FAIL') for r in results)
+    print('TOTAL %d / %d' % (ok, ok + bad))
+    return bad == 0 and ok > 0
+
+if async_playwright is None:                     # this machine has no Playwright: the code checks only, and say what was not run
+    static_checks(open(HUD, encoding='utf-8').read()) if 'static' in want else None
+    rest_ = [w for w in want if w != 'static']
+    if rest_: results.append('FAIL  not run, Playwright is not installed: ' + ' '.join(rest_))
+    sys.exit(0 if summary() else 1)
 SRV.start()
 try:
     try: passed = asyncio.run(main())
     except Exception as e:                       # a check that cannot go on is a failed check: say what was found up to there
         results.append('FAIL  the checks stopped early: ' + (type(e).__name__ + ': ' + str(e)).replace('\n', ' ')[:200])
-        print('\n'.join(results)); print('TOTAL %d / %d' % (sum(r.startswith('PASS') for r in results), len(results))); passed = False
+        summary(); passed = False
 finally: SRV.stop()
 sys.exit(0 if passed else 1)

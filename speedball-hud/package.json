@@ -1,6 +1,6 @@
 {
   "name": "speedball-hud",
-  "version": "0.5.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Heading-up speedball minimap for Meta Ray-Ban Display glasses, with a sideline spotter page and a tiny team server.",
   "main": "server.js",

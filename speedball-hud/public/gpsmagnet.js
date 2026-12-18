@@ -1,4 +1,4 @@
-/* GPS magnet (v0.6): the phone's or the glasses' GPS moves his marker from bunker to bunker. No DOM, no timers, no
+/* GPS magnet (v0.6, v0.7 additions below): the phone's or the glasses' GPS moves his marker from bunker to bunker. No DOM, no timers, no
    network: every call is given the time. Loads in a browser as window.GPSMAGNET (FIELD and WALKMAP are looked up
    when used, so the script order does not matter) and in Node via require() (pass opt.F and opt.W).
 
@@ -10,7 +10,15 @@
    line gives the centre, the direction and the measured length. Which side is the dorito side follows the HUD's own
    side setting (flip): flip = false means the snake is on his left when he faces their base from his own, so field
    x+ (dorito) is on his right. A constant GPS offset cancels, because the frame is built from places he stood.
-   Units: GPS in degrees, the local plane in metres (walkmap.project), the field in feet as in field.js. */
+   Units: GPS in degrees, the local plane in metres (walkmap.project), the field in feet as in field.js.
+
+   v0.7, because a phone's GPS error is mostly a slow drift (5-15 ft that wanders over minutes), not noise:
+   - re-zero at every point: while he stands still on the base before the horn, the gap between where GPS puts him and
+     the base is learnt and taken off every fix of that point (at most 40 ft; never learnt while he moves).
+   - reach limit: the marker never jumps to a bunker he could not have run to since it last moved (25 ft/s + 15 ft).
+   - after "I'm in X" GPS must favour another bunker twice as clearly for 15 s.
+   - sure: status().sure is false when the fix is weak, the point was not re-zeroed and the fix is not sharp, or he is
+     between two bunkers; the lens then shows the spot with a "?". */
 (function (root) {
   'use strict';
 
@@ -29,7 +37,14 @@
     calHoldMs: 8000,       // hold still this long on each base (walkmap's hold, twice its usual 4 s: done once per field, worth it)
     baseZone: 30,          // ends: on the base marker but standing within 30 ft of THEIR base...
     baseFar: 60,           // ...and at least 60 ft further from ours...
-    swapMs: 2500           // ...for 2.5 s: the teams have switched ends
+    swapMs: 2500,          // ...for 2.5 s: the teams have switched ends
+    zeroMs: 4000, zeroFixes: 5,   // v0.7 re-zero: still on the base this long, with this many fixes, before the gap is learnt
+    zeroStill: 12,         // "still": half the fixes within this many feet of their middle
+    zeroDead: 3,           // feet of gap ignored (soft: a 15 ft gap is taken as 12 ft)
+    zeroPrior: 2,          // the gap counts fully only with many fixes: n / (n + 2) of it is taken
+    zeroMax: 40,           // a gap bigger than this is not taken (he was not on the base, or the calibration is off)
+    reachFtS: 25, reachFt: 15,   // reach limit: a sprint, plus slack
+    claimMs: 15000         // after "I'm in X": GPS needs twice the margin this long
   };
 
   function num(v) { return typeof v === 'number' && isFinite(v); }
@@ -76,7 +91,8 @@
     function Fm() { return opt.F || root.FIELD; }
     function Wm() { return opt.W || root.WALKMAP; }
     var g = { cal: null, flip: !!opt.flip, swapped: false, mag: null, raw: [], win: [], last: null, lastAt: 0, step: null, hold: null,
-      origin: null, stops: {}, far: 0, pos: null, events: [] };
+      origin: null, stops: {}, far: 0, pos: null, events: [],
+      bias: null, zero: null, zeroed: false, movedAt: 0, claimAt: 0, sure: false };
 
     function magnet() {
       if (!g.mag) g.mag = Fm().magnet({ holdMs: c.holdMs, margin: c.margin, side: 'us' });
@@ -105,7 +121,7 @@
       q = Wm().toField(fr, p.e, p.n);
       return { x: q.x, y: b.midY + q.y * b.len / (fr.lenM / FT) };
     }
-    function clearWin() { g.win = []; g.far = 0; }
+    function clearWin() { g.win = []; g.far = 0; g.bias = null; g.zero = null; g.zeroed = false; }
 
     g.toField = toField;
     g.spot = function () { return curSpot(); };
@@ -177,12 +193,15 @@
     };
 
     // ---- the point ----
-    g.reset = function () { clearWin(); return magnet().reset(); };              // start of a point: on the base
+    // start of a point: on the base. The re-zero starts again (the last point's gap is kept as the first guess).
+    g.reset = function (t) { var keep = g.bias; clearWin(); g.bias = keep; g.zero = { pts: [], anchor: null, away: 0 }; g.movedAt = num(t) ? t : 0; g.claimAt = 0; return magnet().reset(); };
     // A callout put him at this spot: the magnet is there now, and GPS has to favour another bunker for a whole hold again.
-    g.override = function (name) {
+    g.override = function (name, t) {
       var s = spotByName(Fm(), name), m = magnet();
       if (!s) return null;
       m.cur = s; m.cand = null; m.since = 0; g.far = 0;
+      if (num(t)) { g.claimAt = t; g.movedAt = t; }
+      if (g.zero && s.name !== 'BASE') g.zero = null;          // he said he left the base: stop learning the gap
       return s;
     };
 
@@ -202,6 +221,34 @@
       if (!(g.last.acc <= c.maxAcc)) return null;                                  // too weak to trust (or no ± figure at all): he stays where he is
       p = toField(f.lat, f.lon);
       if (!p) return null;
+      // v0.7 re-zero: on the base at the start of a point, standing still -> learn the gap; then take it off every fix.
+      b = bases(Fm());
+      if (g.zero && b && curSpot().name === 'BASE') {
+        var z = g.zero, mx, my, dev, gap, k;
+        function mid() { mx = median(z.pts.map(function (q) { return q.x; })); my = median(z.pts.map(function (q) { return q.y; }));
+          dev = median(z.pts.map(function (q) { return Math.hypot(q.x - mx, q.y - my); })); }
+        if (!z.anchor) {
+          // not yet standing: wait for three fixes close together (he may still be walking to the base)
+          z.pts.push({ x: p.x, y: p.y, t: f.t }); z.pts = z.pts.filter(function (q) { return f.t - q.t <= 12000; });
+          mid();
+          if (dev > c.zeroStill) z.pts = z.pts.slice(-1);
+          else if (z.pts.length >= 3) z.anchor = { x: mx, y: my };
+        } else if (Math.hypot(p.x - z.anchor.x, p.y - z.anchor.y) > 1.5 * c.zeroStill) {
+          // a fix away from where he stands: one is a wild fix, two in a row mean he has gone. Nothing more is learnt.
+          if (++z.away >= 2) g.zero = null;
+        } else {
+          z.away = 0; z.pts.push({ x: p.x, y: p.y, t: f.t }); z.pts = z.pts.slice(-15);
+          mid(); z.anchor = { x: mx, y: my };
+          if (z.pts.length >= c.zeroFixes && f.t - z.pts[0].t >= c.zeroMs) {
+            // the gap, shrunk toward none while there are few fixes (one wild median must not move the whole point)
+            // and a few feet are left alone (that much is the fixes' own scatter, not a drift)
+            gap = Math.hypot(mx - b.us.x, my - b.us.y);
+            k = z.pts.length / (z.pts.length + c.zeroPrior) * Math.max(0, 1 - c.zeroDead / Math.max(gap, 1e-6));
+            if (gap <= c.zeroMax) { g.bias = { x: (mx - b.us.x) * k, y: (my - b.us.y) * k }; g.zeroed = true; }
+          }
+        }
+      } else if (g.zero && curSpot().name !== 'BASE') g.zero = null;                       // he left the base: the gap is fixed now
+      if (g.bias) p = { x: p.x - g.bias.x, y: p.y - g.bias.y };
       g.win.push({ x: p.x, y: p.y, t: f.t, acc: g.last.acc });
       kept = []; for (i = 0; i < g.win.length; i++) if (f.t - g.win[i].t <= c.winMs) kept.push(g.win[i]);
       g.win = kept.slice(-c.win);
@@ -221,11 +268,19 @@
       // "Clearly": the other bunker must be nearer by the magnet's margin AND by a share of the phone's own ± figure.
       accFt = (num(g.last.acc) ? median(g.win.map(function (q) { return q.acc; })) : 5) / FT;
       mg = Math.max(c.margin, c.marginK * accFt);
+      if (g.claimAt && f.t - g.claimAt < c.claimMs) mg = Math.max(2 * mg, mg + 6);       // he said where he is
       best = Fm().nearestSpot(x, y, null, 'us');
       here = Math.hypot(before.x - x, before.y - y);
       if (best && best.name !== before.name && best.d + mg > here) { x = before.x; y = before.y; }   // not clearly: the magnet's wait starts over
+      else if (best && best.name !== before.name && g.movedAt &&
+          Math.hypot(best.x - before.x, best.y - before.y) > c.reachFtS * (f.t - g.movedAt) / 1000 + c.reachFt) { x = before.x; y = before.y; }   // too far to have run there yet
       s = m.feed(x, y, f.t);
       s = curSpot();
+      if (s.name !== before.name) g.movedAt = f.t;
+      else if (!g.movedAt) g.movedAt = f.t;
+      // sure: a good fix, re-zeroed this point (or sharp, ±5 m or better), and near the bunker he is shown at
+      g.sure = g.last.acc <= c.warnAcc && (g.zeroed || g.last.acc <= 5) && Math.hypot(g.pos.x - s.x, g.pos.y - s.y) <= Math.max(15, mg * 2) &&
+        !(best && best.name !== s.name && best.d + c.margin > Math.hypot(g.pos.x - s.x, g.pos.y - s.y));
       return s.name !== before.name ? s : null;
     };
 
@@ -237,14 +292,15 @@
       else if (acc > c.warnAcc) gps = 'weak';
       else gps = 'good';
       return { gps: gps, acc: num(acc) ? Math.round(acc) : null, ft: num(acc) ? Math.round(acc / FT) : null, calibrated: !!g.cal,
-        step: g.step, swapped: g.swapped, mirror: !!(g.cal && g.cal.mirror), spot: curSpot().name, pos: g.pos };
+        step: g.step, swapped: g.swapped, mirror: !!(g.cal && g.cal.mirror), spot: curSpot().name, pos: g.pos,
+        sure: gps === 'good' && !!g.sure, zeroed: g.zeroed, gapFt: g.bias ? Math.round(Math.hypot(g.bias.x, g.bias.y)) : null };
     };
     g.takeEvents = function () { var e = g.events; g.events = []; return e; };
     if (opt.cal) g.load(opt.cal);
     return g;
   }
 
-  var G = { VERSION: '0.6', CFG: CFG, create: create, calibrate: calibrate, validCal: validCal, bases: bases };
+  var G = { VERSION: '0.7', CFG: CFG, create: create, calibrate: calibrate, validCal: validCal, bases: bases };
   if (typeof module !== 'undefined' && module.exports) module.exports = G;
   if (typeof window !== 'undefined') window.GPSMAGNET = G;
 })(typeof window !== 'undefined' ? window : this);

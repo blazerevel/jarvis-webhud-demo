@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mrbd-web-app-capable" content="yes">
+<!-- Glasses check 2 (v0.7): the questions check.html could not ask. Unlike check.html, this page talks to the server it
+     came from (the HUD server) and nowhere else: line 1 sends what he says there to be turned into text, the HUD's own
+     voice-in path. Every other network route is closed by its own policy. It shares check.html's test code. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob: mediastream:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="data:,">
+<title>Glasses check 2</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#E8F7FA;font-family:Roboto,"Noto Sans",system-ui,sans-serif;font-weight:700}
+main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding:40px;display:flex;flex-direction:column;gap:5px}
+#head{font-size:24px;letter-spacing:.04em;color:#00D8FF;line-height:30px}
+.row{font:inherit;color:inherit;text-align:left;background:#000;border:0;border-left:5px solid #23444D;border-radius:0;margin:0;
+  padding:3px 8px 3px 12px;min-height:52px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;cursor:pointer}
+.row .name{font-size:22px;letter-spacing:.03em;line-height:24px;grid-column:1}
+.row .res{font-size:20px;line-height:22px;color:#8FB7C2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:1}
+.row video{grid-column:2;grid-row:1 / span 2;width:34px;height:46px;object-fit:contain;background:#000}
+.row.run{border-left-color:#FFC400}.row.run .res{color:#FFC400}
+.row.ok{border-left-color:#3EE07A}.row.ok .res{color:#3EE07A}
+.row.bad{border-left-color:#FF5A3C}.row.bad .res{color:#FF5A3C}
+.row:focus,.row:focus-visible{outline:3px solid #00D8FF;outline-offset:-3px}
+#foot{margin-top:auto;font-size:20px;line-height:24px;color:#8FB7C2}
+#foot b{color:#E8F7FA}
+</style>
+</head>
+<body>
+<main>
+  <div id="head">GLASSES CHECK 2 · V0.7 · TAP EACH LINE</div>
+  <button class="row" id="ear" type="button"><span class="name">1 SERVER VOICE IN</span><span class="res">not run</span></button>
+  <button class="row" id="slp" type="button"><span class="name">2 DISPLAY SLEEP</span><span class="res">not run</span></button>
+  <button class="row" id="cmp" type="button"><span class="name">3 COMPASS NORTH</span><span class="res">not run</span></button>
+  <button class="row" id="gps" type="button"><span class="name">4 GPS</span><span class="res">not run</span></button>
+  <button class="row" id="out" type="button"><span class="name">5 HEARS OUTSIDE THE MASK</span><span class="res">not run</span></button>
+  <div id="foot"><span id="key">BAND KEY: <b>none yet</b></span><br>Lines 1 and 5 send what the mic hears to the HUD server only. Line 2: let the lens go dark, then wake it.</div>
+</main>
+<script src="ears.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var ORDER = ['ear', 'slp', 'cmp', 'gps', 'out'];
+  // The longest each test may take before it is given up, in seconds. No test can hang the page.
+  // ?listen=N shortens the long-listen test to N seconds (3 to 60; the tests use it). Normally a full minute.
+  var LISTEN_S = Math.max(3, Math.min(60, Math.round(Number(new URLSearchParams(location.search).get('listen')) || 60)));
+  // ?sleep=N shortens the display-sleep test the same way (10 to 90 s; normally 45).
+  var SLEEP_S = Math.max(10, Math.min(90, Math.round(Number(new URLSearchParams(location.search).get('sleep')) || 45)));
+  // ?rec=N: how long line 5 records (3 to 20 s; normally 6).
+  var REC_S = Math.max(3, Math.min(20, Math.round(Number(new URLSearchParams(location.search).get('rec')) || 6)));
+  var LIMIT = { spk: 16, mic: 20, stt: 20, cam: 20, cmp: 12, gps: 16, lis: LISTEN_S + 15, ear: 30, slp: SLEEP_S + 15, out: REC_S + 20 };
+  var START = { spk: 'SPEAKING…', mic: 'ASKING FOR THE MICROPHONE…', stt: 'STARTING…', cam: 'ASKING FOR THE CAMERA…', cmp: 'READING…', gps: 'ASKING FOR A FIX…', lis: 'STARTING…', ear: 'ASKING FOR THE MICROPHONE…', slp: 'STARTING…', out: 'ASKING FOR THE MICROPHONE…' };
+  // What a refused or missing camera / microphone means, in his words.
+  var MEDIA = { NotAllowedError: 'BLOCKED · NOT ALLOWED', NotFoundError: 'NONE OFFERED TO THIS PAGE', NotReadableError: 'BUSY · IN USE ELSEWHERE',
+                SecurityError: 'BLOCKED · NEEDS HTTPS', AbortError: 'START WAS INTERRUPTED', OverconstrainedError: 'SIZE NOT AVAILABLE' };
+  var R = {}, busy = null, lastKey = null, video = $('v');
+
+  function name(e) { return (e && (e.name || e.error)) || 'Error'; }
+  function pct(x) { return Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'; }
+  function clip(s, n) { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function noop() {}
+  function publish() {
+    window.__check = { rows: R, busy: busy, lastKey: lastKey,
+                       done: ORDER.every(function (k) { return R[k] && (R[k].state === 'ok' || R[k].state === 'bad'); }) };
+  }
+  // A finished line starts with PASS or FAIL in words: the green or red edge alone differs only by hue.
+  function set(id, state, text, extra) {
+    var row = $(id), shown = state === 'ok' ? 'PASS · ' + text : state === 'bad' ? 'FAIL · ' + text : text, out = { state: state, text: text, shown: shown }, k;
+    row.className = 'row ' + state; row.querySelector('.res').textContent = shown;
+    for (k in (extra || {})) { out[k] = extra[k]; }
+    R[id] = out; publish();
+  }
+
+  // Runs one test. Each test gets t.end(state, text, extra) (first call wins), t.note(text), t.alive() and t.onEnd(fn)
+  // for whatever it opened: fn always runs when the test ends, however it ends.
+  var current = null;
+  function run(id) {
+    if (busy) { return; }
+    var over = false, closers = [];
+    var t = {
+      alive: function () { return !over; },
+      note: function (text) { if (!over) { $(id).querySelector('.res').textContent = text; } },
+      onEnd: function (fn) { if (over) { try { fn(); } catch (_) {} } else { closers.push(fn); } },
+      end: function (state, text, extra) {
+        if (over) { return; }
+        over = true; clearTimeout(hard); current = null; busy = null;
+        closers.forEach(function (fn) { try { fn(); } catch (_) {} });
+        set(id, state, text, extra);
+        if (document.activeElement === $(id)) {                 // move on to the next test that has not been run
+          for (var i = 1; i < ORDER.length; i++) {
+            var nx = ORDER[(ORDER.indexOf(id) + i) % ORDER.length];
+            if (!R[nx] || R[nx].state === 'idle') { $(nx).focus(); break; }
+          }
+        }
+      }
+    };
+    busy = id; current = t;
+    set(id, 'run', START[id]);
+    var hard = setTimeout(function () { t.end('bad', 'NO ANSWER IN ' + LIMIT[id] + ' S'); }, LIMIT[id] * 1000);
+    try { TESTS[id](t); } catch (e) { t.end('bad', 'FAILED · ' + name(e)); }
+  }
+
+  function pickVoice(voices) {                                   // an English voice, the device's own first
+    var best = null, score = -1;
+    voices.forEach(function (v) {
+      var lang = String(v.lang || '').toLowerCase().replace('_', '-');
+      if (lang.indexOf('en') !== 0) { return; }
+      var s = (lang === 'en-us' ? 4 : lang === 'en-gb' ? 3 : 2) + (v.localService ? 2 : 0) + (v.default ? 1 : 0);
+      if (s > score) { score = s; best = v; }
+    });
+    return best;
+  }
+
+  function openMedia(t, constraints, what, then) {
+    if (!window.isSecureContext) { return t.end('bad', what + ' BLOCKED · NEEDS HTTPS', { error: 'SecurityError' }); }
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { return t.end('bad', 'NO ' + what + ' API', { error: 'NoGetUserMedia' }); }
+    md.getUserMedia(constraints).then(function (s) {
+      // If the test was already given up, the late stream must still be closed.
+      t.onEnd(function () { s.getTracks().forEach(function (tr) { tr.onended = null; tr.stop(); }); });
+      if (t.alive()) { then(s); }
+    }, function (e) { t.end('bad', what + ' ' + (MEDIA[name(e)] || 'FAILED · ' + name(e)), { error: name(e) }); });
+  }
+
+  var TESTS = {
+    // 1. Can the page talk? Start and end events prove the browser spoke; only his ears prove sound came out.
+    spk: function (t) {
+      var ss = window.speechSynthesis;
+      if (!ss || typeof window.SpeechSynthesisUtterance !== 'function') { return t.end('bad', 'NO VOICE-OUT API', { api: false }); }
+      var voices = []; try { voices = ss.getVoices() || []; } catch (_) {}
+      var v = pickVoice(voices), u = new window.SpeechSynthesisUtterance('Jarvis online. Snake fifty, shooting at you.');
+      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'en-US'; }
+      u.rate = 0.95; u.pitch = 1; u.volume = 1;
+      var t0 = performance.now(), started = false, info = { api: true, voices: voices.length, voice: v ? v.name : null };
+      u.onstart = function () { started = true; info.startMs = Math.round(performance.now() - t0); t.note('SPEAKING… DID YOU HEAR IT?'); };
+      u.onend = function () {
+        if (started) { t.end('ok', 'SPOKE · ' + clip(v ? v.name : 'default voice', 22) + ' · ' + voices.length + ' VOICES', info); }
+        else { t.end('bad', 'ENDED WITHOUT SPEAKING · ' + voices.length + ' VOICES', info); }
+      };
+      u.onerror = function (e) { info.error = e.error || 'error'; t.end('bad', 'VOICE ERROR · ' + String(info.error).toUpperCase(), info); };
+      t.onEnd(function () { u.onstart = u.onend = u.onerror = null; try { ss.cancel(); } catch (_) {} });
+      try { ss.cancel(); ss.speak(u); } catch (e) { return t.end('bad', 'VOICE FAILED · ' + name(e), info); }
+      setTimeout(function () { if (!started) { t.end('bad', 'NOTHING SPOKEN · ' + voices.length + ' VOICES', info); } }, 6000);
+    },
+
+    // 2. Does the page get microphone sound? Measures how loud it is for four seconds.
+    mic: function (t) {
+      openMedia(t, { audio: true, video: false }, 'MIC', function (s) {
+        var AC = window.AudioContext || window.webkitAudioContext, tr = s.getAudioTracks()[0], label = tr ? tr.label : '';
+        if (!AC) { return t.end('ok', 'OPEN · LEVEL NOT MEASURED', { peak: null, label: label }); }
+        var ctx = new AC(), an = ctx.createAnalyser(), buf, peak = 0, t0 = performance.now();
+        an.fftSize = 1024; buf = new Uint8Array(an.fftSize);
+        ctx.createMediaStreamSource(s).connect(an);
+        if (ctx.resume) { var p = ctx.resume(); if (p && p.catch) { p.catch(noop); } }
+        var timer = setInterval(function () {
+          an.getByteTimeDomainData(buf);
+          var m = 0; for (var i = 0; i < buf.length; i++) { var d = Math.abs(buf[i] - 128); if (d > m) { m = d; } }
+          var now = m / 128; if (now > peak) { peak = now; }
+          t.note('TALK NOW · LEVEL ' + pct(now) + ' · PEAK ' + pct(peak));
+          if (performance.now() - t0 >= 4000) {
+            if (peak > 0.02) { t.end('ok', 'HEARS SOUND · PEAK ' + pct(peak), { peak: peak, label: label }); }
+            else { t.end('bad', 'OPEN BUT SILENT · PEAK ' + pct(peak), { peak: peak, label: label }); }
+          }
+        }, 100);
+        t.onEnd(function () { clearInterval(timer); var c = ctx.close && ctx.close(); if (c && c.catch) { c.catch(noop); } });
+      });
+    },
+
+    // 3. Can the browser turn his speech into text? This is what shouted callouts need.
+    stt: function (t) {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (typeof SR !== 'function') { return t.end('bad', 'NO VOICE-IN API', { api: false }); }
+      var rec; try { rec = new SR(); } catch (e) { return t.end('bad', 'VOICE-IN FAILED · ' + name(e), { api: true }); }
+      rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+      var heard = '', started = false, t0 = performance.now(), info = { api: true };
+      function finish() {
+        info.heard = heard; info.started = started;
+        if (heard) { t.end('ok', 'HEARD: ' + clip(heard, 30).toUpperCase(), info); }
+        else if (info.error) { t.end('bad', 'VOICE-IN ERROR · ' + String(info.error).toUpperCase(), info); }
+        else { t.end('bad', started ? 'HEARD NOTHING' : 'DID NOT START', info); }
+      }
+      rec.onstart = function () { started = true; t.note('SAY: SNAKE FIFTY'); };
+      rec.onresult = function (ev) {
+        var s = ''; for (var i = 0; i < ev.results.length; i++) { s += ev.results[i][0].transcript + ' '; }
+        if (s.trim()) { heard = s.trim(); if (info.firstMs == null) { info.firstMs = Math.round(performance.now() - t0); } t.note('HEARD: ' + clip(heard, 30).toUpperCase()); }
+      };
+      rec.onerror = function (ev) { info.error = ev.error || 'error'; if (info.error !== 'no-speech' && info.error !== 'aborted') { finish(); } };
+      rec.onend = function () { finish(); };
+      t.onEnd(function () { rec.onstart = rec.onresult = rec.onerror = rec.onend = null; try { rec.abort(); } catch (_) {} });
+      try { rec.start(); } catch (e) { return t.end('bad', 'VOICE-IN FAILED · ' + name(e), info); }
+      setTimeout(function () { if (t.alive()) { try { rec.stop(); } catch (_) {} setTimeout(function () { if (t.alive()) { finish(); } }, 1500); } }, 8000);
+    },
+
+    // 4. Does the page get camera pictures, at what size and how many a second? (camtest.html is the long version.)
+    cam: function (t) {
+      openMedia(t, { video: { width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, audio: false }, 'CAMERA', function (s) {
+        var frames = 0, first = 0, last = 0, cb = 0, poll = 0, mediaTime = -1;
+        function onFrame(now) { if (!first) { first = now; } last = now; frames++; }
+        function pump() {
+          if (!t.alive()) { return; }
+          if (video.requestVideoFrameCallback) { cb = video.requestVideoFrameCallback(function (now) { onFrame(now); pump(); }); }
+          else { poll = setInterval(function () { if (video.currentTime !== mediaTime) { mediaTime = video.currentTime; onFrame(performance.now()); } }, 16); }
+        }
+        video.srcObject = s; var p = video.play(); if (p && p.catch) { p.catch(noop); }
+        t.note('CAMERA OPEN · COUNTING PICTURES…'); pump();
+        var done = setTimeout(function () {
+          var w = video.videoWidth, h = video.videoHeight, fps = frames > 1 ? (frames - 1) / ((last - first) / 1000) : 0;
+          var info = { width: w, height: h, fps: fps, frames: frames };
+          if (frames > 5 && w > 0) { t.end('ok', 'WORKS · ' + w + ' × ' + h + ' · ' + fps.toFixed(0) + ' FPS', info); }
+          else { t.end('bad', 'OPEN BUT NO PICTURES', info); }
+        }, 4000);
+        t.onEnd(function () {
+          clearTimeout(done); clearInterval(poll);
+          if (cb && video.cancelVideoFrameCallback) { video.cancelVideoFrameCallback(cb); }
+          video.srcObject = null;
+        });
+      });
+    },
+
+    // 5. Does the page learn which way his head points, and does it change as he turns?
+    cmp: function (t) {
+      if (typeof window.DeviceOrientationEvent === 'undefined') { return t.end('bad', 'NO COMPASS API', { api: false }); }
+      var n = 0, lo = Infinity, hi = -Infinity, lastDeg = null, north = false;
+      function on(e) {
+        var deg = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : (typeof e.alpha === 'number' ? (360 - e.alpha) % 360 : null);
+        if (deg === null || !isFinite(deg)) { return; }
+        n++; lastDeg = deg; if (deg < lo) { lo = deg; } if (deg > hi) { hi = deg; }
+        north = north || e.absolute === true || typeof e.webkitCompassHeading === 'number';
+        t.note('TURN YOUR HEAD · ' + Math.round(deg) + '°');
+      }
+      function listen() {
+        window.addEventListener('deviceorientationabsolute', on); window.addEventListener('deviceorientation', on);
+        t.onEnd(function () { window.removeEventListener('deviceorientationabsolute', on); window.removeEventListener('deviceorientation', on); });
+        setTimeout(function () {
+          var info = { api: true, events: n, north: north, moved: n ? hi - lo : 0 };
+          // NORTH: the reading is a true heading. RELATIVE: it only turns with him, from wherever it started, so the HUD
+          // cannot use it to say which way the field faces (v0.7 shows this, the HUD needs to know).
+          if (n > 3) { t.end('ok', 'READS · ' + (north ? 'NORTH' : 'RELATIVE') + ' · ' + (hi - lo >= 3 ? 'TURNED ' + Math.round(hi - lo) + '°' : 'DID NOT TURN'), info); }
+          else { t.end('bad', 'NO READINGS', info); }
+        }, 4000);
+      }
+      var ask = window.DeviceOrientationEvent.requestPermission;
+      if (typeof ask === 'function') {
+        ask.call(window.DeviceOrientationEvent).then(function (r) {
+          if (!t.alive()) { return; }
+          if (r === 'granted') { listen(); } else { t.end('bad', 'COMPASS BLOCKED · NOT ALLOWED', { api: true, error: String(r) }); }
+        }, function (e) { t.end('bad', 'COMPASS BLOCKED · ' + name(e), { api: true, error: name(e) }); });
+      } else { listen(); }
+    },
+
+    // 6. Does the page get a position, and how exact? (Only the accuracy is shown. Walk-the-field mapping needs it.)
+    gps: function (t) {
+      if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) { return t.end('bad', 'NO GPS API', { api: false }); }
+      navigator.geolocation.getCurrentPosition(function (p) {
+        var a = p && p.coords ? p.coords.accuracy : NaN;
+        if (isFinite(a)) { t.end('ok', 'FIX · EXACT TO ' + Math.round(a) + ' M', { api: true, accuracy: a }); }
+        else { t.end('bad', 'FIX WITHOUT ACCURACY', { api: true }); }
+      }, function (e) {
+        var why = ['GPS FAILED', 'GPS BLOCKED · NOT ALLOWED', 'NO FIX AVAILABLE', 'GPS TIMED OUT'][e && e.code] || 'GPS FAILED';
+        t.end('bad', why, { api: true, code: e && e.code });
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    },
+
+    // 7. Hands-free needs the page to keep listening for a whole point with no tap. Browsers stop recognition by
+    //    themselves (silence, a time limit); the HUD starts it again from code. This finds out, over one minute, whether
+    //    this browser lets a page do that, and how much of the minute it was really listening.
+    lis: function (t) {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (typeof SR !== 'function') { return t.end('bad', 'NO VOICE-IN API', { api: false }); }
+      var RUN = LISTEN_S * 1000, t0 = performance.now(), rec = null, onAt = 0, onMs = 0, restarts = 0, heard = 0, blockedAt = 0, err = '';
+      var info = { api: true };
+      function elapsed() { return performance.now() - t0; }
+      function verdict() {
+        if (onAt) { onMs += performance.now() - onAt; onAt = 0; }
+        var share = onMs / Math.max(1, Math.min(elapsed(), RUN));
+        info.restarts = restarts; info.heard = heard; info.listening = share; info.blockedAt = blockedAt; info.error = err;
+        if (blockedAt) { return t.end('bad', 'STOPPED AT ' + Math.round(blockedAt / 1000) + ' S · RESTART BLOCKED', info); }
+        if (share < 0.8) { return t.end('bad', 'LISTENED ' + pct(share) + ' OF THE MINUTE', info); }
+        t.end('ok', 'KEPT LISTENING · ' + restarts + ' RESTARTS · HEARD ' + heard, info);
+      }
+      function begin() {
+        if (!t.alive()) { return; }
+        var r; try { r = new SR(); } catch (e) { blockedAt = elapsed(); err = name(e); return verdict(); }
+        rec = r; r.lang = 'en-US'; r.continuous = true; r.interimResults = false; r.maxAlternatives = 1;
+        r.onstart = function () { if (rec === r) { onAt = performance.now(); } };
+        r.onresult = function (ev) { if (rec !== r) { return; } for (var i = ev.resultIndex || 0; i < ev.results.length; i++) { if (ev.results[i].isFinal) { heard++; } } };
+        r.onerror = function (ev) { if (rec !== r) { return; } err = (ev && ev.error) || 'error'; if (err === 'not-allowed' || err === 'service-not-allowed') { blockedAt = blockedAt || elapsed(); } };
+        r.onend = function () {
+          if (rec !== r) { return; }
+          if (onAt) { onMs += performance.now() - onAt; onAt = 0; }
+          if (blockedAt || !t.alive()) { return verdict(); }
+          if (elapsed() < RUN) { restarts++; begin(); }                       // started again from code: no tap
+        };
+        try { r.start(); } catch (e) { blockedAt = blockedAt || elapsed(); err = name(e); verdict(); }
+      }
+      var tick = setInterval(function () {
+        var s = Math.round(elapsed() / 1000);
+        t.note('LISTENING · ' + s + ' / ' + LISTEN_S + ' S · HEARD ' + heard);
+        if (elapsed() >= RUN) { clearInterval(tick); verdict(); }
+      }, 500);
+      t.onEnd(function () { clearInterval(tick); var r = rec; rec = null; if (r) { r.onstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (_) {} } });
+      begin();
+    },
+
+    // 8. Voice in through the HUD server (v0.7). The glasses' browser may have no speech recogniser of its own, so the
+    //    HUD records with the microphone and the server turns it into text. This is that exact path: say a callout.
+    ear: function (t) {
+      var E = window.EARS;
+      if (!E) { return t.end('bad', 'VOICE CODE DID NOT LOAD', { api: false }); }
+      if (!window.isSecureContext) { return t.end('bad', 'MIC BLOCKED · NEEDS HTTPS', { error: 'SecurityError' }); }
+      var info = { api: true }, t0 = performance.now(), h = null, heard = [];
+      var quiet = setTimeout(function () { t.end('bad', heard.length ? 'HEARD ONLY NOISE' : 'NOTHING HEARD IN 20 S', info); }, 20000);
+      t.onEnd(function () { clearTimeout(quiet); if (h) { h.stop(); } });
+      h = E.start({ base: '', ear: 'check', muted: function () { return false; },
+        onText: function (text, d) {
+          heard.push(text); info.heard = text; info.ms = d && d.ms; info.asrMs = d && d.asrMs;
+          if (/[a-z]{2}/i.test(text)) { t.end('ok', 'HEARD "' + clip(text, 24).toUpperCase() + '" · ' + Math.round(info.ms || 0) + ' MS', info); }
+        },
+        onState: function (s, d) {
+          info.mic = s;                                     // (not .state: that is the row's own PASS/FAIL)
+          if (s === 'on') { t.note('SAY "I\u2019M IN BIG BRICK"'); }
+          else if (s === 'noserver') { t.end('bad', 'SERVER HAS NO SPEECH MODEL', info); }
+          else if (s === 'denied') { t.end('bad', 'MIC BLOCKED · NOT ALLOWED', info); }
+          else if (s === 'none') { t.end('bad', 'NO MIC API', info); }
+          else if (s === 'error') { info.error = d; t.end('bad', 'MIC FAILED · ' + clip(d || 'error', 20).toUpperCase(), info); }
+        } });
+    },
+
+    // 5. Does the server hear someone OUTSIDE the mask? A friend talks from about 2 m while the page records for REC_S
+    //    seconds through the HUD's own voice path (the same cutter and server). Reports the loudest level the microphone
+    //    got and whether the server heard words. PASS = words heard (hear-teammates mode can work); FAIL = it did not.
+    out: function (t) {
+      var E = window.EARS;
+      if (!E) { return t.end('bad', 'VOICE CODE DID NOT LOAD', { api: false }); }
+      if (!window.isSecureContext) { return t.end('bad', 'MIC BLOCKED · NEEDS HTTPS', { error: 'SecurityError' }); }
+      var info = { api: true, recS: REC_S }, h = null, heard = [], peak = -120, lv = [], timer = 0, wait = 0, startAt = 0;
+      function db(x) { return Math.round(x); }
+      function done() {
+        info.peakDb = db(peak); info.floorDb = lv.length ? db(lv.slice().sort(function (a, b) { return a - b; })[lv.length >> 1]) : null; info.heard = heard.join(' / ');
+        var words = heard.filter(function (w) { return /[a-z]{2}/i.test(w); });
+        if (words.length) { t.end('ok', 'HEARD "' + clip(words[0], 18).toUpperCase() + '" · PEAK ' + info.peakDb + ' DB', info); }
+        else { t.end('bad', 'NO WORDS · PEAK ' + info.peakDb + ' DB' + (info.floorDb != null ? ' · FLOOR ' + info.floorDb : ''), info); }
+      }
+      t.onEnd(function () { clearInterval(timer); clearTimeout(wait); if (h) { h.stop(); } });
+      h = E.start({ base: '', ear: 'outside', muted: function () { return false; },
+        onLevel: function (d) { if (!startAt) { return; } if (d > peak) { peak = d; } if (lv.length < 2000) { lv.push(d); } },
+        onText: function (text) { heard.push(text); },
+        onState: function (s, d) {
+          info.mic = s;
+          if (s === 'on' && !startAt) {
+            startAt = performance.now();
+            timer = setInterval(function () {
+              var left = Math.max(0, Math.ceil(REC_S - (performance.now() - startAt) / 1000));
+              t.note('FRIEND: TALK FROM 2 M · ' + left + ' S');
+              if (left <= 0) {
+                clearInterval(timer); t.note('WAITING FOR THE SERVER…');
+                if (h) { h.finish(); }                          // what was said so far goes to the server now
+                wait = setTimeout(done, 4000);
+              }
+            }, 250);
+          }
+          else if (s === 'noserver') { t.end('bad', 'SERVER HAS NO SPEECH MODEL', info); }
+          else if (s === 'denied') { t.end('bad', 'MIC BLOCKED · NOT ALLOWED', info); }
+          else if (s === 'none') { t.end('bad', 'NO MIC API', info); }
+          else if (s === 'error') { info.error = d; t.end('bad', 'MIC FAILED · ' + clip(d || 'error', 20).toUpperCase(), info); }
+        } });
+    },
+
+    // 9. What happens when the display goes dark? The HUD needs its page to keep running (link, mic, GPS) while the
+    //    lens sleeps between glances. Let the display sleep, then wake it: this measures how long the page was hidden,
+    //    the longest stretch its timers did not run, and whether the browser offers a screen wake lock.
+    slp: function (t) {
+      var RUN = SLEEP_S * 1000, t0 = performance.now(), last = t0, gap = 0, hidAt = 0, hidMs = 0, hides = 0, lock = null;
+      var info = { wakeLock: !!(navigator.wakeLock && navigator.wakeLock.request) };
+      function seen() {
+        var now = performance.now(), g = now - last; last = now; if (g > gap) { gap = g; }
+        return now;
+      }
+      function vis() {
+        var now = seen();
+        if (document.hidden) { hides++; hidAt = now; } else if (hidAt) { hidMs += now - hidAt; hidAt = 0; }
+      }
+      document.addEventListener('visibilitychange', vis);
+      var tick = setInterval(function () {
+        var now = seen(), left = Math.max(0, Math.round((RUN - (now - t0)) / 1000));
+        t.note('LET THE DISPLAY SLEEP · WAKE IT · ' + left + ' S');
+        if (now - t0 >= RUN) {
+          if (hidAt) { hidMs += now - hidAt; hidAt = 0; }
+          info.hides = hides; info.hiddenMs = Math.round(hidMs); info.maxGapMs = Math.round(gap);
+          var g = Math.round(gap / 1000), hs = Math.round(hidMs / 1000);
+          if (!hides && g < 2) { t.end('ok', 'NEVER HID · KEPT RUNNING' + (info.wakeLock ? ' · LOCK' : ''), info); }
+          else if (g < 3) { t.end('ok', 'HID ' + hs + ' S · KEPT RUNNING', info); }
+          else { t.end('bad', 'HID ' + hs + ' S · PAUSED ' + g + ' S', info); }
+        }
+      }, 250);
+      if (info.wakeLock) {
+        navigator.wakeLock.request('screen').then(function (l) { lock = l; info.wakeLockOk = true; if (!t.alive()) { l.release(); } },
+                                                 function (e) { info.wakeLockOk = false; info.wakeLockError = name(e); });
+      }
+      t.onEnd(function () { clearInterval(tick); document.removeEventListener('visibilitychange', vis); if (lock) { try { lock.release(); } catch (_) {} } });
+    }
+  };
+
+  ORDER.forEach(function (id) {
+    R[id] = { state: 'idle', text: 'not run' };
+    $(id).addEventListener('click', function () { $(id).focus(); run(id); });
+  });
+  // The band's swipes arrive as arrow keys and its tap as Enter. Arrows move the lit line; the last key is shown.
+  document.addEventListener('keydown', function (e) {
+    lastKey = e.key; $('key').innerHTML = 'BAND KEY: <b></b>'; $('key').lastChild.textContent = e.key === ' ' ? 'Space' : e.key; publish();
+    var at = ORDER.indexOf(document.activeElement && document.activeElement.id);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { $(ORDER[(at + 1) % ORDER.length]).focus(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { $(ORDER[(at + ORDER.length - 1) % ORDER.length]).focus(); e.preventDefault(); }
+    else if ((e.key === 'Enter' || e.key === ' ') && at < 0) { $(ORDER[0]).focus(); run(ORDER[0]); e.preventDefault(); }
+  });
+  // A hidden page must not keep a camera or microphone open.
+  // (Test 9 is the exception: it is about the page being hidden, and opens nothing.)
+  function hide() { if (current && busy !== 'slp') { current.end('bad', 'STOPPED · PAGE WAS HIDDEN'); } }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { hide(); } });
+  window.addEventListener('pagehide', hide);
+  publish();
+  $(ORDER[0]).focus();
+})();
+</script>
+</body>
+</html>

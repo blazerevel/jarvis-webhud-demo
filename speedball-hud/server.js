@@ -19,6 +19,8 @@
 //           sentAt (the sender's clock) is used only for a {state} whose times are on that clock (an older page).
 // Layout: GET /layout?room=X {layout} · POST /layout?room=X {layout, restore?} -> 200 {savedAt} (409 when restore loses)
 // Camera: POST /pings?room=X (phone -> lenses, SSE 'pings') · POST /glance?room=X (glasses -> phone, SSE 'glance'), v0.6
+// Ears:   GET /ears {ok, model} · POST /ears?ear=ID&seq=N&end=0|1&enc=mulaw|s16&rate=R  (body: raw audio)  -> on end:
+//         200 {text, ms}. Speech to text on this server (asr/asr_sidecar.py, free Moonshine model), v0.7
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -51,7 +53,7 @@ function room(name, make) {
     // ops:   what the glasses changed lately (callouts, undos, new points, "I'm here"), so a page that had not seen them
     //        cannot wipe them. cut: a page's picture older than this cannot be brought up to date from ops alone.
     // lead:  the HUD that talks for this room {id, mic, at}. pages: the newest post number taken from each spotter page.
-    r = { state: null, layout: null, clients: new Set(), spotterAt: 0, usedAt: 0, rev: 0, ops: [], cut: 0, field: null, lead: null, pages: new Map() };
+    r = { name: id, state: null, layout: null, clients: new Set(), spotterAt: 0, usedAt: 0, rev: 0, ops: [], cut: 0, field: null, lead: null, pages: new Map() };
     rooms.set(id, r);
   }
   r.usedAt = Date.now();
@@ -292,8 +294,33 @@ function readJson(req, cb) {
   });
 }
 
+// ---------- callout log (flow v0.7): every callout with its point time, per field, kept on this server only ----------
+// One JSON line per callout in callouts.jsonl beside HUD_DATA (data/callouts.jsonl by default), so the flow model can
+// later learn from his own games. Never sent anywhere. CALLOG=off turns it off; CALLOG_MAX_MB caps the file (default 20).
+const CALLOG = process.env.CALLOG === 'off' ? '' : path.join(path.dirname(DATA), 'callouts.jsonl');
+const CALLOG_MAX = (Number(process.env.CALLOG_MAX_MB) || 20) * 1024 * 1024;
+let callogSize = -1;
+function logCall(rm, call, events, extra) {
+  if (!CALLOG) return;
+  try {
+    if (callogSize < 0) { try { callogSize = fs.statSync(CALLOG).size; } catch (_) { callogSize = 0; } }
+    if (callogSize > CALLOG_MAX) return;
+    const line = JSON.stringify(Object.assign({ ts: Date.now(), at: fin(call.at) ? call.at : null, room: str(rm && rm.name, 32),
+      field: str(call.field, 16) || (rm && rm.layout && str(rm.layout.name, 40)) || '', pointSec: fin(call.pointSec) && call.pointSec >= 0 && call.pointSec < 86400 ? Math.round(call.pointSec * 10) / 10 : null,
+      said: str(call.said, 200), events: events || [] }, extra || {})) + '\n';
+    fs.mkdirSync(path.dirname(CALLOG), { recursive: true });
+    fs.appendFile(CALLOG, line, () => {});
+    callogSize += Buffer.byteLength(line);
+  } catch (_) {}
+}
+
 function postState(rm, msg, res) {
   let reply = null;
+  if (msg.call !== undefined && msg.call && typeof msg.call === 'object' && !Array.isArray(msg.call) && msg.call.unconfirmed === true) {
+    // hear-teammates mode (off by default): a callout that sounded like someone else's. Logged only; the room is unchanged.
+    logCall(rm, msg.call, Array.isArray(msg.call.events) ? cleanEvents(msg.call.events, fieldOf(rm)) : [], { unconfirmed: true });
+    return send(res, 204, '');
+  }
   if (msg.call !== undefined) {
     // A spoken callout from the glasses. Never a spotter heartbeat, whatever else the message carries: spotterAt stays as it was.
     const call = msg.call;
@@ -315,10 +342,12 @@ function postState(rm, msg, res) {
         const op = { kind: 'reset', at, lengthSec: len, base: home ? { name: home.name, x: home.x, y: home.y } : null };
         rm.ops.forEach((o) => { if (o.kind === 'call') o.undone = true; });      // last point's callouts cannot be scratched in this one
         rm.state = redo(rm.state, op); stamp(rm); remember(rm, op);
+        logCall(rm, call, events, { newPoint: true });
         if (!events.length) { broadcast(rm, null, message(rm)); save(); return send(res, 204, ''); }
       }
       if (!events.length) return send(res, 400, 'no valid callout events');
       const op = { kind: 'call', at, events, before: rm.state, after: null, undone: false };
+      if (call.newPoint !== true) logCall(rm, call, events);
       rm.state = op.after = CALLOUTS.apply(rm.state, events, op.at); stamp(rm);
       remember(rm, op);
     }
@@ -416,6 +445,82 @@ function cleanGlance(b, serverNow) {
 function postGlance(req, res, name) { return camPost(req, res, name, cleanGlance, 'glance', 'glance', 'listeners'); }
 // ---------- end of camera glance (v0.6) ----------
 
+// ---------- ears: speech to text on the server (v0.7) ----------
+// The glasses' browser has a microphone (getUserMedia) but no speech recognition, so the HUD sends what it hears here.
+// A page cuts its microphone into utterances itself (voice on / off) and posts each one in a few chunks while he is still
+// talking (μ-law 8 bit, or 16 bit), the last with end=1; that post is answered with the words. One Python helper
+// (asr/asr_sidecar.py) is started once and does every room's speech, one utterance at a time (~70 ms each). No audio is
+// kept: an utterance is forgotten as soon as it is answered, or after 10 s without a chunk. No helper (python3 or the
+// model missing, see asr/setup.sh): GET /ears says ok:false and the HUD falls back to the browser's own recogniser.
+const { spawn } = require('child_process');
+const EAR_MAX_BYTES = 16000 * 2 * 8, EAR_CHUNK_MAX = 65536, EAR_IDLE_MS = 10000;
+const EARS = { proc: null, ready: false, model: '', error: 'starting', buf: '', wait: new Map(), n: 0, utt: new Map() };
+function earsStart() {
+  if (process.env.ASR === 'off') { EARS.error = 'off'; return; }
+  let p;
+  try {
+    p = spawn(process.env.ASR_PYTHON || 'python3', [path.join(__dirname, 'asr', 'asr_sidecar.py')], { stdio: ['pipe', 'pipe', 'ignore'] });
+  } catch (e) { EARS.error = 'no python'; return; }
+  EARS.proc = p;
+  p.on('error', () => { EARS.ready = false; EARS.error = 'no python'; EARS.proc = null; });
+  p.on('exit', () => {
+    EARS.ready = false; EARS.proc = null; if (!EARS.error || EARS.error === 'starting') EARS.error = 'stopped';
+    EARS.wait.forEach((cb) => cb({ error: 'stopped' })); EARS.wait.clear();
+  });
+  p.stdout.setEncoding('utf8');
+  p.stdout.on('data', (d) => {
+    EARS.buf += d;
+    let i;
+    while ((i = EARS.buf.indexOf('\n')) >= 0) {
+      const line = EARS.buf.slice(0, i); EARS.buf = EARS.buf.slice(i + 1);
+      let m = null; try { m = JSON.parse(line); } catch (_) { continue; }
+      if (m && m.ready !== undefined) { EARS.ready = !!m.ready; EARS.model = String(m.model || ''); EARS.error = m.ready ? '' : String(m.error || 'no model'); continue; }
+      const cb = m && EARS.wait.get(m.id);
+      if (cb) { EARS.wait.delete(m.id); cb(m); }
+    }
+  });
+}
+earsStart();
+// 8-bit μ-law (G.711) -> 16-bit samples
+const ULAW = new Int16Array(256);
+for (let i = 0; i < 256; i++) { const u = ~i & 0xff, sign = u & 0x80, e = (u >> 4) & 7, m = u & 0x0f; let x = ((m << 3) + 0x84) << e; x -= 0x84; ULAW[i] = sign ? -x : x; }
+function earsDecode(buf, enc) {
+  if (enc === 'mulaw') { const out = Buffer.alloc(buf.length * 2); for (let i = 0; i < buf.length; i++) out.writeInt16LE(ULAW[buf[i]], i * 2); return out; }
+  return buf.length % 2 ? buf.subarray(0, buf.length - 1) : buf;
+}
+setInterval(() => { const now = Date.now(); EARS.utt.forEach((u, k) => { if (now - u.at > EAR_IDLE_MS) EARS.utt.delete(k); }); }, 5000).unref();
+function postEars(req, res, url) {
+  const ear = String(url.searchParams.get('ear') || '').replace(/[^\w-]/g, '').slice(0, 40);
+  const seq = Number(url.searchParams.get('seq')), end = url.searchParams.get('end') === '1';
+  const enc = url.searchParams.get('enc') === 's16' ? 's16' : 'mulaw', rate = Number(url.searchParams.get('rate')) || 16000;
+  if (!ear || !Number.isInteger(seq) || seq < 0 || [8000, 16000].indexOf(rate) < 0) return send(res, 400, 'bad ears');
+  if (!EARS.ready) return send(res, 503, JSON.stringify({ ok: false, error: EARS.error || 'not ready' }), 'application/json');
+  const parts = []; let size = 0, over = false;
+  req.on('data', (c) => { if (over) return; size += c.length; if (size > EAR_CHUNK_MAX) { over = true; res.once('finish', () => req.destroy()); send(res, 413, 'too big'); return; } parts.push(c); });
+  req.on('end', () => {
+    if (over) return;
+    let u = EARS.utt.get(ear);
+    if (seq === 0) { u = { parts: [], bytes: 0, next: 0, at: 0 }; EARS.utt.set(ear, u); }
+    if (!u || seq !== u.next) { EARS.utt.delete(ear); return send(res, 409, 'out of order'); }
+    const pcm = earsDecode(Buffer.concat(parts), enc);
+    u.next++; u.at = Date.now();
+    if (u.bytes + pcm.length <= EAR_MAX_BYTES) { u.parts.push(pcm); u.bytes += pcm.length; }   // past 8 s: the rest is dropped
+    if (!end) return send(res, 204, '');
+    EARS.utt.delete(ear);
+    if (!EARS.proc || !EARS.ready) return send(res, 503, JSON.stringify({ ok: false, error: EARS.error || 'not ready' }), 'application/json');
+    const id = ear + '.' + (++EARS.n), t0 = Date.now();
+    const timer = setTimeout(() => { if (EARS.wait.delete(id)) send(res, 504, JSON.stringify({ ok: false, error: 'slow' }), 'application/json'); }, 6000);
+    EARS.wait.set(id, (m) => {
+      clearTimeout(timer);
+      if (m.error) return send(res, 500, JSON.stringify({ ok: false, error: String(m.error).slice(0, 100) }), 'application/json');
+      send(res, 200, JSON.stringify({ ok: true, text: String(m.text || '').slice(0, 300), alt: typeof m.alt === 'string' ? m.alt.slice(0, 300) : undefined, ms: Date.now() - t0, asrMs: m.ms }), 'application/json');   // alt: v0.7.1 second reading
+    });
+    try { EARS.proc.stdin.write(JSON.stringify({ id, rate, pcm: Buffer.concat(u.parts).toString('base64') }) + '\n'); }
+    catch (_) { EARS.wait.delete(id); clearTimeout(timer); send(res, 503, JSON.stringify({ ok: false, error: 'stopped' }), 'application/json'); }
+  });
+}
+// ---------- end of ears (v0.7) ----------
+
 function handle(req, res) {
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch (_) { return send(res, 400, 'bad request'); }     // "//", "/\\", "//x:99999/" …
@@ -471,6 +576,8 @@ function handle(req, res) {
     });
   }
 
+  if (url.pathname === '/ears' && req.method === 'GET') return send(res, 200, JSON.stringify({ ok: EARS.ready, model: EARS.model, error: EARS.error }), 'application/json');
+  if (url.pathname === '/ears' && req.method === 'POST') return postEars(req, res, url);   // speech to text (v0.7)
   if (url.pathname === '/pings') return postPings(req, res, name);     // camera pings (v0.6)
   if (url.pathname === '/glance') return postGlance(req, res, name);   // camera glance (v0.6)
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');

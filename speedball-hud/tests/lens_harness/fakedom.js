@@ -49,6 +49,7 @@ module.exports = function makePage(pub, query, opts = {}) {
   };
   win.Date = class extends Date { constructor(...a) { if (a.length) super(...a); else super(clock.t); } static now() { return clock.t; } };
   win.window = win; win.self = win; win.globalThis = win;
+  if (opts.extend) opts.extend(win, { setTimeout: setTimeoutF, clock });   // a test adds what this fake leaves out (a microphone)
   const ctx = vm.createContext(win);
   const html = fs.readFileSync(path.join(pub, 'hud.html'), 'utf8');
   const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);

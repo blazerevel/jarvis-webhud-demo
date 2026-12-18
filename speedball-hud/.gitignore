@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 data/
 public/hud_mutant.html
+asr/models/

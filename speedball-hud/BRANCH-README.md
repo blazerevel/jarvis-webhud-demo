@@ -1,3 +1,15 @@
+# Speedball HUD v0.7 (candidate, unreviewed)
+
+A separate copy of v0.6 (0.6.2). **Do not merge** before Blaze's Grok reviewer has read it; v0.6 and v0.5 are untouched.
+Nothing has been pushed or published.
+
+New in v0.7: voice in through the HUD server (the glasses' browser has a microphone but, per Meta, no speech recogniser),
+a GPS re-zero at base with a `?` on the lens when the fix is not sure, and `/check2.html` to test the glasses. Setup:
+`bash asr/setup.sh` once where the server runs, then `node server.js`. Details: `docs/REVIEW-BRIEF-v0.7.md`,
+`docs/TEST-RESULTS-v0.7.md`.
+
+---
+
 # Speedball HUD v0.6 (candidate, unreviewed)
 
 A separate copy of v0.5 (branch `speedball-hud-v0.5`, commit `caf9c95`) with the lens map Blaze approved on 17 Dec

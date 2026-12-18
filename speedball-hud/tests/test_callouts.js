@@ -107,7 +107,7 @@ function shape(r, Fx) {
   if (!(r.confidence > 0)) bad.push('confidence 0');
   if (r.kind === 'question') { if (['who', 'open', 'go', 'count', 'time', 'repeat'].indexOf(r.question) < 0 || r.events.length || r.command) bad.push('question ' + r.question); return bad; }
   if (r.kind === 'command') {
-    if (['quiet', 'tactical', 'full', 'ring', 'field', 'newpoint', 'undo', 'flip'].indexOf(r.command) < 0 || r.events.length || r.question) bad.push('command ' + r.command);
+    if (['quiet', 'tactical', 'full', 'ring', 'field', 'newpoint', 'undo', 'flip', 'laneson', 'lanesoff', 'guesseson', 'guessesoff', 'organized', 'rec', 'hearmates', 'hearmatesoff'].indexOf(r.command) < 0 || r.events.length || r.question) bad.push('command ' + r.command);
     if (!r.say || !r.show) bad.push('a command needs a confirmation');
     return bad;
   }

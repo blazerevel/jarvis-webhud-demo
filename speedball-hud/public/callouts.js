@@ -216,13 +216,31 @@
     ['command', 'flip', '(other side|other end|opposite side|opposite end)'],
     ['command', 'newpoint', '[start|start a|begin|begin a] (new point|next point|new game|next game|new round|next round|fresh point)'],
     ['command', 'newpoint', '(reset|reset point|reset game|reset it|reset everything|start over|restart|start point|start game)'],
+    // flow v0.7: the faint guesses and the lane hint on the lens, which kind of team he is up against, hear teammates
+    ['command', 'laneson', '(lanes|lane|lane hints|lane hint|shot lanes|shooting lanes) (on|back on|back)'],
+    ['command', 'laneson', '(show|show me|turn on|give me) (lanes|lane hints|shot lanes|shooting lanes)'],
+    ['command', 'lanesoff', '(lanes|lane|lane hints|lane hint|shot lanes|shooting lanes) off'],
+    ['command', 'lanesoff', '(hide|no|turn off|kill|lose) (lanes|lane hints|shot lanes|shooting lanes)'],
+    ['command', 'guesseson', '(guesses|guess|guess is|guessing|predictions|expected|expected positions) (on|back on|back)'],
+    ['command', 'guesseson', '(show|show me|turn on|give me) (guesses|predictions|expected positions)'],
+    ['command', 'guessesoff', '(guesses|guess|guess is|guessing|predictions|expected|expected positions) off'],
+    ['command', 'guessesoff', '(hide|no|turn off|kill|lose) (guesses|predictions|expected positions)'],
+    ['command', 'organized', '[play|playing|versus|vs|against] (organized|organised|real|pro|tournament|good) (team|teams|squad|mode)'],
+    ['command', 'rec', '[play|playing|versus|vs|against] (rec|wreck|reck|rack|random|randoms|walk on|walk ons|walkon|walkons) [team|teams|mode|ball|players]'],
+    ['command', 'hearmates', '(hear|listen to|listen for) (teammates|my team|team|mates|my teammates|others|everyone)'],
+    ['command', 'hearmatesoff', '(stop hearing|stop listening to|ignore|do not hear) (teammates|my team|team|mates|my teammates|others|everyone)'],
+    ['command', 'hearmatesoff', '(hear|listen to) (only me|just me|me only)'],
     ['command', 'undo', '[no|oops|wait] (scratch that|scratch|scratch it|scratch last|scratch last 1|undo|undo that|undo it|undo last|undo last 1|cancel|cancel that|cancel last|never mind|delete that|delete last|remove that|remove last|take that back|take it back|that was wrong|that is wrong|wrong|my bad|mistake|my mistake|strike that|belay that|disregard|disregard that|ignore that|forget that|forget it|erase that)']
   ].map(function (a) { return { kind: a[0], what: a[1], re: rx(a[2]) }; });
   // What Jarvis says back to a command. None of these is itself a command, even right after "Jarvis" (the wake hold): heard
   // back by the glasses' microphones they must change nothing ("Tactical." would be the tactical command again).
   var ORDER_SAY = { quiet: ['Going quiet.', 'VOICE \u00b7 QUIET'], tactical: ['Tactical mode on.', 'VOICE \u00b7 TACTICAL'], full: ['Full voice on.', 'VOICE \u00b7 FULL'],
     ring: ['Ring view on.', 'VIEW \u00b7 RING'], field: ['Showing the full field.', 'VIEW \u00b7 FULL FIELD'], newpoint: ['New point started.', 'NEW POINT \u00b7 CLEARED'],
-    undo: ['Scratched.', 'SCRATCHED'], flip: ['Sides switched.', 'SIDES SWITCHED'] };
+    undo: ['Scratched.', 'SCRATCHED'], flip: ['Sides switched.', 'SIDES SWITCHED'],
+    laneson: ['Lane hints shown.', 'LANES \u00b7 ON'], lanesoff: ['Lane hints hidden.', 'LANES \u00b7 OFF'],
+    guesseson: ['Showing guesses.', 'GUESSES \u00b7 ON'], guessesoff: ['Guesses hidden.', 'GUESSES \u00b7 OFF'],
+    organized: ['Organized team set.', 'FLOW \u00b7 ORGANIZED'], rec: ['Rec players set.', 'FLOW \u00b7 REC'],
+    hearmates: ['Listening for teammates.', 'TEAMMATES \u00b7 ON'], hearmatesoff: ['Only your voice now.', 'TEAMMATES \u00b7 OFF'] };
   var POLITE_LEAD = [['can', 'you'], ['could', 'you'], ['would', 'you'], ['will', 'you'], ['please'], ['hey'], ['ok'], ['so'], ['and']];
   var POLITE_TRAIL = [['for', 'me'], ['thank', 'you'], ['right', 'now'], ['please'], ['now'], ['thanks'], ['man'], ['bro'], ['buddy'], ['dude']];
 

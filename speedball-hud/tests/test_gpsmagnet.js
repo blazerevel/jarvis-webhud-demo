@@ -56,6 +56,7 @@ function gps(seed, sig, opt) {
   return function (w, x, y, t) {
     var p = geo(w, x, y), a = W.project(w.origin, p.lat, p.lon), de = gauss(r) * sig, dn = gauss(r) * sig, acc = 1.5 * sig;
     if (wander) { we = we * 0.98 + gauss(r) * wander * 0.2; wn = wn * 0.98 + gauss(r) * wander * 0.2; de += we; dn += wn; }
+    if (opt.shift && t >= opt.shift.after) { de += opt.shift.e; dn += opt.shift.n; }      // v0.7: the whole fix moves after calibration
     if (r() < jump) { var ang = r() * 2 * Math.PI, d = 15 + r() * 20; de += Math.cos(ang) * d; dn += Math.sin(ang) * d; }
     var q = W.unproject(w.origin, a.e + de, a.n + dn);
     return { lat: q.lat, lon: q.lon, acc: opt.acc || acc, t: t };
@@ -270,6 +271,68 @@ F.load(FIELDS.sunol.layout);
   t += 1000; g.calBegin('us', t);
   for (i = 0; i < 10; i++) { t += 1000; g.fix({ lat: 37.5 + i * 1e-7, lon: -121.9, acc: 3, t: t }, t); r = g.calTick(t); if (r.done) break; }
   check('...and a new tap with GPS back finishes that step normally', r && r.done && r.ok === true && r.next === 'them', r);
+})();
+
+// ---------- 5c. v0.7: a phone whose GPS has drifted since calibration; the re-zero at the base ----------
+// A phone's error is mostly a slow drift. Here the whole fix moves 3 or 5 m (10 or 16 ft) some way after calibration,
+// he waits 8 s on the base at the start of the point (a ref's count), then plays the route. Same runs with the
+// re-zero turned off (zeroMax 0) for comparison.
+(function () {
+  ['maui', 'sunol'].forEach(function (fid) {
+    F.load(FIELDS[fid].layout);
+    var route = [['BASE', 8000]].concat(ROUTES[fid].slice(1));
+    [[2, 0], [2, 3], [2, 5]].forEach(function (row) {
+      var res = {};
+      [['on', {}], ['off', { zeroMax: 0 }]].forEach(function (mode) {
+        var ok = 0, n = 0;
+        for (var seed = 1; seed <= 30; seed++) {
+          var w = world(seed, seed % 2 === 0), r = rng(seed * 99), ang = r() * 2 * Math.PI;
+          var shift = { after: Infinity, e: Math.cos(ang) * row[1], n: Math.sin(ang) * row[1] }, noise = gps(seed * 31 + 20, row[0], { shift: shift });
+          var g = G.create(Object.assign({ F: F, W: W, flip: w.h === -1 }, mode[1])), c = calibrate(g, w, noise, 1e12);
+          if (!c.res || !c.res.cal) continue;
+          shift.after = c.t; g.reset(c.t);
+          var pl = play(g, w, noise, c.t, route, 18);
+          pl.arrivals.slice(1).forEach(function (a) { n++; if (pl.hist.some(function (h) { return h.t >= a.t - 3000 && h.t <= a.until && h.spot === a.name; })) ok++; });
+        }
+        res[mode[0]] = Math.round(100 * ok / n);
+      });
+      var label = fid + ', 2 m noise, drift ' + row[1] + ' m';
+      console.log('      ' + label + ': right bunker within 8 s, re-zero on ' + res.on + '%, off ' + res.off + '%');
+      if (row[1] === 0) check(label + ': the re-zero costs at most 3 points when there is no drift', res.on >= res.off - 3, res);
+      else check(label + ': the re-zero wins back at least 10 points', res.on >= res.off + 10, res);
+    });
+  });
+})();
+// re-zero details, the reach limit, the claim, sure
+F.load(FIELDS.maui.layout);
+(function () {
+  var b = G.bases(F), w = world(21, false), shift = { after: Infinity, e: 4, n: 0 }, noise = gps(3, 1.5, { jump: 0, shift: shift }), g = G.create({ F: F, W: W, flip: false });
+  var c = calibrate(g, w, noise, 1e12), t = c.t, i;
+  shift.after = t; g.reset(t);
+  for (i = 0; i < 3; i++) { t += 1000; g.fix(noise(w, b.us.x, b.us.y + 60 - i * 20, t), t); }      // walking up to the base
+  check('walking to the base: no gap is learnt', g.status(t).zeroed === false);
+  for (i = 0; i < 8; i++) { t += 1000; g.fix(noise(w, b.us.x, b.us.y, t), t); }
+  var st = g.status(t);
+  check('standing on the base 8 s: the gap is learnt, about the 4 m (13 ft) drift', st.zeroed && st.gapFt >= 7 && st.gapFt <= 18, st.gapFt);
+  var gap1 = st.gapFt, s1 = spot('S1');
+  for (i = 0; i < 2; i++) { t += 1000; g.fix(noise(w, s1.x, s1.y, t), t); }
+  for (i = 0; i < 10; i++) { t += 1000; g.fix(noise(w, s1.x, s1.y, t), t); }
+  check('after he leaves the base the gap stays as it was (nothing is learnt off the base)', g.status(t).gapFt === gap1, g.status(t).gapFt);
+  // reach: one fix far up the field 1 s after the point starts never moves him there
+  var g2 = G.create({ F: F, W: W, flip: false }), n2 = gps(4, 1, { jump: 0 }), c2 = calibrate(g2, w, n2, 1e12), t2 = c2.t, far = spot('D5') || spot('S5');
+  g2.reset(t2);
+  t2 += 500; g2.fix(n2(w, b.us.x, b.us.y, t2), t2);
+  for (i = 0; i < 3; i++) { t2 += 400; g2.fix(n2(w, far.x, far.y, t2), t2); }
+  check('reach limit: GPS that puts him ' + Math.round(Math.hypot(far.x - b.us.x, far.y - b.us.y)) + ' ft up the field 1.7 s into the point does not move him there', g2.status(t2).spot !== far.name, g2.status(t2).spot);
+  // the claim: after "I'm in S1" a fix 1 m nearer S2 than S1 does not move him for 15 s
+  var g3 = G.create({ F: F, W: W, flip: false }), n3 = gps(6, 0.3, { jump: 0 }), c3 = calibrate(g3, w, n3, 1e12), t3 = c3.t, a = spot('S1'), bb = spot('S2');
+  g3.reset(t3); g3.override('S1', t3);
+  var mx = a.x + (bb.x - a.x) * 0.62, my = a.y + (bb.y - a.y) * 0.62;
+  for (i = 0; i < 10; i++) { t3 += 1000; g3.fix(n3(w, mx, my, t3), t3); }
+  check('"I\'m in S1", then GPS a little nearer S2: he stays on S1 while the claim holds', g3.status(t3).spot === 'S1', g3.status(t3).spot);
+  check('... and the lens is told it is not sure (between two bunkers)', g3.status(t3).sure === false);
+  for (i = 0; i < 8; i++) { t3 += 1000; g3.fix(n3(w, a.x, a.y, t3), t3); }
+  check('standing on S1 with a sharp fix: sure', g3.status(t3).sure === true, g3.status(t3));
 })();
 
 // ---------- 6. the HUD, in the lens harness's fake browser ----------

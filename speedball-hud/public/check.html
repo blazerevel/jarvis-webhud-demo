@@ -37,7 +37,7 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
   <button class="row" id="cmp" type="button"><span class="name">5 COMPASS</span><span class="res">not run</span></button>
   <button class="row" id="gps" type="button"><span class="name">6 GPS</span><span class="res">not run</span></button>
   <button class="row" id="lis" type="button"><span class="name">7 LONG LISTEN</span><span class="res">not run</span></button>
-  <div id="foot"><span id="key">BAND KEY: <b>none yet</b></span><br>Lines 3 and 7 use the browser's speech service.</div>
+  <div id="foot"><span id="key">BAND KEY: <b>none yet</b></span><br>Lines 3 and 7 use the browser's speech service. More: /check2.html</div>
 </main>
 <script>
 (function () {
@@ -232,7 +232,9 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
         t.onEnd(function () { window.removeEventListener('deviceorientationabsolute', on); window.removeEventListener('deviceorientation', on); });
         setTimeout(function () {
           var info = { api: true, events: n, north: north, moved: n ? hi - lo : 0 };
-          if (n > 3) { t.end('ok', 'READS · ' + Math.round(lastDeg) + '° · ' + (hi - lo >= 3 ? 'TURNED ' + Math.round(hi - lo) + '°' : 'DID NOT TURN'), info); }
+          // NORTH: a true heading. RELATIVE: it only turns with him from wherever it started, so the HUD cannot use it to
+          // say which way the field faces (v0.7).
+          if (n > 3) { t.end('ok', 'READS · ' + (north ? 'NORTH' : 'RELATIVE') + ' · ' + (hi - lo >= 3 ? 'TURNED ' + Math.round(hi - lo) + '°' : 'DID NOT TURN'), info); }
           else { t.end('bad', 'NO READINGS', info); }
         }, 4000);
       }

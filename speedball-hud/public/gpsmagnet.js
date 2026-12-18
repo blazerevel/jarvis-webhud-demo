@@ -152,7 +152,12 @@
       if (!which) return { step: null };
       if (!g.hold) return { step: which, done: false, waiting: true };            // waiting for his tap
       if (!g.origin) { var f0 = null; for (var i = 0; i < g.raw.length; i++) if (g.raw[i].t >= g.hold.start) { f0 = g.raw[i]; break; } if (f0) g.origin = { lat: f0.lat, lon: f0.lon }; }
-      if (!g.origin) return { step: which, done: false, progress: Math.min(0.97, (t - g.hold.start) / c.calHoldMs), why: 'NO GPS FIX YET' };
+      if (!g.origin) {
+        // No fix at all since the tap (location refused, indoors, no signal): end the hold after the longest hold
+        // instead of waiting for ever, so the lens says NO GPS FIX and asks for a new tap.
+        if (t - g.hold.start >= Math.max(15000, 2 * c.calHoldMs)) { g.hold = null; return { step: which, done: true, ok: false, progress: 1, why: 'NO GPS FIX' }; }
+        return { step: which, done: false, progress: Math.min(0.97, (t - g.hold.start) / c.calHoldMs), why: 'NO GPS FIX YET' };
+      }
       hs = W.holdStatus(g.raw, g.hold.start, t, { origin: g.origin, holdMs: c.calHoldMs, maxHoldMs: Math.max(15000, 2 * c.calHoldMs) });
       res = { step: which, done: false, progress: hs.progress, why: hs.why ? String(hs.why).toUpperCase() : '' };
       if (!hs.done) return res;

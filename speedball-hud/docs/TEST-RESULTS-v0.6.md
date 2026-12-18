@@ -26,3 +26,8 @@ Not run here (no Playwright on this machine): `test_lens_rules.py`, `test_regres
 `test_camera_page.py`, `test_check_page.py`, `test_editor_fields.py`, `test_walk_page.py`, `repro_02..05, 10..19` (.py),
 `planted_bugs.py`, `planted_voice.js` (voice.js is unchanged from v0.5, where it was run). `test_lens_rules.py` and
 `test_regression.py` check the v0.5 lens design and will need updating to v0.6.
+
+
+## 18 Dec, 0.6.2
+
+- GPS calibration with no fix at all now ends after 15 s as NO GPS FIX and asks for a new tap (before, the lens said HOLD STILL for ever). Found walking through the published app in a browser with no location. `tests/test_gpsmagnet.js` 113/113 (3 new checks); test_pings 44/44, test_glance 89/89, test_editor_truesize 99/99, test_lens_v06 1022/1022, check.js 0 problems, checkpings 104 passed.

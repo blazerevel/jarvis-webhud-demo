@@ -259,6 +259,19 @@ F.load(FIELDS.sunol.layout);
   check('a calibration hold where the phone claims +-20 m is refused', c3.res && c3.res.done && c3.res.ok === false && !g3.status(c3.t).calibrated, c3.res && c3.res.why);
 })();
 
+// ---------- 5b. no fix at all after the tap (location refused, no signal): the hold ends, it does not wait for ever ----------
+(function () {
+  var g = G.create({ F: F, W: W, flip: false }), t = 1e12, r = null, i;
+  g.calStart(); g.calBegin('us', t);
+  for (i = 0; i < 14; i++) { t += 1000; r = g.calTick(t); }
+  check('no GPS fix for 14 s after the tap: still holding, the lens can say NO GPS FIX YET', r && !r.done && r.why === 'NO GPS FIX YET', r);
+  for (i = 0; i < 2; i++) { t += 1000; r = g.calTick(t); }
+  check('no GPS fix for 16 s: the hold ends as NO GPS FIX, the same step waits for a new tap', r && r.done === true && r.ok === false && r.why === 'NO GPS FIX' && g.step === 'us' && !g.hold, r);
+  t += 1000; g.calBegin('us', t);
+  for (i = 0; i < 10; i++) { t += 1000; g.fix({ lat: 37.5 + i * 1e-7, lon: -121.9, acc: 3, t: t }, t); r = g.calTick(t); if (r.done) break; }
+  check('...and a new tap with GPS back finishes that step normally', r && r.done && r.ok === true && r.next === 'them', r);
+})();
+
 // ---------- 6. the HUD, in the lens harness's fake browser ----------
 var canvasOk = false; try { require.resolve('@napi-rs/canvas'); canvasOk = true; } catch (_) {}
 if (!canvasOk) { console.log('SKIP  the HUD checks (no @napi-rs/canvas; set NODE_PATH)'); finish(); }

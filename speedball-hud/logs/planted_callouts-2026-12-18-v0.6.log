@@ -1,0 +1,6 @@
+# public/spotter.html: 7 planted bugs, each must make test_callouts_server.py fail
+STOP    the unchanged copy does not pass its own suite: ImportError: cannot import name 'ring_view_default' from 'reprolib' (/home/claude/swarm/v06/speedball-hud/tests/reprolib.py)
+
+PLANTED BUGS CAUGHT: 114 of 114   (1 could not be planted)
+
+[exited with code 0]

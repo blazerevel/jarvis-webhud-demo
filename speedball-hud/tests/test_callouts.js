@@ -1903,11 +1903,11 @@ section('said -> parsed -> applied -> remembered -> answered');
 })();
 
 // ---------- the real fields: Maui and Sunol ----------
-// public/fields.js holds Maui (and the aerial-photo Sunol that is being replaced); the product's Sunol is the drone-photo
-// layout, mirror-only version (tests/fixtures/sunol-mirror-only-layout.json, a copy of /home/claude/swarm/sunol/
-// SUNOL-LAYOUT.mirror-only.json, 17 Dec 2026). tests/fixtures/sunol-drone-layout.json has solo pieces (one bunker, no twin).
-// Every layout is loaded with this folder's public/field.js AND with tests/fixtures/field-merged.js (a copy of the merged
-// field.js of 17 Dec 2026: solo pieces, unique names, and speakName saying "knuckle two", "center dorito", "fifty can").
+// v0.6: public/fields.js holds both fields as drawn in the Dec 17 lens spec (layout_final.json: Maui 112 x 176 ft, Sunol
+// 120 x 190 ft, from photo models). The two v0.5 drone-photo Sunol layouts stay as test cases (other names, solo pieces):
+// tests/fixtures/sunol-mirror-only-layout.json and sunol-drone-layout.json. The v0.5 layouts are also loaded with
+// tests/fixtures/field-merged.js (a copy of the merged field.js of 17 Dec 2026); the v0.6 layouts only with this folder's
+// field.js (the older one knows no knuckle piece and no per-piece shape).
 const FIELDS_JS = require(path.join(ROOT, 'public', 'fields.js'));
 const readJson = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8'));
 const SUNOL_MIRROR = readJson('sunol-mirror-only-layout.json'), SUNOL_DRONE = readJson('sunol-drone-layout.json');
@@ -1919,9 +1919,9 @@ function loadFieldFrom(file, layout) {
   if (layout) Fx.load(clone(layout));
   return Fx;
 }
-const FM = loadField(clone(FIELDS_JS.maui.layout)), FS = loadField(clone(SUNOL_MIRROR));
-const REAL_LAYOUTS = [['Maui', FIELDS_JS.maui.layout], ['Sunol (drone photo, mirror only: the one in use)', SUNOL_MIRROR],
-  ['Sunol (drone photo, with solo pieces)', SUNOL_DRONE], ['Sunol (aerial photo, in fields.js, being replaced)', FIELDS_JS.sunol.layout]];
+const FM = loadField(clone(FIELDS_JS.maui.layout)), FS = loadField(clone(FIELDS_JS.sunol.layout));
+const REAL_LAYOUTS = [['Maui (v0.6)', FIELDS_JS.maui.layout, 'new'], ['Sunol (v0.6)', FIELDS_JS.sunol.layout, 'new'],
+  ['Sunol (v0.5 drone photo, mirror only)', SUNOL_MIRROR], ['Sunol (v0.5 drone photo, with solo pieces)', SUNOL_DRONE]];
 const WORDNUM = { 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten', 11: 'eleven', 12: 'twelve', 50: 'fifty' };
 const HEARD_AS = { 1: ['won'], 2: ['to', 'too'], 4: ['for'] };
 // Every way a bunker name is said, worked out here from the name alone (not by the code under test).
@@ -1938,6 +1938,7 @@ function formsOf(n, Fx) {
 section('the real fields: every bunker name, as written, as Jarvis says it, and as recognisers write it');
 [['field.js', path.join(ROOT, 'public', 'field.js')], ['merged field.js', MERGED_FIELD_JS]].forEach((ff) => {
   REAL_LAYOUTS.forEach((rl) => {
+    if (rl[2] === 'new' && ff[0] !== 'field.js') return;
     const Fx = loadFieldFrom(ff[1], rl[1]);
     const names = []; Fx.SPOTS.forEach((s) => { if (s.side === 'us' && s.name !== 'BASE' && names.indexOf(s.name) < 0) names.push(s.name); });
     const bad = [], alone = [], echo = []; let forms = 0;
@@ -1960,23 +1961,26 @@ section('the real fields: every bunker name, as written, as Jarvis says it, and 
 });
 const REAL_ROWS = {
   maui: [
-    ['can 3', 'E their CAN 3'], ['can three', 'E their CAN 3'], ['one at can three', 'E their CAN 3'], ['cake to', 'E their CAKE 2'], ['cake two is out', 'O them their CAKE 2'],
-    ['temple one', 'E their TEMPLE 1'], ['temple won', 'E their TEMPLE 1'], ['pinned from temple one', 'SH their TEMPLE 1'], ['beam to', 'E their BEAM 2'], ['brick one', 'E their BRICK 1'],
-    ['wing fifty', 'E their WING 50'], ['the fifty wing', 'E their WING 50'], ['one at the wing', 'E their WING'], ['cube', 'NONE'], ['one in the cube', 'E their CUBE'],
-    ['s fifty', 'E their S50'], ['snake fifty', 'E their S50'], ['d four', 'E their D4'], ['d for', 'E their D4'], ["I'm in can eight", 'ME CAN 8'], ['we lost cake five', 'O us CAKE 5'],
-    ['one at center', 'E their CENTER'], ['he bumped to temple three', 'MV their TEMPLE 3'], ['our can one', 'NONE'], ['one in our can one', 'E CAN 1'],
-    ['two at can three', 'E their CAN 3; E their CAN 3'], ['a couple on temple one', 'E their TEMPLE 1; E their TEMPLE 1'], ['two of us in can eight', 'MT CAN 8; MT CAN 8']
+    ['can 3', 'E their CAN 3'], ['can three', 'E their CAN 3'], ['one at can three', 'E their CAN 3'], ['maya two', 'E their MAYA 2'], ['maya two is out', 'O them their MAYA 2'],
+    ['temple one', 'E their TEMPLE 1'], ['temple won', 'E their TEMPLE 1'], ['pinned from temple one', 'SH their TEMPLE 1'], ['knuckle two', 'E their KNUCKLE 2'], ['big brick', 'E their BIG BRICK'],
+    ['bar', 'NONE'], ['one at the bar', 'E their BAR'], ['brick', 'NONE'], ['one at the brick', 'E their BRICK'],
+    ['s fifty', 'E their S50'], ['snake fifty', 'E their S50'], ['d four', 'E their D4'], ['d for', 'E their D4'], ['d fifty', 'E their D50'], ["I'm in can six", 'ME CAN 6'], ['we lost maya four', 'O us MAYA 4'],
+    ['one at center', 'E their CENTER'], ['he bumped to temple three', 'MV their TEMPLE 3'], ['our can one', 'NONE'], ['one in our can one', 'E CAN 1'], ['snake corner', 'E their SC'],
+    ['two at can three', 'E their CAN 3; E their CAN 3'], ['a couple on temple one', 'E their TEMPLE 1; E their TEMPLE 1'], ['two of us in can six', 'MT CAN 6; MT CAN 6'],
+    // how he calls them (Dec 17): always the side, "ours" for a teammate
+    ['ours snake one', 'MT S1'], ['theirs snake two', 'E their S2'], ['their snake two', 'E their S2'], ['two theirs dorito two', 'E their D2; E their D2'],
+    ['two ours d two', 'MT D2; MT D2'], ['ours their snake two', 'MT their S2'], ['ours home', 'MT HOME'], ['theirs home', 'E their HOME'], ['one of ours is out', 'O us'], ['that is ours', 'NONE']
   ],
   sunol: [
     ['knuckle two', 'E their KNUCKLE 2'], ['knuckle to', 'E their KNUCKLE 2'], ['their knuckle two', 'E their KNUCKLE 2'], ['pinned from knuckle three', 'SH their KNUCKLE 3'],
-    ['s fifty', 'E their S50'], ['back can', 'E their BACK CAN'], ['d four', 'E their D4'], ['mini can', 'E their MINI CAN'], ['minnie can', 'E their MINI CAN'],
-    ['fifty can', 'E their 50 CAN'], ['50 can', 'E their 50 CAN'], ['center dorito', 'E their CENTER D'], ['center d', 'E their CENTER D'], ['center dee', 'E their CENTER D'],
-    ['beam snake', 'E their BEAM S'], ['beam s', 'E their BEAM S'], ['their center snake', 'E their CENTER S'], ['center snake is out', 'O them their CENTER S'],
-    ['mid can', 'E their MID CAN'], ['middle can', 'E their MID CAN'], ['one at the tower', 'E their TOWER'], ['tower', 'NONE'], ['box', 'NONE'], ['one at the box', 'E their BOX'],
-    ["I'm in the temple", 'ME TEMPLE'], ["I'm in knuckle four", 'ME KNUCKLE 4'], ['snake corner', 'E their SC'], ['one at center', 'E their CENTER'],
-    ['he bumped to beam dorito', 'MV their BEAM D'], ['one at the can', 'E their CAN'], ['can', 'NONE'], ['one at their home', 'E their HOME'],
-    ['two on knuckle two', 'E their KNUCKLE 2; E their KNUCKLE 2'], ['a couple at the tower', 'E their TOWER; E their TOWER'], ['three of us in the temple', 'MT TEMPLE; MT TEMPLE; MT TEMPLE'],
-    ['snake fifty, knuckle two, the tower, mid can and the box', 'E their S50; E their KNUCKLE 2; E their TOWER; E their MID CAN; E their BOX']
+    ['s fifty', 'E their S50'], ['d fifty', 'E their D50'], ['d three', 'E their D3'], ['fifty can', 'E their 50 CAN'], ['50 can', 'E their 50 CAN'],
+    ['center dorito', 'E their CENTER D'], ['center d', 'E their CENTER D'], ['center dee', 'E their CENTER D'], ['their center snake', 'E their CENTER S'], ['center snake is out', 'O them their CENTER S'],
+    ['brick one', 'E their BRICK 1'], ['brick two', 'E their BRICK 2'], ['temple five', 'E their TEMPLE 5'], ['temple', 'NONE'], ['can', 'NONE'],
+    ["I'm in temple six", 'ME TEMPLE 6'], ["I'm in knuckle four", 'ME KNUCKLE 4'], ['snake corner', 'E their SC'], ['one at center', 'E their CENTER'],
+    ['he bumped to temple four', 'MV their TEMPLE 4'], ['one at can two', 'E their CAN 2'], ['one at their home', 'E their HOME'],
+    ['two on knuckle two', 'E their KNUCKLE 2; E their KNUCKLE 2'], ['three of us in temple three', 'MT TEMPLE 3; MT TEMPLE 3; MT TEMPLE 3'],
+    ['snake fifty, knuckle two, temple five, fifty can and center dorito', 'E their S50; E their KNUCKLE 2; E their TEMPLE 5; E their 50 CAN; E their CENTER D'],
+    ['ours knuckle one', 'MT KNUCKLE 1'], ['theirs d one', 'E their D1'], ['two theirs snake fifty', 'E their S50; E their S50']
   ]
 };
 run(REAL_ROWS.maui, 'Maui: names as they are called', null, FM);
@@ -2126,7 +2130,7 @@ section('fixtures (tests/fixtures/callouts.json)');
 const WAKE_WORDS = ['jarvis', 'jarvus', 'jarvas', 'jervis', 'javis', 'service', 'travis', "java's", 'javas', 'jar vis'];
 check('the accepted wake words are exactly: ' + WAKE_WORDS.join(', '), same(C.WAKE_WORDS.slice().sort(), WAKE_WORDS.slice().sort()), C.WAKE_WORDS);
 const FIX_FIELDS = { template: F, custom: FC, maui: FM, sunol: FS };
-const FIX_LAYOUTS = { template: F.TEMPLATE, custom: CUSTOM, maui: FIELDS_JS.maui.layout, sunol: SUNOL_MIRROR };
+const FIX_LAYOUTS = { template: F.TEMPLATE, custom: CUSTOM, maui: FIELDS_JS.maui.layout, sunol: FIELDS_JS.sunol.layout };
 // What parse() hands back, in full: what a port must give word for word (say, show, heard, confidence too).
 function full(r) { return Object.assign(got(r), { say: r.say, show: r.show, heard: r.heard, confidence: r.confidence }); }
 function vectors() {

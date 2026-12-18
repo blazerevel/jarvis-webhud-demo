@@ -1,0 +1,11 @@
+PASS  server names exactly one talker, the lens with a microphone  ('gl5ywag8he96c', True, 'gl5ywag8he96c', 'ghy9t3w1ae9rq')
+PASS  the lens without a microphone knows another lens talks for it  {'me': 'ghy9t3w1ae9rq', 'id': 'gl5ywag8he96c', 'mic': True, 'other': True, 'deaf': True, 'beating': True}
+PASS  the talking lens knows it is the talker  {'me': 'gl5ywag8he96c', 'id': 'gl5ywag8he96c', 'mic': True, 'other': False, 'deaf': False, 'beating': True}
+PASS  only the talker has said words so far (an empty warm-up utterance is silent)  (1, [], [''])
+PASS  the heard callout shows on the talker as heard (dashed)  ('ok', [['cmxsqeeqo', 'call']])
+PASS  the heard callout reaches the other lens through the server  [['cmxsqeeqo', 'call']]
+PASS  the talker confirmed it out loud; the other lens stayed silent  (['Jarvis online. Maui.', 'Their snake fifty, by callout. Maybe a lane on you. Try maya one.', 'Their snake fifty, enemy, copy that.'], 0)
+PASS  the server holds exactly one enemy mark from one shout  {"players": [{"id": "cmxsqeeqo", "team": "them", "x": -34, "y": 0, "spot": "their S50", "seenAt": 1797582822432, "src": "call"}], "updatedAt": 1797582822452}
+PASS  when the talker goes away, the other lens stops deferring (no fresh talker)  ({'me': 'ghy9t3w1ae9rq', 'id': 'ghy9t3w1ae9rq', 'mic': False, 'other': False, 'deaf': False, 'beating': True}, 'ghy9t3w1ae9rq')
+PASS  no page errors  []
+TOTAL 10 / 10

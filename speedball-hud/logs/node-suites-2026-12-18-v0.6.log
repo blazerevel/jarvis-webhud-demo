@@ -1,0 +1,529 @@
+### node tests/test_callouts.js
+REPORT  voice.js: 183 lines read back; 1 readings come back as something (run without --quiet to list them)
+
+TOTAL 1939 / 1939
+exit 0
+### node tests/test_voice.js
+PASS  load: require() gives VOICE.create and VOICE.pickVoice
+PASS  load: as a <script> (a window, no module) it sets window.VOICE and nothing else
+PASS  load: a new voice has the methods and fields of SPEC.md
+PASS  load: with no engine and no arguments at all nothing throws
+PASS  load: plain JavaScript in the style of the other files (var and function: no let, const, arrows, classes, backticks)
+PASS  load: no timers of its own (everything runs inside update, say and tick)
+PASS  library: every line has a priority, a ttl, a "when" and a lens form
+PASS  library: every danger line can wait for one long line ahead of it (7 s); nothing lives longer than 8 s
+PASS  library: at least 2 wordings per line, at least 4 per hype line
+PASS  library: where first, then what: a line that names an enemy position starts with it (a "no eyes" line says "No eyes on" first)
+PASS  library: no wording leaves a place or a bunker alone as a sentence or after a comma ("Their snake two.", "Cover, dorito one.")
+PASS  library: every lens text is at most 3 words (a place or a count is one word, "·" is not a word)
+PASS  library: every line on an unmeasured map (*_map) has a plain twin, the same priority and life, and hedges ("map", "try", "maybe", "possible", "check")
+PASS  library: no digits in any wording
+PASS  library: no well-known game catchphrases, and no "U A V" spelled out
+PASS  library: numbers are spoken as words
+PASS  library: text is made safe for the engine (digits, symbols, spacing, capitals)
+PASS  library: lens text is upper case and at most 28 characters
+PASS  library: docs/LINES.md says exactly what voice.js says (rewrite it with --write-lines)
+PASS  library: every count ending is explained in docs/LINES.md
+PASS  sweep: update() can reach every line and every wording of the library (49 lines)
+PASS  sweep: the real fields are in the sweep (public/fields.js: maui, sunol)
+PASS  sweep: with every bunker name of 4 fields (the template field, a field with odd names, maui (fields.js), sunol (fields.js)), measured or not, and every count 0 to 10, every line is sayable and fits the lens (72692 lines checked)
+PASS  first load: the HUD opens in the middle of a busy point (a shot, a sweep, an X, a lost enemy): update(null, state) says nothing
+PASS  first load: ...also with an open lane on you at that moment: the first call says nothing
+PASS  first load: ...and the lane, which is open now, is called on the next frame
+PASS  first load: ...once: the next 15 s of the same state add nothing
+PASS  first load: no state yet (waiting for the link): nothing
+PASS  first load: the first state arrives after the wait: nothing
+PASS  first load: a room with no spotter is not announced as "spotter gone"
+PASS  first load: update(null, cur) then update(cur, cur) with no threat: nothing at all
+PASS  first load: the first real change after loading is announced
+PASS  first load: nothing went wrong inside update()
+PASS  only changes: 15 s of one unchanged state at 10 frames a second: nothing
+PASS  only changes: a minute of the spotter re-tapping the same enemies in the same bunkers: nothing
+PASS  only changes: 300 frames with a new but equal state object each frame: nothing
+PASS  only changes: an open lane that flickers as the spotter re-taps the enemy (72 s) is called once
+PASS  demo: the 32 s demo of hud.html, two loops and a bit, frame by frame: exactly these lines, in this order
+PASS  demo: nothing went wrong inside update()
+PASS  demo: in tactical mode the same loop has no hype line, and everything else
+PASS  demo: in silent mode update() returns nothing for the whole demo
+PASS  demo, spoken: what actually comes out of the speaker in the first 40 s, and when
+PASS  demo, spoken: the "no eyes" line of 14 s is never said: a danger line was speaking until the sweep found that enemy again
+PASS  demo, spoken: never two lines at once, and at least 350 ms between lines
+PASS  demo, lanes arriving up to 250 ms late: the shot is called at once and the cover follows; "no eyes" waits for the lanes
+PASS  demo, late lanes: what update() offered to the queue (the fifty line is offered, "no eyes" is held back)
+PASS  demo, late lanes, spoken: "they took the snake fifty" never starts (the danger line about that bunker replaces it), "no eyes" is never said, nothing is cut
+PASS  game 1: the HUD opens before the point: nothing
+PASS  game 1: the spotter starts the clock
+PASS  game 1: first enemy marked
+PASS  game 1: second enemy marked (another wording)
+PASS  game 1: third enemy marked
+PASS  game 1: the snake player moves up to the fifty
+PASS  game 1: enemy out, 5 on 4: the call carries the new numbers, then hype
+PASS  game 1: 8 s later another one, 5 on 3: "three left", and streak hype
+PASS  game 1: the enemy nobody has re-marked is brought up at 20 s, once
+PASS  game 1: teammate out, 4 on 3: no hype for that
+PASS  game 1: teammate out, 3 on 3
+PASS  game 1: teammate out, 2 on 3
+PASS  game 1: enemy out, 2 on 2 (40 s after the last one: no streak)
+PASS  game 1: enemy out, 2 on 1: nobody has seen the last one
+PASS  game 1: the last enemy is marked
+PASS  game 1: the last enemy goes out: point won
+PASS  game 1: the spotter clears the board for the next point: nothing
+PASS  game 1: the next point starts
+PASS  game 1: nothing went wrong inside update()
+PASS  game 2: teammate out and you are alone
+PASS  game 2: you get one, 1 on 2
+PASS  game 2: the spotter sees the other one again
+PASS  game 2: and another, 1 on 1: the last one was seen 2 s ago, so the hype says where
+PASS  game 2: you are out: the point is theirs, and no hype
+PASS  streak: two enemy eliminations 20 s apart are back to back; 20.1 s apart are not
+PASS  streak: each one within 20 s of the one before keeps it going: 2, then "three in a row", then four
+PASS  streak: the run is counted in words
+PASS  streak: a teammate going out in between does not break or make an enemy streak
+PASS  streak: two enemies in the very same moment
+PASS  count: the spotter takes an elimination back
+PASS  count: an enemy un-marked as out is not announced as a new enemy either
+PASS  count: counts that jump back up (the spotter sets up the next point) are not a correction and not news
+PASS  count: with no head count at all an elimination is still called, without numbers
+PASS  count: the only marked teammate on a side goes out: "your snake side is open"
+PASS  count: a teammate goes out where another one still is: just the side
+PASS  moves: up the field
+PASS  moves: back
+PASS  moves: across at the same depth
+PASS  moves: onto the fifty
+PASS  moves: into YOUR half: the name says so
+PASS  moves: a new enemy on the fifty
+PASS  moves: two new enemies in one message are one line
+PASS  moves: the same enemy, same bunker, tapped again: nothing
+PASS  moves: a new id where an enemy already was (the camera lost and found him): nothing
+PASS  moves: an enemy in the open, between bunkers
+PASS  moves: an enemy marked from a callout is not said back (the confirmation did that)
+PASS  moves: ...nor is a callout that moves a mark
+PASS  moves: nothing went wrong inside update()
+PASS  old marks: a mark that arrives already 12 s old is not announced as an enemy seen
+PASS  old marks: a 9 s old one still is
+PASS  old marks: a sweep counts only marks of the last 10 s... (the spotter re-stamps the live ones)
+PASS  old marks: the last enemy was seen 11 s ago: the hype does not say where
+PASS  old marks: one enemy left but two fresh marks on the map: we do not know which, so no place
+PASS  danger: an open lane and a safe bunker: place, what, then one instruction
+PASS  danger: the line is priority 0 and carries its lens text, a key and a life of 7 s
+PASS  danger: the alarm ends because the sighting got old (the lane is still on the list): no "lane closed"
+PASS  danger: the same enemy is tapped again 6 s later and the alarm returns: not called again
+PASS  danger: the mark ages off the map: still no "lane closed" (old is not the same as safe)
+PASS  danger: 21 s without the alarm, then it is back: called again, and with no safe bunker "stay tight"
+PASS  danger: another enemy takes over the lane: a new call
+PASS  danger: that enemy is then seen at another bunker and no lane is left: "lane closed"
+PASS  danger: you change bunker and no lane is left: "lane closed" (after the lanes are worked out again)
+PASS  danger: the enemy with the lane goes out: the elimination call is enough
+PASS  danger: a shot from the enemy that has the lane: one line, not two
+PASS  danger: ...and the lane on the same enemy is not called after it
+PASS  danger: a shot from an enemy with no lane on the map
+PASS  danger: the lanes catch up a moment later (the HUD works them out every 250 ms): only the instruction is added
+PASS  danger: a shot from someone who is not on the map
+PASS  danger: a shot report that arrives 4 s old is not called as happening now
+PASS  danger: a lane from an enemy only known from a callout is said as a maybe
+PASS  danger: "I am pinned from the cake" (your own callout, a shot): only the cover is said back
+PASS  danger: nothing went wrong inside update()
+PASS  danger: threat.alarm and threat.cover as objects (the v0.3 HUD shape) work like spot names
+PASS  limit: an open lane, an elimination, a new enemy and a sweep in one message: two lines, danger first
+PASS  limit: a danger line that names a bunker replaces the "enemy moved" line about the same bunker, not about another
+PASS  lost: nothing before 20 s
+PASS  lost: at 20 s, the place first, the age, and what to assume
+PASS  lost: the second enemy reaches 20 s 4 s later, but two such lines are at least 15 s apart
+PASS  lost: the spotter marks that enemy again 4 s after the question: "seen again"
+PASS  lost: each is said once: in the next minute only the enemy that was seen and is lost again comes up
+PASS  lost: an enemy marked again long after the question is not announced (the map shows it)
+PASS  lost: several enemies reach 20 s together: one line for all of them, not one each
+PASS  lost: after a line about several, one of them marked again is not announced
+PASS  lost: an enemy already unseen for 30 s when the HUD opens is not news
+PASS  lost: an enemy your team has pinned is not reported as lost (20 s), only after the pin
+PASS  lost: an enemy who is out is never "lost"; when none are left nothing is asked
+PASS  lost: with no ctx.lost and no ctx.track, update() works it out from the marks
+PASS  lost: with ctx.track but no ctx.lost, Jarvis' memory decides (and gives the age)
+PASS  lost: ctx.lost naming an enemy who is out, or one nobody knows, gives nothing; a mark with no time is "for a while"
+PASS  ids: a new id at a bunker whose old mark has gone stale is the same enemy: not announced as seen
+PASS  ids: ...and the old id reaching 20 s is not "lost" while the new mark holds the bunker
+PASS  ids: when the new mark is 20 s old too, the bunker is asked about once, not once per id
+PASS  ids: a third id at that bunker is "seen again", by place
+PASS  ids: an enemy that moved away leaves its old bunker empty: a new mark there is a new enemy
+PASS  ids: a mark that is removed and put back under a new id 5 s later is not a new enemy
+PASS  ids: a bunker you called out yourself and the spotter then marks (a new id) is not announced as a new enemy
+PASS  ids: the bunker of an enemy who went out is empty: a new mark there is a new enemy
+PASS  lost: held back while a danger line is waiting or being spoken, said when it is over
+PASS  link: lost: said once
+PASS  link: ...and not again while it stays down for 30 s
+PASS  link: back: said once, with the count; what changed meanwhile (an elimination, a new enemy) is not announced as if it just happened
+PASS  link: after that, changes are news again
+PASS  link: a second loss and return use the other wordings
+PASS  link: ctx.offline says it even if a state is passed; no state while ctx.offline is false is just "no game yet"
+PASS  link: back from a hidden page the link gets 3 s to return: no "link lost" for the stale moment...
+PASS  link: ...and when it returns, no "link is back" either, and what happened meanwhile is not announced
+PASS  link: ...but if the link is really gone after those 3 s, it is said
+PASS  spotter: gone: said once
+PASS  spotter: back: said once
+PASS  spotter: a second time, other wordings
+PASS  clock: one minute, thirty seconds, ten seconds, time: once each, at the right moment
+PASS  clock: a HUD opened with 10 s left does not recite the calls it missed; a clock set long ago does not start talking
+PASS  clock: a point that was started 12 s ago (the message was late) is not announced as starting now
+PASS  junk: update() with nonsense arguments returns an empty list and does not throw
+PASS  jitter: the game with exact times says this
+PASS  jitter: every message re-timed by up to 0.4 s, as the server does: the same lines (no second "point is live", shot or sweep; no false "seen again")
+PASS  jitter: ...and by up to 0.9 s (a poor link): still the same lines
+PASS  modes: full: the announcer hypes each real event
+PASS  modes: tactical: the same game with no hype; the place of the last enemy and "point over" are said plainly instead
+PASS  modes: silent: update() returns nothing at all
+PASS  modes: an unknown mode behaves as full
+PASS  modes: tactical: nine eliminations in a row and not one hype line
+PASS  modes: back from silent while the link is down: the elimination is not replayed, the lost link is said
+PASS  variants: over 400 eliminations no line uses the same wording twice in a row
+PASS  variants: ...and every wording of those lines gets used
+PASS  variants: the picker never repeats the previous wording, for every line, even with a broken random()
+PASS  variants: a line cut by the two-line limit does not count as "the previous wording"
+PASS  queue: five lines queued at once are all said, in order
+PASS  queue: never two lines at once
+PASS  queue: at least 350 ms of silence between two lines (measured: 350 ms)
+PASS  queue: the first line does not wait
+PASS  queue: the voice is asked for rate 0.95, pitch 1, volume 1 (and the rules are a 350 ms gap and 8 s for the same key)
+PASS  queue: danger, then IGL, then events in the order they came, then hype
+PASS  queue: ...and the hype line is dropped, because an IGL line was said after it was queued (hype never follows a tactical line it did not belong to)
+PASS  queue: a danger line cuts into an event line that is being spoken...
+PASS  queue: ...and the event line is said again, whole, afterwards
+PASS  queue: ...with no overlap and the gap kept on both sides of the cut
+PASS  queue: a danger line cuts into hype, and cut hype does not come back
+PASS  queue: an IGL line cuts into hype
+PASS  queue: an IGL line does not cut into an event line: it waits its turn
+PASS  queue: a danger line does not cut into another danger line
+PASS  queue: a line that is stale when its turn comes is dropped (1 s of life behind a 4 s line); a line with 8 s is said
+PASS  queue: plain text and lines without a ttl get a default life by priority
+PASS  queue: the same key is not queued twice within 8 s of being said
+PASS  queue: the same key waiting twice is said once, in its newer wording, and keeps its place in the line
+PASS  queue: the key of the line being spoken is refused
+PASS  queue: plain text has no key: you called it twice, it is confirmed twice
+PASS  queue: an utterance that never ends (no "end" from the engine) is cancelled after a time worked out from its length, and the next line is said
+PASS  queue: the wait for a silent engine grows with the length of the line (short line: 3770 ms, long line: 15350 ms)
+PASS  queue: ...and is never shorter than the line takes to say (no overlap with a slow engine)
+PASS  queue: speak() throws: that line is dropped, the queue goes on, the error is counted
+PASS  queue: a speak() that returns its length in ms and never calls back is believed
+PASS  queue: v.last is null before anything is said
+PASS  queue: v.last is the last line spoken, with its lens text
+PASS  queue: "Jarvis, repeat": v.repeat() says it again although 8 s have not passed (v.say(v.last) does the same)
+PASS  queue: tick() returns the line it starts, and null otherwise
+PASS  queue: v.speaking is true while a line is being spoken
+PASS  queue: anything said through say() is made safe too: digits become words, lens text is cut to 28
+PASS  queue: empty or meaningless input is refused
+PASS  queue: tactical mode refuses a hype line even if it is handed to say()
+PASS  queue: "Jarvis, tactical" while hype is waiting: the hype is dropped
+PASS  queue: ...and hype that is being spoken is cut
+PASS  queue: "Jarvis, quiet": what Jarvis was saying by itself stops and what waited is dropped, but an answer to a question is still spoken
+PASS  queue: in silent mode lines from update() are refused, direct text is not
+PASS  queue: stop() cuts the line and empties the queue
+PASS  queue: reset() (the HUD is opened again): silence, no "link lost" for the wait, the next state is a first load, and the wordings keep rotating
+PASS  queue: hype right after its own event line is said
+PASS  queue: hype is dropped when a tactical line (here a callout confirmation) was said in between
+PASS  queue: a line that is held (news about a bunker waits 400 ms for the lanes) does not hold up the line behind it
+PASS  queue: ...and on its own it starts after its 400 ms
+PASS  queue: a danger line that names a bunker replaces the news about that bunker that was still waiting; news about another bunker stays
+PASS  queue: ...and if that news was already being spoken it is cut and does not come back
+PASS  queue: five enemies marked a second apart: the first is named, those that had to wait are said together by side, nobody is left out
+PASS  queue: ...and the wording follows what was HEARD: "enemy seen" is not heard twice running although the wordings in between were merged away
+PASS  queue: lines of the old point still waiting when a new point is set up are taken back
+PASS  queue: the link is back before "link lost" could be said: neither "lost" nor "back" is said
+PASS  queue: a "no eyes" line still waiting when that enemy is seen again is taken back, not spoken late
+PASS  queue: news about a bunker still waiting when the enemy there goes out is taken back
+PASS  queue: a wording that was picked but never heard does not count: the hype he hears next is not the one he heard last
+PASS  queue: a storm of 400 lines with random priorities: never two at once, the gap always kept, nothing left over (91 spoken, shortest gap 350 ms)
+PASS  queue: ...and no key was said to the end twice within 8 s
+PASS  fixture: the file says how to replay it (about: what, voice, replay, steps, expect) and has cases
+PASS  fixture: five lines in a row
+PASS  fixture: priority order
+PASS  fixture: danger cuts into an event
+PASS  fixture: danger cuts into hype
+PASS  fixture: IGL cuts into hype
+PASS  fixture: IGL waits for an event
+PASS  fixture: danger waits for danger
+PASS  fixture: stale lines are dropped
+PASS  fixture: default life by priority
+PASS  fixture: the same key within 8 s
+PASS  fixture: the same key waiting twice
+PASS  fixture: the key being spoken
+PASS  fixture: plain text has no key
+PASS  fixture: text is made safe
+PASS  fixture: an engine that never says it has finished
+PASS  fixture: speak() throws
+PASS  fixture: speak() returns its length
+PASS  fixture: Jarvis, repeat
+PASS  fixture: Jarvis, tactical
+PASS  fixture: Jarvis, tactical, during hype
+PASS  fixture: Jarvis, quiet
+PASS  fixture: stop
+PASS  fixture: a held line does not hold up the next
+PASS  fixture: a held line on its own
+PASS  fixture: danger replaces news about its bunker
+PASS  fixture: danger cuts the news about its bunker for good
+PASS  fixture: hype after a tactical line
+PASS  fixture: enemies seen while others wait
+PASS  fixture: a storm
+PASS  fixture: update: an elimination, its hype, then a move
+PASS  fixture: update: five enemies marked a second apart
+PASS  fixture: update: a "no eyes" line taken back
+PASS  fixture: update: an open lane on a map never measured
+PASS  fixture: update: the wording follows what was heard
+PASS  fixture: its cases are those of tests/voice_queue_cases.js (rewrite it with --write-queue)
+PASS  fixture: in every case one line at a time, with at least 350 ms of silence between two lines
+PASS  engine: with speechSynthesis, an utterance is made with rate 0.95, pitch 1, volume 1 and the picked voice
+PASS  engine: when the engine says "end", the next line follows after the gap
+PASS  engine: the voice list is empty at first: the line is spoken anyway, in English, with the default voice
+PASS  engine: the voices arrive later (voiceschanged): the next line uses the picked voice
+PASS  engine: an engine with only onvoiceschanged is handled too
+PASS  engine: an engine that never announces its voices: the list is read again at the next line
+PASS  engine: an utterance that will not take the picked voice: the line is spoken with the engine's own voice, and so are the next ones
+PASS  engine: synth.speak() throws: the queue goes on
+PASS  engine: "end" never fires but the engine has gone idle: the line is taken as over and the next one is said
+PASS  engine: no "end" and no usable flags: after the time worked out from the text the engine is cancelled and the next line is said
+PASS  engine: an engine stuck "speaking" for ever: cancelled after the same time, and the next line is said
+PASS  engine: the engine reports an error: counted, and the next line is said
+PASS  engine: a line that was cut sends its "error" and "end" late: they do not end the danger line that replaced it
+PASS  engine: ...and the cut line comes back after it
+PASS  engine: the engine was never given two utterances at once
+PASS  engine: the page was hidden and is back: the engine is resumed and the dead line is let go at once
+PASS  engine: ...the line that went stale in the dark is dropped, the fresh one is said
+PASS  engine: no speechSynthesis and no speak(): lines still pass through at a speaking pace (the lens text keeps time)
+PASS  engine: v.engine says what the voice speaks with, so the HUD can tell him when this device cannot speak
+PASS  engine: an injected speak() is used even when speechSynthesis exists
+PASS  pickVoice: an empty list, or none, gives null
+PASS  pickVoice: only voices that are not English: null (the engine then picks its own English default)
+PASS  pickVoice: only joke and whisper voices: null
+PASS  pickVoice: a joke voice is never chosen over an ordinary one, wherever it is in the list
+PASS  pickVoice: every voice named in the brief ranks above a plain en-US voice
+PASS  pickVoice: a better build of a voice beats the plain one
+PASS  pickVoice: en-US before en-GB before other English, when nothing else tells them apart
+PASS  pickVoice: a clear British voice beats an unknown American one
+PASS  pickVoice: old robot voices rank below a plain one
+PASS  pickVoice: Android writes en_US and gives the same voice on the device and over the network: the one on the device wins
+PASS  pickVoice: of two equal voices the device default wins, otherwise the first
+PASS  pickVoice: junk in the list does not break it
+PASS  pickVoice: the real object from the list is returned, not a copy
+PASS  echo: the callout parser loads (public/callouts.js)
+INFO  echo: 42343 lines, 49826 units of speech, 69406 parses (clashes by field: the template field: 0, a field with odd names: 0, maui (fields.js): 0, sunol (fields.js): 0)
+PASS  echo: no sentence Jarvis can say is a callout: every line, sentence and run of sentences of 42343 lines (4 fields, every wording, every slot value), as written and as heard, during a game and right after "Jarvis", parses as kind "none" (69406 parses)
+PASS  echo: the old sentences, and a bunker left alone after "Cover,", are callouts to this parser (so the check above can tell)
+PASS  lens: every lens text of every line (42343, every wording and slot value of 4 fields) is at most 28 characters of A-Z 0-9 space - ? + · … : '
+PASS  lens: every lens text of every line the sweep made (15122) is at most 3 words: a place or a count is one word, "·" is not a word
+PASS  lens: the 3-word count rule itself, on lens templates (a slot is one word; "·" and a trailing +N are not words)
+PASS  lens: text handed to say() is made fit for the lens: upper case, other characters become spaces, at most 28
+PASS  lens: a callout confirmation handed to say() with its own lens text comes out clean
+PASS  mapped: on a map never measured the lanes, the bunkers to take and "lane closed" are what the map says (the shot itself is said as fact)
+PASS  mapped: the same game on a measured map says it plainly
+PASS  mapped: when the HUD does not say (mapped undefined), Jarvis speaks exactly as on a measured map
+PASS  mapped: ...the same lines at the same moments, only the map-based ones hedged
+PASS  mapped: nothing went wrong inside update()
+PASS  mapped: sightings, moves, eliminations, counts, sweeps, "no eyes" and the link are said word for word the same on a map never measured
+PASS  mapped: over the sweep (2680 lines made on maps never measured) no line says a lane, a bunker to take or a closed lane as certain, and the lens marks them with "?"
+PASS  fuzz: 3000 random and malformed game states: update() never throws, inside or out
+PASS  fuzz: ...and every line it returned was well formed
+PASS  rules: over the whole run (123753 calls of update(), 75230 lines) no call returned more than 2 lines
+PASS  rules: ...every list was in priority order (danger, IGL, event, hype)
+PASS  rules: ...and every line had sayable text (no digits, plain characters), lens text of at most 28 capitals, a priority, a key and a ttl
+TOTAL 318 / 318
+exit 0
+### node tests/test_fields.js
+PASS  FIELDS.list is exactly ['maui', 'sunol']  ["maui","sunol"]
+PASS  FIELDS holds list, maui and sunol and nothing else (SPEC.md)  list maui sunol
+PASS  fields.js also loads as a plain <script> (window.FIELDS, no module)
+PASS  fields.js loads with neither window nor module without throwing
+PASS  the data is frozen: 5 attempts to change it in place all fail  5 of 5 threw
+PASS  both layouts are different fields (not one copied)
+PASS  docs/FIELDS.md exists
+PASS  MAUI: id, name, title, layout, mapped are all there  {"id":"maui","name":"MAUI","title":"Maui Paintball · Olowalu speedball field","mapped":false}
+PASS  MAUI: mapped is false (nobody has measured this field on site; change this check only when someone has)
+PASS  MAUI: note is one short sentence, at most 90 characters  80 chars: From photo models (about 1.5 ft off), never measured: check the bunkers on site.
+PASS  MAUI: lensNote is upper case, at most 28 characters  16 chars: MAP NOT MEASURED
+PASS  MAUI: an unmapped field says so in both notes
+PASS  MAUI: FIELD.validate returns the layout unchanged
+PASS  MAUI: name fits (48), size is inside the limits validate allows  Maui speedball · photo model, not measured · 112 x 176 ft
+PASS  MAUI: every piece is a catalog type with x, y, rot; labels are at most 10 of A-Z 0-9 space  31 pieces
+PASS  MAUI: at most 40 pieces (the editor stops adding at 40; validate keeps 80)  31
+PASS  MAUI: FIELD.load takes it: name, width and length arrive, and FIELDS is left untouched
+PASS  MAUI: round trip: sent as JSON the way the server stores it, it loads to the same field
+PASS  MAUI: round trip: loading what load returned gives the same field again
+PASS  MAUI: bunkers drawn = 2 for each piece of our half + 1 for each piece on the 50 + 1 for each solo piece  54 bunkers from 31 pieces (8 on the 50, 0 solo)
+PASS  MAUI: the halves mirror as the format expects: our half stays on our side, theirs is its mirror image, pieces on the 50 sit at y = 0 once, a solo piece once on its own half
+PASS  MAUI: no two bunkers overlap (touching end to end is allowed, and two lengths of snake at a bend by no more than the tube is thick)
+PASS  MAUI: every bunker is inside the field
+PASS  MAUI: one spot per side for every piece standing on that side (or on the 50), plus the two bases  32 + 32
+PASS  MAUI: spot names are unique on our side and on theirs
+PASS  MAUI: names are callouts a lens line can hold: A-Z, 0-9, at most 10 characters; theirs are "their " + ours  HOME · SC · CAN 1 · MAYA 1 · D1 · MAYA 2 · D2 · S1 · MAYA 3 · TEMPLE 1 · CAN 2 · D3 · S2 · MAYA 4 · KNUCKLE 1 · S3 · D4 · BIG BRICK · CAN 3 · KNUCKLE 2 · S4 · BAR · BRICK · TEMPLE 2 · S50 · CAN 4 · TEMPLE 3 · CENTER · CAN 5 · CAN 6 · D50 · BASE
+PASS  MAUI: every spot (where a player stands) is on the field
+PASS  MAUI: no spot is inside a bunker (a player there could never be seen)
+PASS  MAUI: every spot of ours has its mirror on their side (to the 0.1 ft field.js rounds to; solo pieces aside)
+PASS  MAUI: it has a home base and their base, 3 ft inside each end line  BASE 0,85 · their BASE 0,-85
+PASS  MAUI: a HOME bunker stands in front of each base (within 5 ft of the center line, within 25 ft of the end line)  HOME spot 0.0,81.5
+PASS  MAUI: every name has a spoken form (FIELD.speakName)  HOME = "home", SC = "snake corner", CAN 1 = "can one", MAYA 1 = "maya one", D1 = "dorito one", MAYA 2 = "maya two"
+PASS  MAUI: snake and dorito callouts are spoken in words
+PASS  MAUI: S spots are on the snake side and D spots on the dorito side (FIELD.sideOf)
+PASS  MAUI: line of sight: FIELD.laneOpen agrees with walking the lane, on every lane from their spots to ours  982 lanes compared, 42 grazing ones skipped
+PASS  MAUI: line of sight: some lanes are open and some are closed  200 of 1024 open (20%)
+PASS  MAUI: line of sight: a lane and its mirror image always agree  0 differ
+PASS  MAUI: line of sight: every tall bunker stops a lane through its middle; a lane outside the field is open  22 tall bunkers
+PASS  MAUI: fits the HUD's full-field view (340 x 520 px box, hud.html): fills it, and the smallest bunker is still 5 px across  331 x 520 px at 2.95 px per ft, smallest bunker 6.2 px
+PASS  MAUI: the comment beside each piece in fields.js gives its real callout name
+PASS  MAUI: docs/FIELDS.md carries this exact layout as JSON (for the editor's Paste JSON)
+PASS  MAUI: docs/FIELDS.md lists exactly these callout names
+      maui: 112 x 176 ft, 31 pieces, 54 bunkers drawn (22 tall), closest pair 0.00 ft apart
+      names: HOME · SC · CAN 1 · MAYA 1 · D1 · MAYA 2 · D2 · S1 · MAYA 3 · TEMPLE 1 · CAN 2 · D3 · S2 · MAYA 4 · KNUCKLE 1 · S3 · D4 · BIG BRICK · CAN 3 · KNUCKLE 2 · S4 · BAR · BRICK · TEMPLE 2 · S50 · CAN 4 · TEMPLE 3 · CENTER · CAN 5 · CAN 6 · D50 · BASE
+PASS  SUNOL: id, name, title, layout, mapped are all there  {"id":"sunol","name":"SUNOL","title":"Sunol Paintball · turf speedball field","mapped":false}
+PASS  SUNOL: mapped is false (nobody has measured this field on site; change this check only when someone has)
+PASS  SUNOL: note is one short sentence, at most 90 characters  78 chars: From photo models (about 2 ft off), never measured: check the bunkers on site.
+PASS  SUNOL: lensNote is upper case, at most 28 characters  16 chars: MAP NOT MEASURED
+PASS  SUNOL: an unmapped field says so in both notes
+PASS  SUNOL: FIELD.validate returns the layout unchanged
+PASS  SUNOL: name fits (48), size is inside the limits validate allows  Sunol speedball · photo model, not measured · 120 x 190 ft
+PASS  SUNOL: every piece is a catalog type with x, y, rot; labels are at most 10 of A-Z 0-9 space  31 pieces
+PASS  SUNOL: at most 40 pieces (the editor stops adding at 40; validate keeps 80)  31
+PASS  SUNOL: FIELD.load takes it: name, width and length arrive, and FIELDS is left untouched
+PASS  SUNOL: round trip: sent as JSON the way the server stores it, it loads to the same field
+PASS  SUNOL: round trip: loading what load returned gives the same field again
+PASS  SUNOL: bunkers drawn = 2 for each piece of our half + 1 for each piece on the 50 + 1 for each solo piece  55 bunkers from 31 pieces (5 on the 50, 2 solo)
+PASS  SUNOL: the halves mirror as the format expects: our half stays on our side, theirs is its mirror image, pieces on the 50 sit at y = 0 once, a solo piece once on its own half
+PASS  SUNOL: no two bunkers overlap (touching end to end is allowed, and two lengths of snake at a bend by no more than the tube is thick)
+PASS  SUNOL: every bunker is inside the field
+PASS  SUNOL: one spot per side for every piece standing on that side (or on the 50), plus the two bases  31 + 31
+PASS  SUNOL: spot names are unique on our side and on theirs
+PASS  SUNOL: names are callouts a lens line can hold: A-Z, 0-9, at most 10 characters; theirs are "their " + ours  HOME · TEMPLE 1 · TEMPLE 2 · CAN 1 · D1 · SC · S1 · D2 · KNUCKLE 1 · TEMPLE 3 · S2 · TEMPLE 4 · D3 · KNUCKLE 2 · CAN 2 · S3 · TEMPLE 5 · KNUCKLE 3 · TEMPLE 6 · S4 · CAN 3 · KNUCKLE 4 · BRICK 1 · BRICK 2 · D50 · S50 · 50 CAN · CENTER S · CENTER · CENTER D · BAS
+PASS  SUNOL: every spot (where a player stands) is on the field
+PASS  SUNOL: no spot is inside a bunker (a player there could never be seen)
+PASS  SUNOL: every spot of ours has its mirror on their side (to the 0.1 ft field.js rounds to; solo pieces aside)
+PASS  SUNOL: it has a home base and their base, 3 ft inside each end line  BASE 0,92 · their BASE 0,-92
+PASS  SUNOL: a HOME bunker stands in front of each base (within 5 ft of the center line, within 25 ft of the end line)  HOME spot 0.3,88.6
+PASS  SUNOL: every name has a spoken form (FIELD.speakName)  HOME = "home", TEMPLE 1 = "temple one", TEMPLE 2 = "temple two", CAN 1 = "can one", D1 = "dorito one", SC = "snake corner"
+PASS  SUNOL: snake and dorito callouts are spoken in words
+PASS  SUNOL: S spots are on the snake side and D spots on the dorito side (FIELD.sideOf)
+PASS  SUNOL: line of sight: FIELD.laneOpen agrees with walking the lane, on every lane from their spots to ours  934 lanes compared, 27 grazing ones skipped
+PASS  SUNOL: line of sight: some lanes are open and some are closed  91 of 961 open (9%)
+PASS  SUNOL: line of sight: a lane and its mirror image always agree (solo pieces left out)  0 differ
+PASS  SUNOL: line of sight: every tall bunker stops a lane through its middle; a lane outside the field is open  37 tall bunkers
+PASS  SUNOL: fits the HUD's full-field view (340 x 520 px box, hud.html): fills it, and the smallest bunker is still 5 px across  328 x 520 px at 2.74 px per ft, smallest bunker 6.3 px
+PASS  SUNOL: the comment beside each piece in fields.js gives its real callout name
+PASS  SUNOL: docs/FIELDS.md carries this exact layout as JSON (for the editor's Paste JSON)
+PASS  SUNOL: docs/FIELDS.md lists exactly these callout names
+      sunol: 120 x 190 ft, 31 pieces, 55 bunkers drawn (37 tall), closest pair 0.00 ft apart
+      names: HOME · TEMPLE 1 · TEMPLE 2 · CAN 1 · D1 · SC · S1 · D2 · KNUCKLE 1 · TEMPLE 3 · S2 · TEMPLE 4 · D3 · KNUCKLE 2 · CAN 2 · S3 · TEMPLE 5 · KNUCKLE 3 · TEMPLE 6 · S4 · CAN 3 · KNUCKLE 4 · BRICK 1 · BRICK 2 · D50 · S50 · 50 CAN · CENTER S · CENTER · CENTER D · BASE
+TOTAL 77 / 77
+exit 0
+### node tests/test_field_solo.js
+PASS  fixture has two solo pieces, one on each half
+PASS  validate keeps solo and keeps a negative y for a solo piece
+PASS  validate still clamps an ordinary piece to our half
+PASS  bunkers: 2 per mirrored piece, 1 per piece on the 50, 1 per solo piece  54
+PASS  spot names unique on each side
+PASS  no spot has a missing or "undefined" name
+PASS  no bunker has a missing or "undefined" name
+PASS  our MINI CAN: one spot, on our half  [{"name":"MINI CAN","x":29.5,"y":18.2,"side":"us"}]
+PASS  their MINI CAN: one spot, on their half  [{"name":"their MINI CAN","x":30,"y":-9.1,"side":"them"}]
+PASS  each solo can is drawn once, on the half it stands on
+PASS  every spot and bunker number is finite
+PASS  nearestSpot by the their-side can finds their MINI CAN  their MINI CAN
+PASS  four solo pieces, two per half: no "undefined" anywhere  S1, their S1, their CAN 1, their CAN 2, CAN 1, CAN 2, TEMPLE, their TEMPLE, BASE, their BASE
+PASS  four solo pieces: names unique on each side
+PASS  four solo pieces: two spots of ours and two of theirs come from them  S1 us, their S1 them, their CAN 1 them, their CAN 2 them, CAN 1 us, CAN 2 us, TEMPLE us, their TEMPLE them, BASE us, their BASE them
+PASS  loading the template afterwards still works (no solo leftovers)
+TOTAL 16 / 16
+exit 0
+### node tests/repro_09_field_model.js
+PASS  a) a layout with piece type "__proto__" loads (the piece is ignored)  ["BASE","their BASE"]
+PASS  a) a layout with piece type "constructor": no bunker with NaN geometry, no made-up spot  {"threw":null,"spotsWithNaN":[],"bunkers":0}
+PASS  b) two bunkers both labelled HOME get different callout names  {"duplicates":[]}
+PASS  b) a label equal to an automatic name (S1, BASE) does not make two spots with one name  {"duplicates":[]}
+PASS  b) two snake beams on the 50 get different names  {"duplicates":[]}
+PASS  c) a lane corner-to-corner through a tall temple is blocked (like the lanes right next to it)  {"through both corners":"blocked","half a foot off":"blocked","through the middle":"blocked"}
+PASS  c) (control) the same lane through a round can is blocked
+
+7 / 7 passed
+exit 0
+### node tests/test_guide.js
+PASS  the page lists phrases to check  22
+PASS  what the page shows is exactly what is checked
+PASS  maui: "theirs snake two" -> event:enemy  event:enemy
+PASS  maui: "ours snake one" -> event:mate  event:mate
+PASS  maui: "one in snake fifty" -> event:enemy  event:enemy
+PASS  maui: "two on D2" -> event:enemy  event:enemy
+PASS  maui: "he moved to D3" -> event:move  event:move
+PASS  maui: "pinned from snake one" -> event:shot  event:shot
+PASS  maui: "snake fifty is out" -> event:out  event:out
+PASS  maui: "three left" -> event:count  event:count
+PASS  maui: "I'm in D2" -> event:me  event:me
+PASS  maui: "Tyler is in snake one" -> event:mate  event:mate
+PASS  maui: "Jarvis, who's left?" -> question:who  question:who
+PASS  maui: "Jarvis, am I open?" -> question:open  question:open
+PASS  maui: "Jarvis, where do I go?" -> question:go  question:go
+PASS  maui: "Jarvis, what's the count?" -> question:count  question:count
+PASS  maui: "Jarvis, how much time?" -> question:time  question:time
+PASS  maui: "Jarvis, repeat" -> question:repeat  question:repeat
+PASS  maui: "Jarvis, scratch that" -> command:undo  command:undo
+PASS  maui: "Jarvis, new point" -> command:newpoint  command:newpoint
+PASS  maui: "Jarvis, switch sides" -> command:flip  command:flip
+PASS  maui: "Jarvis, tactical" -> command:tactical  command:tactical
+PASS  maui: "Jarvis, quiet" -> command:quiet  command:quiet
+PASS  maui: "Jarvis, full" -> command:full  command:full
+PASS  sunol: "theirs snake two" -> event:enemy  event:enemy
+PASS  sunol: "ours snake one" -> event:mate  event:mate
+PASS  sunol: "one in snake fifty" -> event:enemy  event:enemy
+PASS  sunol: "two on D2" -> event:enemy  event:enemy
+PASS  sunol: "he moved to D3" -> event:move  event:move
+PASS  sunol: "pinned from snake one" -> event:shot  event:shot
+PASS  sunol: "snake fifty is out" -> event:out  event:out
+PASS  sunol: "three left" -> event:count  event:count
+PASS  sunol: "I'm in D2" -> event:me  event:me
+PASS  sunol: "Tyler is in snake one" -> event:mate  event:mate
+PASS  sunol: "Jarvis, who's left?" -> question:who  question:who
+PASS  sunol: "Jarvis, am I open?" -> question:open  question:open
+PASS  sunol: "Jarvis, where do I go?" -> question:go  question:go
+PASS  sunol: "Jarvis, what's the count?" -> question:count  question:count
+PASS  sunol: "Jarvis, how much time?" -> question:time  question:time
+PASS  sunol: "Jarvis, repeat" -> question:repeat  question:repeat
+PASS  sunol: "Jarvis, scratch that" -> command:undo  command:undo
+PASS  sunol: "Jarvis, new point" -> command:newpoint  command:newpoint
+PASS  sunol: "Jarvis, switch sides" -> command:flip  command:flip
+PASS  sunol: "Jarvis, tactical" -> command:tactical  command:tactical
+PASS  sunol: "Jarvis, quiet" -> command:quiet  command:quiet
+PASS  sunol: "Jarvis, full" -> command:full  command:full
+PASS  maui: "two on D2" is two enemies at their D2 (one mark each)  [["enemy","their D2"],["enemy","their D2"]]
+PASS  sunol: "two on D2" is two enemies at their D2 (one mark each)  [["enemy","their D2"],["enemy","their D2"]]
+PASS  the page says a doubled-up callout makes two marks (not "one, not two")
+TOTAL 49 / 49
+exit 0
+### node tests/test_callouts_server.js   (HUD_TEST_PORT=3171: the first try shared port 3124 with the lens suite running beside it, and stopped)
+
+TOTAL 137 / 137
+exit 0
+### node tests/repro_01_server_crash_bad_url.js
+PASS  GET // : the server answers it and is still up afterwards  {"answer":"HTTP/1.1 400 Bad Request","after":200,"exit":null,"err":""}
+PASS  GET //?rsd : the server answers it and is still up afterwards  {"answer":"HTTP/1.1 400 Bad Request","after":200,"exit":null,"err":""}
+PASS  GET /\\ : the server answers it and is still up afterwards  {"answer":"HTTP/1.1 400 Bad Request","after":200,"exit":null,"err":""}
+PASS  GET //x:99999/ : the server answers it and is still up afterwards  {"answer":"HTTP/1.1 400 Bad Request","after":200,"exit":null,"err":""}
+PASS  GET //a|b : the server answers it and is still up afterwards  {"answer":"HTTP/1.1 400 Bad Request","after":200,"exit":null,"err":""}
+
+5 / 5 passed
+exit 0
+### node tests/repro_06_newest_marks_dropped.js
+PASS  41 marks posted (40 stale + 1 new): the new sighting is among the marks the server keeps  {"status":204,"kept":40,"first":"old2","last":"NEW"}
+
+1 / 1 passed
+exit 0
+### node tests/repro_07_utf8_body_split.js
+PASS  a layout name sent in two TCP chunks is stored as sent  {"stored":"Maui · Olowalu"}
+
+1 / 1 passed
+exit 0
+### node tests/repro_08_unbounded_growth.js
+PASS  a) 30000 GET /state?room=<new name> cost no more memory than 30000 GETs of one room  {"one room":"+18 MB","new rooms":"+17 MB"}
+PASS  b) 600 rooms each posted one large state: the server keeps a bounded number of rooms and a bounded file  {"roomsKept":200,"file":"6.0 MB"}
+PASS  c) a client that stopped reading is dropped, not queued for without end  {"serverMemoryWhileItWasStuck":"+12 MB","queuedAndDeliveredWhenItReadAgain":"4.1 MB","droppedByServer":true}
+
+3 / 3 passed
+exit 0
+### node tests/repro_20_saved_is_not_saved.js
+PASS  a) layout saved (POST 200), server restarted 0.3 s later: the layout is still there  {"layoutAfterRestart":"my field"}
+PASS  b) 6 s of taps 0.5 s apart with a layout saved in the middle, then a crash: both are on disk  {"gameOnDisk":true,"layoutOnDisk":true}
+
+2 / 2 passed
+exit 0

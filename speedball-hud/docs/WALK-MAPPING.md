@@ -108,51 +108,51 @@ callout name (S1, D2, HOME…) is on the bunker it would be on after a perfect w
 #### Table 1. White noise only (each fix independent). Template layout, 100 walks per row. Errors in feet.
 | GPS noise per fix, walk | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
 |---|---|---|---|---|---|---|---|
-| 1 m, one pass, plain averaging, nothing else | 3.0 | 5.7 | 11.4 | 16 % | 0 % | 100 % | 0 / 100 / 0 |
-| 1 m, one pass + back to base, everything on | 2.5 | 5.1 | 9.7 | 21 % | 0 % | 100 % | 0 / 100 / 0 |
+| 1 m, one pass, plain averaging, nothing else | 3.0 | 5.7 | 11.4 | 16 % | 0 % | 99 % | 0 / 100 / 0 |
+| 1 m, one pass + back to base, everything on | 2.5 | 5.1 | 9.7 | 21 % | 0 % | 99 % | 0 / 100 / 0 |
 | 1 m, two passes, everything on | 2.0 | 3.6 | 6.2 | 80 % | 0 % | 100 % | 8 / 92 / 0 |
-| 2 m, one pass, plain averaging, nothing else | 5.6 | 10.5 | 21.5 | 0 % | 0 % | 94 % | 0 / 68 / 32 |
-| 2 m, one pass + back to base, everything on | 4.7 | 9.1 | 16.6 | 0 % | 0 % | 96 % | 0 / 89 / 11 |
+| 2 m, one pass, plain averaging, nothing else | 5.6 | 10.5 | 21.5 | 0 % | 0 % | 93 % | 0 / 68 / 32 |
+| 2 m, one pass + back to base, everything on | 4.7 | 9.1 | 16.6 | 0 % | 0 % | 95 % | 0 / 89 / 11 |
 | 2 m, two passes, everything on | 3.5 | 6.5 | 11.8 | 0 % | 0 % | 99 % | 0 / 98 / 2 |
-| 3 m, one pass, plain averaging, nothing else | 8.2 | 15.2 | 31.8 | 0 % | 9 % | 87 % | 0 / 0 / 100 |
-| 3 m, one pass + back to base, everything on | 6.8 | 13.2 | 26.1 | 0 % | 7 % | 90 % | 0 / 2 / 98 |
-| 3 m, two passes, everything on | 5.0 | 9.5 | 20.0 | 0 % | 1 % | 94 % | 0 / 37 / 63 |
-| 5 m, one pass, plain averaging, nothing else | 13.0 | 24.2 | 42.5 | 0 % | 65 % | 74 % | 0 / 0 / 100 |
-| 5 m, one pass + back to base, everything on | 11.0 | 21.5 | 42.2 | 0 % | 60 % | 79 % | 0 / 0 / 100 |
-| 5 m, two passes, everything on | 8.1 | 15.4 | 33.5 | 0 % | 22 % | 85 % | 0 / 0 / 100 |
+| 3 m, one pass, plain averaging, nothing else | 8.2 | 15.2 | 31.8 | 0 % | 9 % | 85 % | 0 / 0 / 100 |
+| 3 m, one pass + back to base, everything on | 6.8 | 13.2 | 26.1 | 0 % | 7 % | 87 % | 0 / 2 / 98 |
+| 3 m, two passes, everything on | 5.0 | 9.5 | 20.0 | 0 % | 1 % | 93 % | 0 / 37 / 63 |
+| 5 m, one pass, plain averaging, nothing else | 13.0 | 24.2 | 42.5 | 0 % | 65 % | 71 % | 0 / 0 / 100 |
+| 5 m, one pass + back to base, everything on | 11.0 | 21.5 | 42.2 | 0 % | 60 % | 76 % | 0 / 0 / 100 |
+| 5 m, two passes, everything on | 8.1 | 15.4 | 33.5 | 0 % | 22 % | 83 % | 0 / 0 / 100 |
 
 #### Table 2. The same white noise plus: smoothed error 0.7 m (10 s memory), slow wander 2 m (10 min memory), a 10 m jump every 2 min on average.
 | GPS noise per fix, walk | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
 |---|---|---|---|---|---|---|---|
-| 1 m + extras, one pass, plain averaging, nothing else | 6.9 | 13.6 | 49.3 | 0 % | 13 % | 93 % | 0 / 100 / 0 |
-| 1 m + extras, one pass + back to base, everything on | 4.9 | 9.6 | 30.5 | 0 % | 4 % | 97 % | 0 / 89 / 11 |
+| 1 m + extras, one pass, plain averaging, nothing else | 6.9 | 13.6 | 49.3 | 0 % | 13 % | 91 % | 0 / 100 / 0 |
+| 1 m + extras, one pass + back to base, everything on | 4.9 | 9.6 | 30.5 | 0 % | 4 % | 96 % | 0 / 89 / 11 |
 | 1 m + extras, two passes, everything on | 3.4 | 6.7 | 18.3 | 5 % | 0 % | 99 % | 0 / 95 / 5 |
-| 2 m + extras, one pass, plain averaging, nothing else | 8.3 | 16.0 | 49.9 | 0 % | 16 % | 89 % | 0 / 3 / 97 |
-| 2 m + extras, one pass + back to base, everything on | 6.8 | 13.5 | 51.3 | 0 % | 7 % | 92 % | 0 / 36 / 64 |
-| 2 m + extras, two passes, everything on | 5.0 | 10.0 | 24.2 | 0 % | 1 % | 96 % | 0 / 57 / 43 |
-| 3 m + extras, one pass, plain averaging, nothing else | 10.1 | 19.4 | 53.3 | 0 % | 30 % | 83 % | 0 / 0 / 100 |
-| 3 m + extras, one pass + back to base, everything on | 8.5 | 16.5 | 53.3 | 0 % | 13 % | 88 % | 0 / 0 / 100 |
-| 3 m + extras, two passes, everything on | 6.2 | 12.5 | 30.5 | 0 % | 4 % | 93 % | 0 / 6 / 94 |
-| 5 m + extras, one pass, plain averaging, nothing else | 14.5 | 26.9 | 61.6 | 0 % | 68 % | 72 % | 0 / 0 / 100 |
-| 5 m + extras, one pass + back to base, everything on | 12.7 | 24.7 | 61.5 | 0 % | 65 % | 77 % | 0 / 0 / 100 |
-| 5 m + extras, two passes, everything on | 9.2 | 17.7 | 45.1 | 0 % | 28 % | 85 % | 0 / 0 / 100 |
+| 2 m + extras, one pass, plain averaging, nothing else | 8.3 | 16.0 | 49.9 | 0 % | 16 % | 87 % | 0 / 3 / 97 |
+| 2 m + extras, one pass + back to base, everything on | 6.8 | 13.5 | 51.3 | 0 % | 7 % | 90 % | 0 / 36 / 64 |
+| 2 m + extras, two passes, everything on | 5.0 | 10.0 | 24.2 | 0 % | 1 % | 94 % | 0 / 57 / 43 |
+| 3 m + extras, one pass, plain averaging, nothing else | 10.1 | 19.4 | 53.3 | 0 % | 30 % | 81 % | 0 / 0 / 100 |
+| 3 m + extras, one pass + back to base, everything on | 8.5 | 16.5 | 53.3 | 0 % | 13 % | 86 % | 0 / 0 / 100 |
+| 3 m + extras, two passes, everything on | 6.2 | 12.5 | 30.5 | 0 % | 4 % | 91 % | 0 / 6 / 94 |
+| 5 m + extras, one pass, plain averaging, nothing else | 14.5 | 26.9 | 61.6 | 0 % | 68 % | 70 % | 0 / 0 / 100 |
+| 5 m + extras, one pass + back to base, everything on | 12.7 | 24.7 | 61.5 | 0 % | 65 % | 74 % | 0 / 0 / 100 |
+| 5 m + extras, two passes, everything on | 9.2 | 17.7 | 45.1 | 0 % | 28 % | 83 % | 0 / 0 / 100 |
 
 #### Table 3. One thing switched off at a time. GPS: 1 m white + the extras of table 2. Two passes unless the row says otherwise.
 | what is different | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
 |---|---|---|---|---|---|---|---|
 | everything on (two passes) | 3.4 | 6.7 | 18.3 | 5 % | 0 % | 99 % | 0 / 95 / 5 |
 | outlier rejection inside a hold off | 3.5 | 6.7 | 17.8 | 4 % | 0 % | 99 % | 0 / 91 / 9 |
-| jump guard off | 3.9 | 8.5 | 25.2 | 0 % | 1 % | 98 % | 0 / 81 / 19 |
-| outlier rejection and jump guard both off | 3.9 | 8.1 | 26.0 | 0 % | 1 % | 98 % | 0 / 85 / 15 |
+| jump guard off | 3.9 | 8.5 | 25.2 | 0 % | 1 % | 97 % | 0 / 81 / 19 |
+| outlier rejection and jump guard both off | 3.9 | 8.1 | 26.0 | 0 % | 1 % | 97 % | 0 / 85 / 15 |
 | "fixes close in time share their error" off | 3.5 | 7.0 | 17.4 | 3 % | 0 % | 99 % | 0 / 38 / 62 |
 | centre-line bunkers not pinned to the 50 | 3.5 | 6.7 | 18.3 | 5 % | 0 % | 99 % | 0 / 95 / 5 |
 | no-overlap / inside-the-field off | 3.5 | 6.7 | 18.3 | 6 % | 0 % | 99 % | 0 / 95 / 5 |
 | snake beams not put on one line | 3.5 | 6.7 | 18.3 | 4 % | 0 % | 99 % | 0 / 95 / 5 |
 | second pass in reverse order | 3.5 | 7.1 | 19.3 | 8 % | 0 % | 99 % | 0 / 91 / 9 |
 | holds of 8 s instead of 4 s | 3.5 | 6.8 | 18.7 | 7 % | 0 % | 99 % | 0 / 95 / 5 |
-| no second pass (one pass + back to base) | 4.9 | 9.6 | 30.5 | 0 % | 4 % | 97 % | 0 / 89 / 11 |
-| one pass, never back to base | 5.9 | 11.9 | 28.5 | 0 % | 4 % | 95 % | 0 / 90 / 10 |
-| one pass, never back to base, every constraint off | 6.9 | 13.6 | 49.3 | 0 % | 13 % | 93 % | 0 / 100 / 0 |
+| no second pass (one pass + back to base) | 4.9 | 9.6 | 30.5 | 0 % | 4 % | 96 % | 0 / 89 / 11 |
+| one pass, never back to base | 5.9 | 11.9 | 28.5 | 0 % | 4 % | 94 % | 0 / 90 / 10 |
+| one pass, never back to base, every constraint off | 6.9 | 13.6 | 49.3 | 0 % | 13 % | 91 % | 0 / 100 / 0 |
 
 The second pass is walked in the same order as the first. The reverse order measures the same within the noise of
 100 walks; the same order was kept because every point is then re-visited a full pass later and the instruction is
@@ -163,15 +163,15 @@ simpler.
 |---|---|---|---|---|---|---|---|
 | white 0.5 m (an optimistic best case) | 1.1 | 2.2 | 4.5 | 100 % | 0 % | 100 % | 100 / 0 / 0 |
 | smoothed 1 m, 10 s memory, no white | 3.0 | 5.7 | 9.8 | 8 % | 0 % | 99 % | 0 / 100 / 0 |
-| the same, holds of 8 s | 2.7 | 5.1 | 8.9 | 27 % | 0 % | 100 % | 0 / 100 / 0 |
-| smoothed 2 m, 30 s memory | 6.0 | 11.0 | 20.3 | 0 % | 0 % | 95 % | 0 / 72 / 28 |
+| the same, holds of 8 s | 2.7 | 5.1 | 8.9 | 27 % | 0 % | 99 % | 0 / 100 / 0 |
+| smoothed 2 m, 30 s memory | 6.0 | 11.0 | 20.3 | 0 % | 0 % | 94 % | 0 / 72 / 28 |
 | wander 2 m, 30 min memory, white 0.3 m | 1.5 | 3.0 | 5.9 | 94 % | 0 % | 100 % | 95 / 5 / 0 |
 | wander 2 m, 10 min memory, white 0.3 m | 2.5 | 4.5 | 8.5 | 67 % | 0 % | 100 % | 15 / 83 / 2 |
 | the same, one pass + back to base | 3.2 | 6.3 | 12.3 | 17 % | 0 % | 99 % | 0 / 100 / 0 |
-| the same, one pass, never back to base | 4.0 | 8.2 | 15.5 | 13 % | 0 % | 98 % | 0 / 100 / 0 |
-| wander 3 m, 5 min memory, white 0.3 m | 4.6 | 8.5 | 16.0 | 4 % | 0 % | 98 % | 0 / 81 / 19 |
+| the same, one pass, never back to base | 4.0 | 8.2 | 15.5 | 13 % | 0 % | 97 % | 0 / 100 / 0 |
+| wander 3 m, 5 min memory, white 0.3 m | 4.6 | 8.5 | 16.0 | 4 % | 0 % | 97 % | 0 / 81 / 19 |
 | "good phone": 0.5 m white, 0.4 m smoothed, 1.5 m wander (15 min), rare jumps | 2.1 | 4.0 | 7.1 | 80 % | 0 % | 100 % | 7 / 93 / 0 |
-| the same, one pass + back to base | 3.0 | 5.5 | 10.1 | 21 % | 0 % | 100 % | 0 / 100 / 0 |
+| the same, one pass + back to base | 3.0 | 5.5 | 10.1 | 21 % | 0 % | 99 % | 0 / 100 / 0 |
 | the same, phone always claims ±4.7 m | 2.1 | 3.9 | 7.8 | 77 % | 0 % | 100 % | 2 / 98 / 0 |
 | the same, phone claims a random ±2-25 m | 2.2 | 4.2 | 7.6 | 71 % | 0 % | 100 % | 0 / 91 / 9 |
 | the same, he always stands 1 ft closer than asked | 2.1 | 4.0 | 6.7 | 73 % | 0 % | 100 % | 9 / 91 / 0 |
@@ -184,11 +184,11 @@ later is a fresh look.
 | layout, GPS error | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
 |---|---|---|---|---|---|---|---|
 | tight (24 pieces, some 9 ft apart), "good phone" | 2.2 | 4.3 | 9.0 | 57 % | 0 % | 100 % | 9 / 91 / 0 |
-| tight (24 pieces, some 9 ft apart), 1 m + extras | 3.6 | 6.8 | 29.5 | 0 % | 1 % | 99 % | 0 / 95 / 5 |
-| tight (24 pieces, some 9 ft apart), 3 m white | 5.1 | 9.8 | 17.7 | 0 % | 12 % | 97 % | 0 / 23 / 77 |
-| small (10 pieces, 100 x 70 ft), "good phone" | 2.1 | 3.6 | 6.8 | 85 % | 0 % | 99 % | 19 / 81 / 0 |
-| small (10 pieces, 100 x 70 ft), 1 m + extras | 3.6 | 6.5 | 17.9 | 17 % | 1 % | 98 % | 0 / 99 / 1 |
-| small (10 pieces, 100 x 70 ft), 3 m white | 5.5 | 10.1 | 18.6 | 0 % | 1 % | 95 % | 0 / 35 / 65 |
+| tight (24 pieces, some 9 ft apart), 1 m + extras | 3.6 | 6.8 | 29.5 | 0 % | 1 % | 98 % | 0 / 95 / 5 |
+| tight (24 pieces, some 9 ft apart), 3 m white | 5.1 | 9.8 | 17.7 | 0 % | 12 % | 95 % | 0 / 23 / 77 |
+| small (10 pieces, 100 x 70 ft), "good phone" | 2.1 | 3.6 | 6.8 | 85 % | 0 % | 95 % | 19 / 81 / 0 |
+| small (10 pieces, 100 x 70 ft), 1 m + extras | 3.6 | 6.5 | 17.9 | 17 % | 1 % | 93 % | 0 / 99 / 1 |
+| small (10 pieces, 100 x 70 ft), 3 m white | 5.5 | 10.1 | 18.6 | 0 % | 1 % | 91 % | 0 / 35 / 65 |
 
 #### Table 6. What the grade is worth: all 2800 two-pass walks above, by the grade the app gave.
 | grade | walks | every bunker within 5 ft | within 6 ft | within 8 ft | median bunker error |

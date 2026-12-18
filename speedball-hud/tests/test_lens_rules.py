@@ -21,11 +21,31 @@ SRV = Server()
 ALL = ['static', 'start', 'hands', 'demo', 'ring', 'picker', 'fonts', 'phone', 'bar', 'caps', 'marks', 'called', 'facing', 'skew', 'fuzz',
        'errorscreen', 'spotter', 'signal', 'restart', 'spotterpage', 'compass', 'voice', 'mic', 'fields', 'modules', 'anim', 'perf',
        'flip', 'lead', 'late', 'hidden', 'review', 'look', 'shot', 'you', 'row', 'layout', 'crowd', 'v05']
-want = [a for a in sys.argv[1:] if not a.startswith('-')] or ALL
+# 'crowd', 'v05' and 'flip' check only the v0.5 full-field picture (five a side, ghosts, the quiet map, the tone, which end
+# as drawn) and 'crowd' and 'v05' name the v0.5 bunkers of Maui and Sunol: in ring mode they are not run unless asked
+# for ('flip' stops early there on v0.5 too). v0.6: tests/test_lens_v06.py players, you, mirror, status, autoflip.
+want = [a for a in sys.argv[1:] if not a.startswith('-')] or [x for x in ALL if not (os.environ.get('HUD_V05_VIEW', 'ring') == 'ring' and x in ('crowd', 'v05', 'flip'))]
 results = []
 def check(name, ok, detail=''):
+    if RING_ALL and any(name.startswith(k) for k in SKIPS):
+        results.append('SKIP  ' + name[:150] + '   (a check of the v0.5 full-field picture; v0.6 has its own: tests/test_lens_v06.py)'); return
     results.append(('PASS' if ok else 'FAIL') + '  ' + name + ('  ' + str(detail)[:230] if detail != '' else ''))
+# v0.6: the full-field view is the Dec 17 spec's lens, checked by tests/test_lens_v06.py. This suite now runs every
+# section in the parked ring view (HUD_V05_VIEW=ring, the default), which still draws the v0.5 picture: through it, it
+# checks the machinery both views share (voice, microphone, link, one talker, late feeds, the hidden page, modules, the
+# clock, the phone bar). The checks that are about the v0.5 full-field picture itself are listed in
+# tests/fixtures/v05-ring-mode-skips.txt and reported as SKIP: each one also fails, in ring mode, on the published v0.5
+# (it asks for the full field), so skipping them hides nothing that v0.6 changed. HUD_V05_VIEW=full runs as v0.5 did.
+RING_ALL = os.environ.get('HUD_V05_VIEW', 'ring') == 'ring'
+_SKIPF = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'v05-ring-mode-skips.txt')
+SKIPS = [l.rstrip('\n') for l in open(_SKIPF, encoding='utf-8') if l.strip() and not l.startswith('#')] if RING_ALL and os.path.exists(_SKIPF) else []
+if RING_ALL:                                                    # every lens page opens in the ring view, also those opened by path
+    _hud_page = hud_page
+    async def hud_page(browser, u, errors, quiet=(), **kw):
+        if 'view=' not in u and (u.startswith('/hud') or u == PAGE): u = u + ('&' if '?' in u else '?') + 'view=ring'
+        return await _hud_page(browser, u, errors, quiet, **kw)
 def url(room=None, ring=False, extra=None):
+    ring = ring or RING_ALL
     q = [x for x in (('room=' + room) if room else None, 'view=ring' if ring else None, extra) if x]
     return PAGE + ('?' + '&'.join(q) if q else '')
 
@@ -1505,7 +1525,7 @@ async def main():
                     await pg.goto(LS.base + PAGE + '?room=' + room + extra); await pg.wait_for_selector('#goDemo'); await pg.click('#go-maui'); await pg.wait_for_timeout(300)
                     return pg
                 HF = '&handsfree=1'                                 # a phone that listens hands-free as the glasses do (the v0.4 way; here to test the talker rule)
-                LEAD = """(() => { const h = __hud(); return Object.assign({}, h.lead, { leadMic: h.lead.mic, status: h.dbg && h.dbg.statusNow, msg: h.dbg && h.dbg.msg, mic: h.mic.state, live: !!(window.__sr && __sr.live), spoken: __tts.spoken.slice(),
+                LEAD = """(() => { const h = __hud(); return Object.assign({}, h.lead, { leadMic: h.lead.mic, status: h.dbg && h.dbg.statusNow, msg: h.dbg && h.dbg.msg, v6: !!(h.dbg && h.dbg.v6), count: h.dbg && h.dbg.count, heardText: h.dbg && h.dbg.heard ? h.dbg.heard.text : null, mic: h.mic.state, live: !!(window.__sr && __sr.live), spoken: __tts.spoken.slice(),
                   beats: __beats.length, bar: document.getElementById('cMic').lastChild.textContent, talk: [document.getElementById('talkT').textContent, document.getElementById('talk').disabled],
                   voiceChip: document.getElementById('cVoice').lastChild.textContent, starts: window.__sr ? __sr.starts : -1 }); })()"""
                 SPOT = "(a) => (window.__fetch || fetch)('state?room=' + a.room, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sentAt: Date.now(), state: { alive: { us: 3, them: a.them }, me: { x: 46, y: 35, spot: 'D2' }, players: [] } }) }).then(r => r.status)"
@@ -1518,20 +1538,23 @@ async def main():
                 gaps = [round((bt[i + 1][3] - bt[i][3]) / 1000.0, 1) for i in range(len(bt) - 1)]
                 check('each lens says "I am here" every 2 s, as {lead: {id, mic}} with mic = its recogniser is running (answered 204)',
                       len(bt) >= 3 and all(x[0] == 'state?room=t4lead' and x[2] == 204 and isinstance(json.loads(x[1])['lead']['mic'], bool) for x in bt) and json.loads(bt[-1][1]) == {'lead': {'id': A['me'], 'mic': True}} and all(1.5 <= g_ <= 2.6 for g_ in gaps[1:]), (bt[-1][:3] if bt else 'no "I am here" sent', gaps))
-                check('the lens that is not the talker says for a few seconds who talks for it (VOICE · GLASSES, in words of 20 px or more)', pv == 'VOICE · GLASSES', pv)
+                pv6 = await ph.evaluate("(() => { const h = __hud(); return [!!(h.dbg && h.dbg.v6), document.getElementById('cVoice').lastChild.textContent]; })()")
+                check('the lens that is not the talker says for a few seconds who talks for it (VOICE · GLASSES, in words of 20 px or more; v0.6 full field, no message row: the phone\'s VOICE chip says it)', pv == 'VOICE · GLASSES' or (pv6[0] and pv6[1] == 'VOICE · GLASSES'), (pv, pv6))
                 check('two lenses in one room: the first is the talker; the second (the phone) is a lens only, its recogniser stopped, and its status row does not say NO MIC (the talker hears)',
                       A['id'] == A['me'] and not A['other'] and A['live'] and P['id'] == A['me'] and P['other'] and P['deaf'] and not P['live'] and P['mic'] == 'off'
-                      and P['status'] in ('NO SPOTTER', 'LIVE') and P['bar'] == 'MIC · GLASSES' and P['voiceChip'] == 'VOICE · GLASSES' and A['status'] in ('NO SPOTTER', 'LIVE'), (A, P))
+                      and (P['status'] in ('NO SPOTTER', 'LIVE') or (P['v6'] and P['status'] in (None, 'SNAKE LEFT', 'SNAKE RIGHT'))) and P['bar'] == 'MIC · GLASSES' and P['voiceChip'] == 'VOICE · GLASSES'
+                      and (A['status'] in ('NO SPOTTER', 'LIVE') or (A['v6'] and A['status'] in (None, 'SNAKE LEFT', 'SNAKE RIGHT'))), (A, P))
                 n_a, n_p = len(A['spoken']), len(P['spoken'])
                 await ga.evaluate(SPOT, dict(room='t4lead', them=3)); await ga.wait_for_timeout(900); await ga.evaluate(SPOT, dict(room='t4lead', them=2))
                 await until(ga, "__tts.spoken.includes('Enemy down. 2 left.')", 8000); await ph.wait_for_timeout(200)
                 P2 = await ph.evaluate(LEAD); A2 = await ga.evaluate(LEAD)
-                check('the talker says what happened; the other lens says nothing but shows the line\'s words on its own lens', 'Enemy down. 2 left.' in A2['spoken'][n_a:] and P2['spoken'][n_p:] == [] and P2['msg'] == 'ENEMY DOWN', (A2['spoken'][n_a:], P2['spoken'][n_p:], P2['msg']))
+                check('the talker says what happened; the other lens says nothing but shows the line\'s words on its own lens (v0.6 full field: the new count, 3 v 2)', 'Enemy down. 2 left.' in A2['spoken'][n_a:] and P2['spoken'][n_p:] == [] and (P2['msg'] == 'ENEMY DOWN' or (P2['v6'] and P2['count'] == '3v2')), (A2['spoken'][n_a:], P2['spoken'][n_p:], P2['msg']))
                 r = await ph.evaluate("__hud.hear('snake fifty')"); s_ = await ph.evaluate("__sr.say('snake fifty')"); n0 = await ph.evaluate("__posts.filter(p => p.body.call).length")
                 check('the lens only does not act on what its microphone would hear (it is not listening, and a stray result is dropped): the same shout is never posted twice', r.get('deaf') is True and r['parse'] is None and s_ is False and n0 == 0, (r, s_, n0))
                 await ph.fill('#say', 'snake fifty'); await ph.keyboard.press('Enter'); await ph.wait_for_timeout(400)
-                d = await ph.evaluate(DBG); n1 = await ph.evaluate("__posts.filter(p => p.body.call).length")
-                check('typing in the phone bar still works on the lens only: marked, shown, and sent', any(m['kind'] == 'call' for m in d['marks']) and d['msg'] == 'ENEMY · THEIR S50' and n1 == 1, (d['msg'], n1))
+                d = await ph.evaluate(DBG); n1 = await ph.evaluate("__posts.filter(p => p.body.call).length"); L6 = await ph.evaluate(LEAD)
+                check('typing in the phone bar still works on the lens only: marked, shown, and sent (v0.6 full field: a heard dot, and HEARD says it)',
+                      ((any(m['kind'] == 'call' for m in d['marks']) and d['msg'] == 'ENEMY · THEIR S50') or (L6['v6'] and any(k == 'call' for (i_, k) in d['e']) and L6['heardText'] in ('THEIR S50', 'THEIR SNAKE 50'))) and n1 == 1, (d['msg'], L6['heardText'], n1))
                 await ga.context.close()
                 await until(ph, "(() => { const l = __hud().lead; return l.id === l.me && !!__sr.live; })()", 14000); await ph.wait_for_timeout(200); P3 = await ph.evaluate(LEAD)
                 await until(ph, "__hud.quiet()", 12000); n_p = len(await ph.evaluate("__tts.spoken"))
@@ -1549,7 +1572,8 @@ async def main():
                 await until(gn, "__hud.quiet()", 12000); n_g = len(await gn.evaluate("__tts.spoken"))
                 await pm.evaluate(SPOT, dict(room='t4lead2', them=3)); await pm.wait_for_timeout(900); await pm.evaluate(SPOT, dict(room='t4lead2', them=2))
                 await until(pm, "__tts.spoken.includes('Enemy down. 2 left.')", 8000); g2 = (await gn.evaluate("__tts.spoken"))[n_g:]
-                check('...and the glasses, no longer the talker, say VOICE · PHONE', G1['msg'] == 'VOICE · PHONE', G1['msg'])
+                gv6 = await gn.evaluate("document.getElementById('cVoice').lastChild.textContent")
+                check('...and the glasses, no longer the talker, say VOICE · PHONE (v0.6 full field: on the VOICE chip)', G1['msg'] == 'VOICE · PHONE' or (G1['v6'] and gv6 == 'VOICE · PHONE'), (G1['msg'], gv6))
                 check('a talker with no microphone (mic: false) is replaced by a lens that has one: that one listens and talks; the glasses show the map, stay quiet and do not say NO MIC',
                       G0['id'] == G0['me'] and 'NO MIC' in G0['status'] and M0['live'] and not M0['deaf'] and G1['other'] and G1['deaf'] and 'NO MIC' not in G1['status'] and M1['id'] == M1['me'] and M1['live'] and g2 == [],
                       (G0['status'], M0['live'], G1['other'], G1['status'], M1['id'] == M1['me'], g2))
@@ -1589,8 +1613,8 @@ async def main():
                     words = [w for w in (await pg.evaluate("__hud().dbg.words.map(w => w.t)"))]
                     samples.append((round(real, 1), d['noSignal'], d['statusNow'], (d['e'] or [[None, None]])[0][1], words, h))
                 solid = [s for s in samples if s[3] == 'now']; late = [s for s in samples if s[3] is not None and s[0] >= 10]
-                check('everything arrives 4 s late: the lens says NO SIGNAL · LINK TOO SLOW, never LIVE, and draws nothing as "seen now" or past 10 s',
-                      all(s[1] for s in samples) and not any(s[2] == 'LIVE' for s in samples) and any('LINK TOO SLOW' in s[4] for s in samples) and not solid and not late,
+                check('everything arrives 4 s late: the lens says NO SIGNAL · LINK TOO SLOW (v0.6 full field: NO LINK), never LIVE, and draws nothing as "seen now" or past 10 s',
+                      all(s[1] for s in samples) and not any(s[2] == 'LIVE' for s in samples) and (any('LINK TOO SLOW' in s[4] for s in samples) or all(s[2] == 'NO LINK' for s in samples)) and not solid and not late,
                       [(s[0], s[1], s[2], s[3], s[5]) for s in samples[::5]])
                 await pg.context.close(); await poster.context.close()
             finally:
@@ -2179,15 +2203,15 @@ async def main():
         check('no page errors', not real, real[:3] or '')
         await b.close()
     print('\n'.join(results))
-    ok = sum(r.startswith('PASS') for r in results)
-    print('TOTAL %d / %d' % (ok, len(results)))
-    return ok == len(results)
+    ok = sum(r.startswith('PASS') for r in results); counted = len([r for r in results if not r.startswith('SKIP')])
+    print('TOTAL %d / %d' % (ok, counted) + ('   (%d skipped: v0.5 full-field picture)' % (len(results) - counted) if len(results) > counted else ''))
+    return ok == counted
 
 SRV.start()
 try:
     try: passed = asyncio.run(main())
     except Exception as e:                       # a check that cannot go on is a failed check: say what was found up to there
         results.append('FAIL  the checks stopped early: ' + (type(e).__name__ + ': ' + str(e)).replace('\n', ' ')[:200])
-        print('\n'.join(results)); print('TOTAL %d / %d' % (sum(r.startswith('PASS') for r in results), len(results))); passed = False
+        print('\n'.join(results)); print('TOTAL %d / %d' % (sum(r.startswith('PASS') for r in results), len([r for r in results if not r.startswith('SKIP')]))); passed = False
 finally: SRV.stop()
 sys.exit(0 if passed else 1)

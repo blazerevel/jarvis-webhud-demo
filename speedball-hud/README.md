@@ -1,6 +1,15 @@
-# Speedball HUD — v0.5
+# Speedball HUD — v0.6
 
-**New in v0.5** (details: `docs/REVIEW-BRIEF-v0.5.md`): small UAV-style marks (red enemies, cyan teammates, a step
+**New in v0.6** (details: `docs/REVIEW-BRIEF-v0.6.md`, results: `docs/TEST-RESULTS-v0.6.md`): the lens of Blaze's
+Dec 17 spec. The whole field fills the lens top to bottom at its true shape, built from his `layout_final.json`
+(photo models), every bunker blue at its own shape and size, taller ones brighter. The score on the left; the clock,
+YOU (your bunker), HEARD (the last callout and how old it is) and the field's name on the right. Players are small
+dots just behind their bunker (red them, green us) that fade as the news gets older; faint rings mark players nobody
+has called yet at the start of a point; you are a green triangle with your sight cone. "ours snake one" and "theirs
+snake two" are understood. At the other end the compass turns the map round between points. Not built yet: GPS
+snapping of your triangle.
+
+**v0.5** (details: `docs/REVIEW-BRIEF-v0.5.md`): small UAV-style marks (red enemies, cyan teammates, a step
 smaller when doubled up), ghosts for enemies last known 10 to 30 s ago (never counted as live), a faint sight cone
 from your arrow, a rising tone when an enemy gets an open lane on you, and a map that dims when nothing is changing.
 
@@ -165,8 +174,13 @@ the talker checks start `tests/lead_server.js` (a stand-in for the v0.4 server's
 (default: the next port). The browser can reach localhost only.
 
 ```
-python3 tests/test_lens_rules.py [section ...]   # the lens rules, "nothing old shown as live", hands-free, voice in and out,
-                                                 #   which end, one talker, a late link, display off, the review's items
+python3 tests/test_lens_v06.py [section ...]     # v0.6: the spec's lens on the page itself (layout, mirror, players, you,
+                                                 #   HEARD, callouts, the phone bar, NO LINK, status, the compass's turn, fuzz,
+                                                 #   missing modules, repaint-on-change, speed)
+python3 tests/planted_v06.py                     # v0.6: bugs planted in a copy of the folder; each must be caught
+python3 tests/test_lens_rules.py [section ...]   # the v0.5 suite, now run in the parked ring view (which still draws the
+                                                 #   v0.5 picture): hands-free, voice in and out, which end, one talker, a
+                                                 #   late link, display off, modules; full-field checks are skipped there
 python3 tests/test_regression.py                 # field model, compass, editor, spotter, the two fields, the landing page
 python3 tests/test_camera_page.py                # the camera test page
 python3 tests/planted_bugs.py                    # plants each of 102 bugs in a copy of the page; the suite must catch each
@@ -186,9 +200,14 @@ server, field.js and spotter page are the real v0.4 ones in this folder.
   spotter and without callouts the first seconds of a point look the same, so a band misfire on your base at the horn
   could switch sides (it is said and shown). `FLIP_BY_SWIPE_ON_MAP = false` in hud.html turns the map swipe off; the
   start screen and "Jarvis, switch sides" stay.
-- **Your arrow** is only as right as its "up": the first compass reading after picking the field counts as facing their
-  base, and "switch sides" turns it half round. A tap between points while facing their base sets it again. A compass
-  that drifts, or none (amber dashed ring), are not known for the glasses.
+- **Your sight cone, and the map turning round by itself,** are only as right as the compass's "up": the first reading
+  after picking the field counts as facing their base. A tap between points while facing their base sets it again.
+  The turn at the other end stops for the day once he sets the side himself. A compass that drifts, or none (no
+  cone, no turn), are not known for the glasses.
+- **The maps (v0.6)** come from photo models (Maui about 1.5 ft off, Sunol about 2 ft); nobody has measured them.
+  The lens says MAP NOT CHECKED at the start of a point until a map is saved from the editor.
+- **Your triangle** moves when you say where you are or the spotter puts you there. GPS snapping (the spec's magnet)
+  is not built: the fields are not pinned to the ground and the lens has no GPS feed.
 - **Longer lens lines from the modules.** The page's own messages keep to three words, but some lines of voice.js and
   callouts.js do not, e.g. ENEMY DOWN · 3 V 2, POINT LIVE · 3 V 2, LINK BACK · 3 V 2, COUNT · 3 V 2 (four or five words
   if the score counts as three), ENEMY · THEIR SNAKE SIDE, 4 LEFT · THEIR S1 +2. They belong to those modules.

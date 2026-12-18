@@ -1,0 +1,269 @@
+tests/test_lens_rules.py, every section in the parked ring view (HUD_V05_VIEW=ring), one process per section, 18 Dec 2026.
+Left: the published v0.5 (speedball-hud-v0.5, caf9c95) with this test file. Right: v0.6. Both runs at the same time on one
+two-core machine (the 'lead' section's timing checks differ under that load; run alone, both pass 13 / 13).
+
+===================== v0.5 =====================
+=== static
+TOTAL 15 / 15
+=== start
+FAIL  Enter picks the focused field: live map, room named after the field, the field's own layout  ['hud', 'live', 'sunol', 'sunol', 'tac', 'Sunol (stand-in)']
+TOTAL 20 / 21
+=== hands
+FAIL  map up: no key of the band changes anything (11 keys; the picture stays the same to the pixel)  [('ArrowDown', '["tac",null,0,"hud",null,"‹ D2 › · TAP",null,[["e2","now"],["e1","now"]],[["t2","now"],["t1","now"]]]'), ('ArrowLeft', '["tac",null,0,"hu
+FAIL  map up: no tap, swipe, click or wheel on the lens changes anything (touch, mouse and pen)  [('touch', 0, 0, '["tac",null,0,"hud",null,"HEADING ALIGNED",null,[["e2","now"],["e1","now"]],[["t2","now"],["t1","now"]]]'), ('touch', 0, -120, '["tac",null,0,"hu
+TOTAL 4 / 6
+=== demo
+FAIL  the map is the full field; with no compass reading your own marker claims no direction  (['tac'], ['arrow'])
+FAIL  your marker with no compass, as drawn: a white dot inside an amber dashed ring (the same from every side: it claims no direction)  (True, {'centre': True, 'gaps': 3, 'on': 0.14583333333333334}, 0, {'centre': True, 'gaps': 4, 'on': 0.4236111111111111})
+FAIL  a ring view saved by an older version is ignored: full field, no compass step  ['tac', 'arrow', None, True]
+TOTAL 17 / 20
+=== ring
+TOTAL 11 / 11
+=== picker
+TOTAL 10 / 10
+=== fonts
+TOTAL 2 / 2
+=== phone
+TOTAL 12 / 12
+=== bar
+TOTAL 14 / 14
+=== caps
+TOTAL 18 / 18
+=== marks
+FAIL  enemy marks (seen now, last seen, called) are small and clear, like a UAV dot: 20 to 32 px across in red, on both fields' scales (colour, not size, tells them from the grey-blue bunkers)  [{'bunker': [31, 31, 'S1'], 'marks': {'now': [52, 52], 'last': [26
+TOTAL 11 / 12
+=== called
+TOTAL 8 / 8
+=== facing
+TOTAL 2 / 2
+=== skew
+TOTAL 3 / 3
+=== fuzz
+FAIL  full field, ...and the map never runs onto the rows of words above and below it (only the words are lit there)  (534992, [0, 287, 50])
+TOTAL 9 / 10
+=== errorscreen
+TOTAL 3 / 3
+=== spotter
+FAIL  no spotter yet: no head count; you are on your base (between points: the row says which side the snake is on, the status NO SPOTTER is kept, not drawn)  ({'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'statusNow': 'NO SPOTTER', 'msg': None, '
+TOTAL 4 / 5
+=== signal
+TOTAL 7 / 7
+=== restart
+TOTAL 3 / 3
+=== spotterpage
+TOTAL 10 / 10
+=== compass
+FAIL  full field: your arrow turns the way your head turns, from either end (30 degrees right reads +30; after "switch sides" their base is the other way: facing it from the new end reads 0, and 30 degrees right +30 again)  (0, 0, 'right', 0, 0, 0)
+FAIL  full field: between points a tap of the band says "I face their base now" (the arrow points up, HEADING ALIGNED); during a point a tap does nothing  (0, 'HEADING ALIGNED', 0, 0)
+FAIL  full field: turning your head turns only your own marker and your sight cone: the field and every mark stay where they are  (['[["t4",315,389],["t3",270,442],["t2",221,431],["t1",162,449],["e1",118,397],["e3",181,245],["e4",205,245],["e2",173,284],["e5",
+TOTAL 15 / 18
+=== voice
+FAIL  no voice command opens the ring view: "ring" and "field" are ignored (nothing said, nothing shown)  (['tac', 8], ['tac', 8], {'parse': {'kind': 'command', 'command': 'ring', 'heard': 'jarvis ring', 'say': 'Ring view.', 'show': 'RING VIEW', 'confidence': 
+FAIL  "snake fifty down": an X where the mark was, one enemy fewer  ('Enemy down, their snake fifty.', '3v1', [['e2', 'now'], ['e1', 'now'], ['cmxspjni4', 'x']], [184.7185447407707, 292.785850655717])
+FAIL  undo of an elimination: the mark is alive again and the head count is back  ('3v2', [['e2', 'now'], ['cmxspjni4', 'call'], ['e1', 'now']])
+TOTAL 38 / 41
+=== mic
+TOTAL 21 / 21
+=== fields
+FAIL  ...for the first 4 seconds, then the row goes back (here between points: ‹ SNAKE LEFT ›; the status NO SPOTTER is kept, not drawn)  (None, 'NO SPOTTER', 'YOU · BASE', None)
+TOTAL 10 / 11
+=== modules
+FAIL  the repo's own modules: on every field an enemy mark is a small red mark, 20 to 32 px across as drawn  [{'bunker': [20, 31, 'BEAM 1'], 'marks': {'now': [52, 52], 'last': [26, 26], 'call': [55, 55]}, 'scale': 2.7, 'field': 'go-maui'}, {'bunker': [31, 31, 
+TOTAL 26 / 27
+=== anim
+TOTAL 8 / 8
+=== perf
+FAIL  in play, one age on the lens: drawn once a second, when the age ticks: 40 paints in 181 frames over 3 s  (40, 181)
+FAIL  the field is not redrawn stroke by stroke: one picture, 41 strokes and 15 words a paint  (15.0, 41.0, 0.0)
+FAIL  a shot, from start to end (3.4 s): the ring's blinks and the start and end of the shot are drawn, nothing else: 76 paints in 205 frames (v0.4: every frame, about 200)  (76, 205)
+FAIL  never a stale picture: at every frame of 12 s of the demo (721 frames, 53 paints) and 5 s of a live point with a shot (301 frames, 81 paints) the lens showed exactly what a full paint draws  ({'n': 721, 'bad': 2, 'worst': 3422, 'paints': 53, 'frames': 72
+TOTAL 4 / 8
+=== flip
+FAIL  the checks stopped early: TimeoutError: Page.wait_for_function: Timeout 8000ms exceeded.
+TOTAL 0 / 1
+=== lead
+FAIL  the talker says what happened; the other lens says nothing but shows the line's words on its own lens  ([], [], 'ENEMY DOWN')
+FAIL  the talker goes away: within 6 s or so the other lens takes over, listens again and speaks again  ({'me': 'pqlbuojyuog2m', 'id': 'pqlbuojyuog2m', 'mic': 'on', 'other': False, 'deaf': False, 'beating': True, 'leadMic': True, 'status': 'LIVE', 'msg': 'LAST
+TOTAL 11 / 13
+=== late
+TOTAL 4 / 4
+=== hidden
+TOTAL 4 / 4
+=== review
+FAIL  repro 17, full field and ring view (head turned 90 degrees): a live enemy 10 ft from a 5 s old mark is drawn whole; the old one keeps its age tag  [('full', {'kept': 0.958, 'lit': 240, 'e': [['f1', 'now'], ['o1', 'last']], 'tags': ['o1']}), ('ring', {'ke
+TOTAL 6 / 7
+=== look
+FAIL  item 1, the map as drawn: all of it in one quiet colour (#6E9DAA): the outline and low bunkers 2.5 px, tall bunkers 3 px (one stroke each: 0), the 50 line 2 px in dashes of 10 px and gaps of 7 px; the base bars 5 px, theirs red, ours cyan  ([], [], 0, [2
+FAIL  item 1 (v0.5: small red marks), an enemy last seen: a hollow diamond 11 out in #FF6152, its outline 4 px (3.87 px measured on the pixels), its black edge 8.5 px; its age in #FF8A7D  ([4, 5], [8.5, 9], 3.87, 176, 80)
+FAIL  item 1 (v0.5), an enemy seen now: a solid red diamond 12 out (12.00 on the pixels, from its area), nothing of it past its edge (0.0 px² beyond 13.4), no outline round it; the only solid red  (12.0, 288, 0, 1, [5])
+FAIL  item 6 (v0.5), an enemy heard (called out): the broken outline 4 px (4.74 px on the pixels), black edge 8.5 px, the gaps kept  ([4, 5], [8.5, 9], 4.74)
+FAIL  item 6, teammates: last seen 3.5 px (black edge 8), heard 4 px (3.95 px on the pixels, black edge 8.5)  ([2.5, 3.5, 5], [2.5, 4, 5], 3.95)
+FAIL  item 6, out: an X in the quiet grey #8FB7C2 (not the enemy red, not cyan), 3 px (3.04 px on the pixels), 14 px across, for either team  ([3], 3.04, {'#1E2628': 1, '#799BA5': 2, '#5F7A81': 1, '#263134': 1, '#5E7880': 3, '#8FB7C2': 85, '#72929B': 2, '#2834
+TOTAL 3 / 9
+=== shot
+TOTAL 5 / 5
+=== you
+FAIL  item 3, with a compass: your marker is a solid white arrow 20 px tall and 18 px wide (34 x 29 wanted; 162 px² of white, v0.4 about 214), no cyan rim, a 6 px black edge, and nothing else lit within 23 px of it (the black disc clears the map)  ({'w': 18, 
+FAIL  item 3, no compass: an amber dashed ring 16 px out, 4 px (0.0 px on the pixels), in dashes of 7 and gaps of 5 (3 gaps round it), a white dot 6 px out (6.9), and the map cleared to 24 px  ({'centre': True, 'gaps': 3, 'on': 0.14583333333333334}, [], 6.9098
+TOTAL 1 / 3
+=== row
+FAIL  item 8, between points: the bottom row is ‹ SNAKE LEFT › (24 px #7FE7FF, centred, the chevrons drawn 4 px), instead of the status and YOU; the clock's place is empty, not --:--  (None, [], None, None, None, [], '--:--', 295)
+FAIL  item 8, a swipe right between points: SNAKE ON RIGHT, then the row says ‹ SNAKE RIGHT ›  (None, None)
+FAIL  item 4 and 8: no microphone and no spotter: one problem, NO MIC (the worse); between points it stays beside ‹ SNAKE LEFT ›, the two clear of each other  ('NO MIC', 'NO MIC', None, [])
+TOTAL 4 / 7
+=== layout
+FAIL  item 5, MAUI real map (100): the field box 345 x 432, top 88, bottom 520: scale 2.687 (wanted 3.323), the map drawn from y 130 to 530  {'scale': 2.68718238369736, 'W': 100, 'L': 130, 'top': 130, 'bot': 530, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'ri
+FAIL  item 5, MAUI (repo): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': 'E
+FAIL  item 5, SUNOL real map (120): the field box 345 x 432, top 88, bottom 520: scale 2.294 (wanted 2.861), the map drawn from y 184 to 530  {'scale': 2.2938324673375794, 'W': 120, 'L': 151, 'top': 184, 'bot': 530, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 
+FAIL  item 5, SUNOL (repo): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': '
+FAIL  item 5, MAUI stand-in (120): the field box 345 x 432, top 88, bottom 520: scale 2.307 (wanted 2.875), the map drawn from y 189 to 363  {'scale': 2.307168766474684, 'W': 120, 'L': 150, 'top': 189, 'bot': 363, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'r
+FAIL  item 5, MAUI (doubles): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t':
+FAIL  item 5, SUNOL stand-in (100): the field box 345 x 432, top 88, bottom 520: scale 2.687 (wanted 3.323), the map drawn from y 188 to 530  {'scale': 2.68718238369736, 'W': 100, 'L': 130, 'top': 188, 'bot': 530, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'r
+FAIL  item 5, SUNOL (doubles): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t'
+FAIL  item 5, both fields (the real maps and the stand-ins), both ends, 172 states (every enemy and team bunker, the edges, shots from the edge, between points, UAV): nothing lit in the 40 px margin, no word outside it, no word on another word or on a mark, no
+TOTAL 1 / 10
+=== crowd
+FAIL  crowd: "two on D2" (two heard enemies at one bunker), and two seen at one bunker: two marks side by side across the field, centred on the bunker, both outlines whole on the pixels, nothing touching, on both maps from both ends  [(('maui', 'L'), True, Tru
+FAIL  crowd: three at one bunker (seen now, 2 s ago, heard): three whole marks round it, none on another  [('maui', 'L', {'margin': 0, 'outside': [], 'over': [], 'hits': [], 'crowded': 0, 'broken': [['you', 'arrow', 2, 3]]}), ('maui', 'R', {'margin': 0, 'outsi
+FAIL  crowd: a teammate in your own bunker is drawn beside you, clear of your marker (both whole on the pixels); two of them go one each side  [('maui', 'L', {'margin': 0, 'outside': [], 'over': [], 'hits': [], 'crowded': 0, 'broken': [['you', 'arrow', 2, 3]]}
+FAIL  crowd: an X and a live enemy at one bunker (the bunker taken again after an elimination): both whole, side by side  [('maui', 'L', {'margin': 0, 'outside': [], 'over': [], 'hits': [], 'crowded': 0, 'broken': [['you', 'arrow', 2, 3]]}, [('e2', 'now', 311.
+FAIL  crowd: ten dots (5 enemies, 4 teammates and you) with players doubled and tripled up, shots, heard marks and an X, 20 states on both maps from both ends: nothing in the margin, no word outside it or on a mark, no mark on another mark, every outline whole
+FAIL  crowd, the spotter's page: the bunker of an eliminated enemy tapped again is a new enemy beside the X, and a teammate tapped in your bunker is drawn beside you; every mark whole, none touching  ([['e2-28297', 'now'], ['e1-26815', 'x']], [['t3-28600', 'no
+FAIL  crowd, the demo: a point at 5 v 5 with ten dots (five enemies, two of them doubled up in their D1, drawn side by side a step smaller; four teammates and you), every mark whole; at 28 s one enemy is out: 5 v 4  ('5v5', [['e1', 'last'], ['e3', 'now'], ['e4
+TOTAL 4 / 11
+=== v05
+FAIL  v0.5 ghosts are never counted: SNAKE and DORITO count the live enemies only (DORITO 1, SNAKE 1; the ghost in their TEMPLE 2 is not counted)  (['ENEMY', 'DORITO 1', '1 SNAKE'], ['HOME'])
+FAIL  v0.5 ghosts are never live: an enemy in their CAN 8 with an open lane on you raises the lane (ENEMY · THEIR CAN 1); the same player 12 s old is only a ghost, no lane, no message, no cover  ('their CAN 8', 0, 'ENEMY · THEIR CAN 1', [{'id': 'x1', 'x': 15
+FAIL  v0.5 ghosts: none between points  [{'id': 'g1', 'x': 262.47, 'y': 65.20999999999998, 'x0': 262.47, 'y0': 65.20999999999998, 'a': 0.72, 'r': 9}, {'id': 'g2', 'x': 287.85, 'y': 84.64999999999998, 'x0': 287.85, 'y0': 84.64999999999998, 'a': 0.72, 'r': 9}]
+FAIL  v0.5 sight cone: with the compass, two thin white rays from your arrow where you look (2 px, fainter in three steps, 150 px, 60 degrees apart), lines only; without a compass none  (None, None, [])
+FAIL  v0.5 quiet map: during a point, nothing new for 5 s dims the field a step; a new mark brings it straight back  (False, False, False)
+TOTAL 9 / 14
+DONE
+
+===================== v0.6 =====================
+=== static
+TOTAL 15 / 15
+=== start
+FAIL  Enter picks the focused field: live map, room named after the field, the field's own layout  ['hud', 'live', 'sunol', 'sunol', 'tac', 'Sunol (stand-in)']
+TOTAL 20 / 21
+=== hands
+FAIL  map up: no key of the band changes anything (11 keys; the picture stays the same to the pixel)  [('ArrowDown', '["tac",null,0,"hud",null,"‹ D2 › · TAP",null,[["e2","now"],["e1","now"]],[["t2","now"],["t1","now"]]]'), ('ArrowLeft', '["tac",null,0,"hu
+FAIL  map up: no tap, swipe, click or wheel on the lens changes anything (touch, mouse and pen)  [('touch', 0, 0, '["tac",null,0,"hud",null,"HEADING ALIGNED",null,[["e2","now"],["e1","now"]],[["t2","now"],["t1","now"]]]'), ('touch', 0, -120, '["tac",null,0,"hu
+TOTAL 4 / 6
+=== demo
+FAIL  the map is the full field; with no compass reading your own marker claims no direction  (['tac'], ['arrow'])
+FAIL  your marker with no compass, as drawn: a white dot inside an amber dashed ring (the same from every side: it claims no direction)  (True, {'centre': True, 'gaps': 3, 'on': 0.14583333333333334}, 0, {'centre': True, 'gaps': 4, 'on': 0.4236111111111111})
+FAIL  a ring view saved by an older version is ignored: full field, no compass step  ['tac', 'arrow', None, True]
+TOTAL 17 / 20
+=== ring
+TOTAL 11 / 11
+=== picker
+TOTAL 10 / 10
+=== fonts
+TOTAL 2 / 2
+=== phone
+TOTAL 12 / 12
+=== bar
+TOTAL 14 / 14
+=== caps
+TOTAL 18 / 18
+=== marks
+FAIL  enemy marks (seen now, last seen, called) are small and clear, like a UAV dot: 20 to 32 px across in red, on both fields' scales (colour, not size, tells them from the grey-blue bunkers)  [{'bunker': [31, 31, 'S1'], 'marks': {'now': [52, 52], 'last': [26
+TOTAL 11 / 12
+=== called
+TOTAL 8 / 8
+=== facing
+TOTAL 2 / 2
+=== skew
+TOTAL 3 / 3
+=== fuzz
+FAIL  full field, ...and the map never runs onto the rows of words above and below it (only the words are lit there)  (535873, [0, 287, 50])
+TOTAL 9 / 10
+=== errorscreen
+TOTAL 3 / 3
+=== spotter
+FAIL  no spotter yet: no head count; you are on your base (between points: the row says which side the snake is on, the status NO SPOTTER is kept, not drawn)  ({'noSignal': False, 'count': None, 'status': 'NO SPOTTER', 'statusNow': 'NO SPOTTER', 'msg': None, '
+TOTAL 4 / 5
+=== signal
+TOTAL 7 / 7
+=== restart
+TOTAL 3 / 3
+=== spotterpage
+TOTAL 10 / 10
+=== compass
+FAIL  full field: your arrow turns the way your head turns, from either end (30 degrees right reads +30; after "switch sides" their base is the other way: facing it from the new end reads 0, and 30 degrees right +30 again)  (0, 0, 'right', 0, 0, 0)
+FAIL  full field: between points a tap of the band says "I face their base now" (the arrow points up, HEADING ALIGNED); during a point a tap does nothing  (0, 'HEADING ALIGNED', 0, 0)
+FAIL  full field: turning your head turns only your own marker and your sight cone: the field and every mark stay where they are  (['[["t4",315,389],["t3",270,442],["t2",221,431],["t1",162,449],["e1",118,397],["e3",181,245],["e4",205,245],["e2",173,284],["e5",
+TOTAL 15 / 18
+=== voice
+FAIL  no voice command opens the ring view: "ring" and "field" are ignored (nothing said, nothing shown)  (['tac', 8], ['tac', 8], {'parse': {'kind': 'command', 'command': 'ring', 'heard': 'jarvis ring', 'say': 'Ring view.', 'show': 'RING VIEW', 'confidence': 
+FAIL  "snake fifty down": an X where the mark was, one enemy fewer  ('Enemy down, their snake fifty.', '3v1', [['e2', 'now'], ['e1', 'now'], ['cmxspjlz1', 'x']], [184.7185447407707, 292.785850655717])
+FAIL  undo of an elimination: the mark is alive again and the head count is back  ('3v2', [['e2', 'now'], ['cmxspjlz1', 'call'], ['e1', 'now']])
+TOTAL 38 / 41
+=== mic
+TOTAL 21 / 21
+=== fields
+FAIL  ...for the first 4 seconds, then the row goes back (here between points: ‹ SNAKE LEFT ›; the status NO SPOTTER is kept, not drawn)  (None, 'NO SPOTTER', 'YOU · BASE', None)
+TOTAL 10 / 11
+=== modules
+FAIL  the repo's own modules: on every field an enemy mark is a small red mark, 20 to 32 px across as drawn  [{'bunker': [35, 58, 'BAR'], 'marks': {'now': [52, 52], 'last': [26, 26], 'call': [55, 55]}, 'scale': 2.7, 'field': 'go-maui'}, {'bunker': [29, 44, 'S1
+TOTAL 26 / 27
+=== anim
+TOTAL 8 / 8
+=== perf
+FAIL  in play, one age on the lens: drawn once a second, when the age ticks: 39 paints in 181 frames over 3 s  (39, 181)
+FAIL  the field is not redrawn stroke by stroke: one picture, 41 strokes and 15 words a paint  (15.0, 41.0, 0.0)
+FAIL  a shot, from start to end (3.4 s): the ring's blinks and the start and end of the shot are drawn, nothing else: 76 paints in 205 frames (v0.4: every frame, about 200)  (76, 205)
+FAIL  never a stale picture: at every frame of 12 s of the demo (721 frames, 56 paints) and 5 s of a live point with a shot (301 frames, 82 paints) the lens showed exactly what a full paint draws  ({'n': 721, 'bad': 2, 'worst': 3422, 'paints': 56, 'frames': 72
+TOTAL 4 / 8
+=== flip
+FAIL  the checks stopped early: TimeoutError: Page.wait_for_function: Timeout 8000ms exceeded.
+TOTAL 0 / 1
+=== lead
+FAIL  each lens says "I am here" every 2 s, as {lead: {id, mic}} with mic = its recogniser is running (answered 204)  (['state?room=t4lead', '{"lead":{"id":"g3l1bpv75ocfh","mic":true}}', 204], [2.0, 2.0])
+FAIL  typing in the phone bar still works on the lens only: marked, shown, and sent  ('ENEMY · THEIR S50', 1)
+TOTAL 11 / 13
+=== late
+TOTAL 4 / 4
+=== hidden
+TOTAL 4 / 4
+=== review
+FAIL  repro 17, full field and ring view (head turned 90 degrees): a live enemy 10 ft from a 5 s old mark is drawn whole; the old one keeps its age tag  [('full', {'kept': 0.958, 'lit': 240, 'e': [['f1', 'now'], ['o1', 'last']], 'tags': ['o1']}), ('ring', {'ke
+TOTAL 6 / 7
+=== look
+FAIL  item 1, the map as drawn: all of it in one quiet colour (#6E9DAA): the outline and low bunkers 2.5 px, tall bunkers 3 px (one stroke each: 0), the 50 line 2 px in dashes of 10 px and gaps of 7 px; the base bars 5 px, theirs red, ours cyan  ([], [], 0, [2
+FAIL  item 1 (v0.5: small red marks), an enemy last seen: a hollow diamond 11 out in #FF6152, its outline 4 px (3.87 px measured on the pixels), its black edge 8.5 px; its age in #FF8A7D  ([4, 5], [8.5, 9], 3.87, 176, 80)
+FAIL  item 1 (v0.5), an enemy seen now: a solid red diamond 12 out (12.00 on the pixels, from its area), nothing of it past its edge (0.0 px² beyond 13.4), no outline round it; the only solid red  (12.0, 288, 0, 1, [5])
+FAIL  item 6 (v0.5), an enemy heard (called out): the broken outline 4 px (4.74 px on the pixels), black edge 8.5 px, the gaps kept  ([4, 5], [8.5, 9], 4.74)
+FAIL  item 6, teammates: last seen 3.5 px (black edge 8), heard 4 px (3.95 px on the pixels, black edge 8.5)  ([2.5, 3.5, 5], [2.5, 4, 5], 3.95)
+FAIL  item 6, out: an X in the quiet grey #8FB7C2 (not the enemy red, not cyan), 3 px (3.04 px on the pixels), 14 px across, for either team  ([3], 3.04, {'#1E2628': 1, '#799BA5': 2, '#5F7A81': 1, '#263134': 1, '#5E7880': 3, '#8FB7C2': 85, '#72929B': 2, '#2834
+TOTAL 3 / 9
+=== shot
+TOTAL 5 / 5
+=== you
+FAIL  item 3, with a compass: your marker is a solid white arrow 20 px tall and 18 px wide (34 x 29 wanted; 162 px² of white, v0.4 about 214), no cyan rim, a 6 px black edge, and nothing else lit within 23 px of it (the black disc clears the map)  ({'w': 18, 
+FAIL  item 3, no compass: an amber dashed ring 16 px out, 4 px (0.0 px on the pixels), in dashes of 7 and gaps of 5 (3 gaps round it), a white dot 6 px out (6.9), and the map cleared to 24 px  ({'centre': True, 'gaps': 3, 'on': 0.14583333333333334}, [], 6.9098
+TOTAL 1 / 3
+=== row
+FAIL  item 8, between points: the bottom row is ‹ SNAKE LEFT › (24 px #7FE7FF, centred, the chevrons drawn 4 px), instead of the status and YOU; the clock's place is empty, not --:--  (None, [], None, None, None, [], '--:--', 295)
+FAIL  item 8, a swipe right between points: SNAKE ON RIGHT, then the row says ‹ SNAKE RIGHT ›  (None, None)
+FAIL  item 4 and 8: no microphone and no spotter: one problem, NO MIC (the worse); between points it stays beside ‹ SNAKE LEFT ›, the two clear of each other  ('NO MIC', 'NO MIC', None, [])
+TOTAL 4 / 7
+=== layout
+FAIL  item 5, MAUI real map (112): the field box 345 x 432, top 88, bottom 520: scale 2.016 (wanted 2.455), the map drawn from y 153 to 530  {'scale': 2.015897481343273, 'W': 112, 'L': 176, 'top': 153, 'bot': 530, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'r
+FAIL  item 5, MAUI (repo): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': 'E
+FAIL  item 5, SUNOL real map (120): the field box 345 x 432, top 88, bottom 520: scale 1.866 (wanted 2.274), the map drawn from y 178 to 530  {'scale': 1.8658754022115533, 'W': 120, 'L': 190, 'top': 178, 'bot': 530, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 
+FAIL  item 5, SUNOL (repo): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t': '
+FAIL  item 5, MAUI stand-in (120): the field box 345 x 432, top 88, bottom 520: scale 2.307 (wanted 2.875), the map drawn from y 189 to 363  {'scale': 2.307168766474684, 'W': 120, 'L': 150, 'top': 189, 'bot': 363, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'r
+FAIL  item 5, MAUI (doubles): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t':
+FAIL  item 5, SUNOL stand-in (100): the field box 345 x 432, top 88, bottom 520: scale 2.687 (wanted 3.323), the map drawn from y 188 to 530  {'scale': 2.68718238369736, 'W': 100, 'L': 130, 'top': 188, 'bot': 530, 'enemy': {'t': 'ENEMY', 'size': 20, 'role': 'r
+FAIL  item 5, SUNOL (doubles): one top row (count, ENEMY 20 px in #FF8A7D in the middle, clock, all on baseline 72); SNAKE and DORITO (20 px #8FB7C2) centred in the strips beside the field, the count of the side (30 px #FF8A7D) above its word, none at 0  ({'t'
+FAIL  item 5, both fields (the real maps and the stand-ins), both ends, 168 states (every enemy and team bunker, the edges, shots from the edge, between points, UAV): nothing lit in the 40 px margin, no word outside it, no word on another word or on a mark, no
+TOTAL 1 / 10
+=== crowd
+FAIL  the checks stopped early: Error: Page.evaluate: Error: no bunker their CAKE 1     at at (eval at <anonymous> (eval at evaluate (:311:30)), <anonymous>:1:120)     at P (eval at <anonymous> (eval at evaluate (:311:30)), <anonymo
+TOTAL 0 / 1
+=== v05
+FAIL  the checks stopped early: Error: Page.evaluate: Error: no bunker their CAKE 1     at at (eval at evaluate (:311:30), <anonymous>:1:120)     at eval (eval at evaluate (:311:30), <anonymous>:2:118)     at Array.map (<anonymous>)
+TOTAL 0 / 1
+DONE

@@ -125,7 +125,7 @@ async def main():
         await sp.click('[data-tool="shot"]'); x, y = await tapw(sp, -51.5, -15); await sp.mouse.click(x, y)
         await sp.click('#point'); await sp.wait_for_timeout(800)
         await live.screenshot(path=OUT + '/05-live-shot.png')
-        hs = await live.evaluate(HUD); check('live HUD running on the full field: the spotter\'s shot is on the lens, you are where the spotter put you', hs['view'] == 'full' and hs['msg'] == 'INCOMING · THEIR S2' and hs['at'] == 'D2' and len(hs['e']) == 3, hs)
+        hs = await live.evaluate(HUD); check('live HUD running on the full field (v0.6): the spotter\'s marks are on the lens, you are where the spotter put you (a shot is said by Jarvis, not drawn)', hs['view'] == 'full' and hs['at'] == 'D2' and len(hs['e']) == 3, hs)
         await sp.screenshot(path=OUT + '/06-spotter.png', full_page=True)
         await live.wait_for_timeout(1500)
 
@@ -147,8 +147,8 @@ async def main():
         await sp2.goto(BASE + '/spotter?room=maui'); await sp2.wait_for_timeout(900)
         await sp2.click('[data-tool="enemy"]'); x, y = await tapw(sp2, 41, -55); await sp2.mouse.click(x, y); await sp2.wait_for_timeout(700)
         a = await maui.evaluate(HUD); c = await sunol.evaluate(HUD)
-        check('MAUI on the glasses + the spotter page in room "maui": linked (LIVE, the enemy is on the lens)', a['room'] == 'maui' and a['status'] == 'LIVE' and len(a['e']) == 1 and a['count'] == '5v5', a)
-        check('SUNOL on other glasses at the same time: its own room, nothing of Maui\'s game', c['room'] == 'sunol' and c['status'] == 'NO SPOTTER' and c['e'] == [] and c['count'] is None, c)
+        check('MAUI on the glasses + the spotter page in room "maui": linked (v0.6: no LIVE label; the enemy and the count are on the lens)', a['room'] == 'maui' and a['status'] is None and len(a['e']) == 1 and a['count'] == '5v5', a)
+        check('SUNOL on other glasses at the same time: its own room, nothing of Maui\'s game (no count without a spotter)', c['room'] == 'sunol' and c['e'] == [] and c['count'] is None, c)
         await maui.wait_for_function("__hud.quiet()", timeout=12000)                 # the microphone is not listened to while Jarvis speaks
         r = await maui.evaluate("__hud.hear('snake fifty')"); await maui.wait_for_timeout(400); a = await maui.evaluate(HUD)
         check('a callout on the MAUI glasses is on that lens at once, next to the spotter\'s mark', r['parse']['kind'] == 'event' and len(a['e']) == 2 and ['call'] == [k for (i, k) in a['e'] if k == 'call'], a['e'])
@@ -179,9 +179,9 @@ async def main():
         GU = await gd.evaluate("""() => { const h2 = [...document.querySelectorAll('h2')].map(h => h.id), dts = [...document.querySelectorAll('dt')], dd = (t) => { const d = dts.filter(x => x.textContent.trim() === t)[0]; return d ? d.nextElementSibling.textContent.trim() : null; };
           const lens = document.getElementById('lens').nextElementSibling.nextElementSibling.textContent.replace(/\\s+/g, ' '); return { h2, compass: dd('5 COMPASS fails'), lens, all: document.body.innerText }; }""")
         check('how-to page (v0.5): it opens on What to say and ends with Once, before your first game', GU['h2'][0] == 'say' and GU['h2'][-1] == 'once' and GU['h2'] == ['say', 'day', 'lens', 'map', 'once'], GU['h2'])
-        check('how-to page (v0.5): his own marker is a white arrow that points where he faces when the compass reads, and an amber dashed ring with a white dot when it does not (not "a white dot in a ring")',
-              'White arrow:' in GU['lens'] and 'points where you face when the glasses\' compass reads' in GU['lens'] and 'Amber dashed ring round a white dot:' in GU['lens'] and 'White dot in a ring' not in GU['all'], GU['lens'][:300])
-        check('how-to page (v0.5): "5 COMPASS fails" means your arrow cannot show where you face; the full-field map works anyway', GU['compass'] == 'Your arrow cannot show where you face; the full-field map works anyway.' and 'ring view' not in GU['all'], GU['compass'])
+        check('how-to page (v0.6): his own marker is a green triangle, with a sight cone when the compass reads (not the v0.5 arrow or a white dot in a ring)',
+              'Green triangle:' in GU['lens'] and 'sight cone when the glasses\' compass reads' in GU['lens'] and 'White arrow' not in GU['all'] and 'White dot in a ring' not in GU['all'], GU['lens'][:300])
+        check('how-to page (v0.6): "5 COMPASS fails" means no sight cone and no turning round by itself; the full-field map works anyway', GU['compass'].startswith('No sight cone') and GU['compass'].endswith('the full-field map works anyway.') and 'ring view' not in GU['all'], GU['compass'])
         await gd.close()
         await lp.goto(BASE + '/?room=friday'); await lp.wait_for_timeout(300)
         wk = await lp.evaluate("[document.getElementById('walk').getAttribute('href'), document.getElementById('hf').getAttribute('href')]")

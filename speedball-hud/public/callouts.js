@@ -15,7 +15,8 @@
 
    What it understands (tests/test_callouts.js has every phrase; tests/fixtures/callouts.json the same, for other languages):
    - Whose side: a bunker named in an enemy callout is THEIR side ("snake fifty" -> their S50). "I'm in ...", a teammate
-     and "we lost ..." are OUR side. A spoken "our" / "their" always wins.
+     and "we lost ..." are OUR side. A spoken "our" / "their" always wins. "ours snake 1" is a teammate at our S1 ("two
+     ours D2": two of them), "theirs snake 2" is one of theirs at their S2.
    - Bunker names come from the field in use (FIELD.SPOTS), in spoken forms and the usual manglings: "snake fifty",
      "snake 50", "snake five zero", "snake fifteen", "s fifty", "S50", "the fifty snake", "d two", "dorito to/too/2",
      "doritos two", "burrito two", "snake corner", "d c", "m t", "center/centre/middle". A lane number the field does
@@ -114,6 +115,21 @@
       }
       push(w.replace(/'/g, ''));
     });
+    return mineTheirs(out);
+  }
+  // He says whose side every time: "theirs snake 2" is their snake 2 (one of theirs there), "ours snake 1" is one of us
+  // at snake 1, "two ours D2" two of us at D2. ("one of ours is out" and "that's ours" are left as they are.)
+  var OURS_STOP = bag('is are was were has have , and or too');
+  function mineTheirs(out) {
+    var i, n;
+    for (i = 0; i < out.length; i++) {
+      if (out[i] === 'theirs' && i + 1 < out.length && !OURS_STOP[out[i + 1]] && out[i - 1] !== 'of') out[i] = 'their';
+      else if (out[i] === 'ours' && i + 1 < out.length && !OURS_STOP[out[i + 1]] && out[i - 1] !== 'of') {
+        n = i > 0 && /^\d+$/.test(out[i - 1]);
+        Array.prototype.splice.apply(out, [i, 1].concat(n ? ['of', 'us', 'at'] : ['teammate', 'at']));
+        i += n ? 2 : 1;
+      }
+    }
     return out;
   }
 

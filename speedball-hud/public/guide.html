@@ -40,13 +40,15 @@ nav a{text-decoration:none;font-weight:700;font-size:14px;border:1.5px solid var
   <nav aria-label="Sections"><a href="#say">What to say</a><a href="#day">Game day</a><a href="#lens">The lens</a><a href="#map">Fix the map</a><a href="#once">Once</a><a href="index.html">Home</a></nav>
 
   <h2 id="say">1 · What to say</h2>
-  <p>Callouts need no wake word. Questions and commands start with "Jarvis". A bunker word alone ("home", "snake") is not a callout: say where and what.</p>
+  <p>Callouts need no wake word. Questions and commands start with "Jarvis". A bunker word alone ("home", "snake") is not a callout: say where and what. Say whose side every time: "theirs" or "their" for the other team's half, "ours" for one of your own players. A bunker named on its own means theirs.</p>
   <div class="card">
     <h3>Callouts</h3>
     <dl class="say">
+      <dt data-say="theirs snake two" data-want="event:enemy">"Theirs snake two"</dt><dd>an enemy at their snake two</dd>
+      <dt data-say="ours snake one" data-want="event:mate">"Ours snake one"</dt><dd>one of your team at your snake one</dd>
       <dt data-say="one in snake fifty" data-want="event:enemy">"One in snake fifty"</dt><dd>an enemy at their snake fifty</dd>
-      <dt data-say="two on D2" data-want="event:enemy">"Two on D2"</dt><dd>two enemies doubled up at their dorito two: two marks, side by side</dd>
-      <dt data-say="he moved to D4" data-want="event:move">"He moved to D4"</dt><dd>an enemy changed bunker</dd>
+      <dt data-say="two on D2" data-want="event:enemy">"Two on D2"</dt><dd>two enemies doubled up at their dorito two: two dots, side by side</dd>
+      <dt data-say="he moved to D3" data-want="event:move">"He moved to D3"</dt><dd>an enemy changed bunker</dd>
       <dt data-say="pinned from snake one" data-want="event:shot">"Pinned from snake one"</dt><dd>someone is shooting at you from there</dd>
       <dt data-say="snake fifty is out" data-want="event:out">"Snake fifty is out"</dt><dd>that enemy is eliminated</dd>
       <dt data-say="three left" data-want="event:count">"Three left"</dt><dd>sets how many of them are still in</dd>
@@ -85,49 +87,33 @@ nav a{text-decoration:none;font-weight:700;font-size:14px;border:1.5px solid var
     <li><b>The glasses listen all the time.</b> The phone is your remote: hold <b>HOLD TO TALK</b> to say a callout into it, or type it. Its top line says which device has Jarvis's voice, whether the link is up and whether the microphone works. Only one of them talks: you never hear two voices or get a callout counted twice.</li>
     <li><b>Play.</b> Call it the way you call it to a teammate. You never need your hands after the first tap.</li>
     <li><b>If the lens goes dark</b>, one tap wakes it. Whether the glasses put the display to sleep in the middle of a point has not been tested yet.</li>
-    <li><b>Between points</b> the bottom of the lens says <b>‹ SNAKE LEFT ›</b>: teams swap ends, so swipe left or right to say where the snake is now (or say <b>"Jarvis, switch sides"</b>; the phone has a SWITCH SIDES button). Then say <b>"Jarvis, new point"</b> (or press NEW POINT on the phone).</li>
+    <li><b>Between points</b> the lens says <b>SNAKE LEFT</b> (or RIGHT): teams swap ends, so swipe left or right to say where the snake is now (or say <b>"Jarvis, switch sides"</b>; the phone has a SWITCH SIDES button). The map turns round so your base is always at the bottom. Then say <b>"Jarvis, new point"</b> (or press NEW POINT on the phone).</li>
     <li><b>A spotter</b> on the sideline can open the home page on a phone and tap your field. What they mark shows on your lens.</li>
   </ol>
 
   <h2 id="lens">3 · What the lens shows</h2>
-  <p>Top row: the count, us against them (5 v 5 at the start of a point), ENEMY over their base, and the point clock. Beside the map, SNAKE and DORITO, each under how many enemies are known on that side. The map itself is one quiet grey-blue, so the marks stand out. The lens shows up to five enemies and four teammates, and you: the most important first (whoever shoots at you, open lanes, seen now, the freshest).</p>
+  <p>The whole field, top to bottom, your base at the bottom (green) and theirs at the top (red). Every bunker is drawn blue at its real shape and size; taller ones are brighter. Snakes are lines. Left of the field: the count, us over them. Right of it: the point clock, <b>YOU</b> (the bunker you are at), <b>HEARD</b> (the last callout, red for theirs and green for ours, and how long ago), and the field's name at the bottom. There are never more dots and rings than players left.</p>
   <div class="lens">
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 7 L34 17 L24 27 L14 17 Z" fill="var(--enemy)"/></svg>
-    <p><b>Solid red diamond:</b> an enemy seen in the last second and a half. Marks are small, like a UAV dot: red is them, cyan is us.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 4 L37 17 L24 30 L11 17 Z" fill="none" stroke="var(--enemy)" stroke-width="3.5" stroke-linejoin="round"/><text x="44" y="23" fill="var(--enemyText)" font-size="15" font-weight="700" font-family="Roboto,sans-serif">6s</text></svg>
-    <p><b>Hollow diamond with seconds:</b> last seen that long ago. At 10 seconds it turns into a ghost.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M20 8 L24 4 L28 8 M33 13 L37 17 L33 21 M28 26 L24 30 L20 26 M15 21 L11 17 L15 13" fill="none" stroke="var(--enemy)" stroke-width="3.5"/><text x="44" y="23" fill="var(--enemyText)" font-size="15" font-weight="700" font-family="Roboto,sans-serif">1s</text></svg>
-    <p><b>Broken diamond with seconds:</b> called out by voice. Heard, never seen.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 8 L32 16 L24 24 L16 16 Z" fill="none" stroke="var(--enemy)" stroke-width="2.5" stroke-dasharray="3 3" opacity=".6"/></svg>
-    <p><b>Faint dotted diamond (a ghost):</b> where an enemy was last known, 10 to 30 seconds ago. It gets fainter in three steps and is gone at 30 seconds. A ghost is a guess, never live: no lane warning, count or cover advice comes from it, and there are never more enemy marks than players they have left. Ask "Jarvis, who's left?" for how old each one is.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="13" fill="none" stroke="var(--enemy)" stroke-width="3"/><path d="M24 10 L31 17 L24 24 L17 17 Z" fill="var(--enemy)"/></svg>
-    <p><b>A red ring round an enemy:</b> that one is shooting at you. It blinks three times, then holds for three seconds; a dashed line runs from it to you and the bottom says INCOMING and where.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 8 L31 22 L17 22 Z" fill="var(--team)"/><path d="M21 10 L12 2 M27 10 L36 2" stroke="var(--team)" stroke-width="2" opacity=".55"/></svg>
+    <p><b>Green triangle:</b> you, just behind your bunker (or at your base when a point starts). It moves when you say where you are ("I'm in D2"). The two faint green lines are your sight cone when the glasses' compass reads.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="6" fill="var(--enemy)"/></svg>
+    <p><b>Red dot:</b> an enemy, just behind the bunker they were called at (above it, on their side of it). <b>Green dot:</b> a teammate, just behind theirs (below it).</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="14" cy="17" r="6" fill="var(--enemy)"/><circle cx="34" cy="17" r="6" fill="var(--enemy)" opacity=".7"/><circle cx="54" cy="17" r="6" fill="var(--enemy)" opacity=".4"/></svg>
+    <p><b>A dot that fades:</b> how old the news is. Full after a callout, fainter at 10, 20 and 40 seconds. It stays until a new callout, an out or a new point.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="18" cy="17" r="6" fill="var(--enemy)"/><circle cx="32" cy="17" r="6" fill="var(--enemy)"/></svg>
+    <p><b>Two dots side by side:</b> two players doubled up on one bunker. A dot is never drawn on a bunker, on another dot or on you.</p>
+    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="7" fill="none" stroke="var(--enemy)" stroke-width="3" opacity=".5"/></svg>
+    <p><b>Faint ring:</b> a player nobody has called yet, shown on a bunker they usually break out to (red theirs, green ours). It is a reminder, not a sighting.</p>
     <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M19 12 L29 22 M29 12 L19 22" stroke="var(--sub)" stroke-width="2.5" stroke-linecap="round"/></svg>
     <p><b>Grey X:</b> someone who is out (for 10 seconds).</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="16" cy="17" r="7" fill="var(--team)"/><circle cx="44" cy="17" r="7" fill="none" stroke="var(--team)" stroke-width="3.5"/><text x="57" y="23" fill="#7FE7FF" font-size="15" font-weight="700" font-family="Roboto,sans-serif">5s</text></svg>
-    <p><b>Cyan dots:</b> teammates, with the same rules: solid is seen now, a ring with seconds is last seen.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M17 5 L29 17 L17 29 L5 17 Z" fill="none" stroke="var(--enemy)" stroke-width="3" stroke-linejoin="round"/><path d="M45 5 L57 17 L45 29 L33 17 Z" fill="none" stroke="var(--enemy)" stroke-width="3" stroke-linejoin="round"/></svg>
-    <p><b>Two marks side by side:</b> two players doubled up on one bunker (the bunker is between them), each drawn a step smaller. Every player gets a mark: none is ever drawn on top of another, or on you.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M24 3 L34 27 L24 21 L14 27 Z" fill="#fff"/></svg>
-    <p><b>White arrow:</b> you. It points where you face when the glasses' compass reads; only your own marker turns, never the map.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><path d="M20 22 L10 4 M28 22 L38 4" stroke="#fff" stroke-width="2" opacity=".5"/><path d="M24 12 L30 26 L24 22 L18 26 Z" fill="#fff"/></svg>
-    <p><b>Two faint white lines from your arrow:</b> your sight cone, where you are looking, about 60 degrees wide. It shows only your own view, never anyone else's.</p>
-    <span class="tag enemy">BEEP-BEEP</span>
-    <p>A quick rising beep: an enemy has just got an open lane on you. Jarvis says where right after.</p>
-    <span class="tag">DIMMER MAP</span>
-    <p>During a point, when nothing has changed for five seconds, the map dims a step. Anything new brings it straight back.</p>
-    <svg viewBox="0 0 76 34" aria-hidden="true"><circle cx="24" cy="17" r="11" fill="none" stroke="var(--warn)" stroke-width="3" stroke-dasharray="5 3.5"/><circle cx="24" cy="17" r="4" fill="#fff"/></svg>
-    <p><b>Amber dashed ring round a white dot:</b> you, when the compass does not read. It does not say which way you face.</p>
-    <span class="tag team">‹ SNAKE LEFT ›</span>
-    <p>Between points: which side the snake is on. A swipe left or right changes it.</p>
-    <span class="tag warn">NO SIGNAL</span>
-    <p>The team link is down or too slow. The map is hidden, never left frozen and wrong. It comes back by itself.</p>
+    <span class="tag team">SNAKE LEFT</span>
+    <p>Between points: which side the snake is on. A swipe left or right changes it. With the compass reading, the map also turns round by itself when you stand at your base facing the other way for 3 seconds (after the teams swap ends you face the field from the other end), and Jarvis says "Other end". Once you set the side yourself, it stops doing that for the day.</p>
+    <span class="tag enemy">NO LINK</span>
+    <p>The team link is down or too slow. Every player, the count and the clock disappear, so nothing out of date is ever shown; the field stays. It all comes back by itself.</p>
     <span class="tag warn">NO MIC</span>
-    <p>Nothing can hear you, so callouts and questions will not work until it clears. The map still works. When all is well the corner stays dark.</p>
-    <span class="tag warn">NO SPOTTER</span>
-    <p>No spotter is marking for you: what is on the map comes from your own callouts.</p>
-    <span class="tag warn">MAP NOT<br>MEASURED</span>
-    <p>Shown when a point starts: the field map comes from photos and video. Check it on the field.</p>
+    <p>Nothing can hear you, so callouts and questions will not work until it clears. The map still works.</p>
+    <span class="tag warn">MAP NOT<br>CHECKED</span>
+    <p>Shown when a point starts: the field map comes from photo models and has not been checked on the field.</p>
   </div>
 
   <h2 id="map">4 · Fix the map on the field</h2>
@@ -150,7 +136,7 @@ nav a{text-decoration:none;font-weight:700;font-size:14px;border:1.5px solid var
       <dt>1 VOICE OUT fails</dt><dd>Jarvis cannot talk from the glasses. Keep the HUD open on your phone too: the phone talks.</dd>
       <dt>3 VOICE IN fails</dt><dd>The glasses cannot hear you. On your phone, open the hands-free link from the home page and keep it in a pocket: the phone listens for both.</dd>
       <dt>4 CAMERA</dt><dd>Whether a web page can see through the glasses' camera. The map does not use it yet.</dd>
-      <dt>5 COMPASS fails</dt><dd>Your arrow cannot show where you face; the full-field map works anyway.</dd>
+      <dt>5 COMPASS fails</dt><dd>No sight cone, and the map will not turn round by itself at the other end (say "Jarvis, switch sides"); the full-field map works anyway.</dd>
       <dt>6 GPS</dt><dd>Only needed to walk the field with your phone.</dd>
       <dt>7 LONG LISTEN fails</dt><dd>That device cannot keep listening for a whole point without a tap, so it cannot be the one that hears you. Run the check on your phone too: whichever passes is your listener.</dd>
     </dl>

@@ -1,0 +1,207 @@
+#### Table 1. White noise only (each fix independent). Template layout, 100 walks per row. Errors in feet.
+| GPS noise per fix, walk | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
+|---|---|---|---|---|---|---|---|
+| 1 m, one pass, plain averaging, nothing else | 3.0 | 5.7 | 11.4 | 16 % | 0 % | 99 % | 0 / 100 / 0 |
+| 1 m, one pass + back to base, everything on | 2.5 | 5.1 | 9.7 | 21 % | 0 % | 99 % | 0 / 100 / 0 |
+| 1 m, two passes, everything on | 2.0 | 3.6 | 6.2 | 80 % | 0 % | 100 % | 8 / 92 / 0 |
+| 2 m, one pass, plain averaging, nothing else | 5.6 | 10.5 | 21.5 | 0 % | 0 % | 93 % | 0 / 68 / 32 |
+| 2 m, one pass + back to base, everything on | 4.7 | 9.1 | 16.6 | 0 % | 0 % | 95 % | 0 / 89 / 11 |
+| 2 m, two passes, everything on | 3.5 | 6.5 | 11.8 | 0 % | 0 % | 99 % | 0 / 98 / 2 |
+| 3 m, one pass, plain averaging, nothing else | 8.2 | 15.2 | 31.8 | 0 % | 9 % | 85 % | 0 / 0 / 100 |
+| 3 m, one pass + back to base, everything on | 6.8 | 13.2 | 26.1 | 0 % | 7 % | 87 % | 0 / 2 / 98 |
+| 3 m, two passes, everything on | 5.0 | 9.5 | 20.0 | 0 % | 1 % | 93 % | 0 / 37 / 63 |
+| 5 m, one pass, plain averaging, nothing else | 13.0 | 24.2 | 42.5 | 0 % | 65 % | 71 % | 0 / 0 / 100 |
+| 5 m, one pass + back to base, everything on | 11.0 | 21.5 | 42.2 | 0 % | 60 % | 76 % | 0 / 0 / 100 |
+| 5 m, two passes, everything on | 8.1 | 15.4 | 33.5 | 0 % | 22 % | 83 % | 0 / 0 / 100 |
+
+#### Table 2. The same white noise plus: smoothed error 0.7 m (10 s memory), slow wander 2 m (10 min memory), a 10 m jump every 2 min on average.
+| GPS noise per fix, walk | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
+|---|---|---|---|---|---|---|---|
+| 1 m + extras, one pass, plain averaging, nothing else | 6.9 | 13.6 | 49.3 | 0 % | 13 % | 91 % | 0 / 100 / 0 |
+| 1 m + extras, one pass + back to base, everything on | 4.9 | 9.6 | 30.5 | 0 % | 4 % | 96 % | 0 / 89 / 11 |
+| 1 m + extras, two passes, everything on | 3.4 | 6.7 | 18.3 | 5 % | 0 % | 99 % | 0 / 95 / 5 |
+| 2 m + extras, one pass, plain averaging, nothing else | 8.3 | 16.0 | 49.9 | 0 % | 16 % | 87 % | 0 / 3 / 97 |
+| 2 m + extras, one pass + back to base, everything on | 6.8 | 13.5 | 51.3 | 0 % | 7 % | 90 % | 0 / 36 / 64 |
+| 2 m + extras, two passes, everything on | 5.0 | 10.0 | 24.2 | 0 % | 1 % | 94 % | 0 / 57 / 43 |
+| 3 m + extras, one pass, plain averaging, nothing else | 10.1 | 19.4 | 53.3 | 0 % | 30 % | 81 % | 0 / 0 / 100 |
+| 3 m + extras, one pass + back to base, everything on | 8.5 | 16.5 | 53.3 | 0 % | 13 % | 86 % | 0 / 0 / 100 |
+| 3 m + extras, two passes, everything on | 6.2 | 12.5 | 30.5 | 0 % | 4 % | 91 % | 0 / 6 / 94 |
+| 5 m + extras, one pass, plain averaging, nothing else | 14.5 | 26.9 | 61.6 | 0 % | 68 % | 70 % | 0 / 0 / 100 |
+| 5 m + extras, one pass + back to base, everything on | 12.7 | 24.7 | 61.5 | 0 % | 65 % | 74 % | 0 / 0 / 100 |
+| 5 m + extras, two passes, everything on | 9.2 | 17.7 | 45.1 | 0 % | 28 % | 83 % | 0 / 0 / 100 |
+
+#### Table 3. One thing switched off at a time. GPS: 1 m white + the extras of table 2. Two passes unless the row says otherwise.
+| what is different | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
+|---|---|---|---|---|---|---|---|
+| everything on (two passes) | 3.4 | 6.7 | 18.3 | 5 % | 0 % | 99 % | 0 / 95 / 5 |
+| outlier rejection inside a hold off | 3.5 | 6.7 | 17.8 | 4 % | 0 % | 99 % | 0 / 91 / 9 |
+| jump guard off | 3.9 | 8.5 | 25.2 | 0 % | 1 % | 97 % | 0 / 81 / 19 |
+| outlier rejection and jump guard both off | 3.9 | 8.1 | 26.0 | 0 % | 1 % | 97 % | 0 / 85 / 15 |
+| "fixes close in time share their error" off | 3.5 | 7.0 | 17.4 | 3 % | 0 % | 99 % | 0 / 38 / 62 |
+| centre-line bunkers not pinned to the 50 | 3.5 | 6.7 | 18.3 | 5 % | 0 % | 99 % | 0 / 95 / 5 |
+| no-overlap / inside-the-field off | 3.5 | 6.7 | 18.3 | 6 % | 0 % | 99 % | 0 / 95 / 5 |
+| snake beams not put on one line | 3.5 | 6.7 | 18.3 | 4 % | 0 % | 99 % | 0 / 95 / 5 |
+| second pass in reverse order | 3.5 | 7.1 | 19.3 | 8 % | 0 % | 99 % | 0 / 91 / 9 |
+| holds of 8 s instead of 4 s | 3.5 | 6.8 | 18.7 | 7 % | 0 % | 99 % | 0 / 95 / 5 |
+| no second pass (one pass + back to base) | 4.9 | 9.6 | 30.5 | 0 % | 4 % | 96 % | 0 / 89 / 11 |
+| one pass, never back to base | 5.9 | 11.9 | 28.5 | 0 % | 4 % | 94 % | 0 / 90 / 10 |
+| one pass, never back to base, every constraint off | 6.9 | 13.6 | 49.3 | 0 % | 13 % | 91 % | 0 / 100 / 0 |
+
+#### Table 4. Other kinds of GPS error. Two passes, everything on, unless the row says one pass.
+| GPS error | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
+|---|---|---|---|---|---|---|---|
+| white 0.5 m (an optimistic best case) | 1.1 | 2.2 | 4.5 | 100 % | 0 % | 100 % | 100 / 0 / 0 |
+| smoothed 1 m, 10 s memory, no white | 3.0 | 5.7 | 9.8 | 8 % | 0 % | 99 % | 0 / 100 / 0 |
+| the same, holds of 8 s | 2.7 | 5.1 | 8.9 | 27 % | 0 % | 99 % | 0 / 100 / 0 |
+| smoothed 2 m, 30 s memory | 6.0 | 11.0 | 20.3 | 0 % | 0 % | 94 % | 0 / 72 / 28 |
+| wander 2 m, 30 min memory, white 0.3 m | 1.5 | 3.0 | 5.9 | 94 % | 0 % | 100 % | 95 / 5 / 0 |
+| wander 2 m, 10 min memory, white 0.3 m | 2.5 | 4.5 | 8.5 | 67 % | 0 % | 100 % | 15 / 83 / 2 |
+| the same, one pass + back to base | 3.2 | 6.3 | 12.3 | 17 % | 0 % | 99 % | 0 / 100 / 0 |
+| the same, one pass, never back to base | 4.0 | 8.2 | 15.5 | 13 % | 0 % | 97 % | 0 / 100 / 0 |
+| wander 3 m, 5 min memory, white 0.3 m | 4.6 | 8.5 | 16.0 | 4 % | 0 % | 97 % | 0 / 81 / 19 |
+| "good phone": 0.5 m white, 0.4 m smoothed, 1.5 m wander (15 min), rare jumps | 2.1 | 4.0 | 7.1 | 80 % | 0 % | 100 % | 7 / 93 / 0 |
+| the same, one pass + back to base | 3.0 | 5.5 | 10.1 | 21 % | 0 % | 99 % | 0 / 100 / 0 |
+| the same, phone always claims ±4.7 m | 2.1 | 3.9 | 7.8 | 77 % | 0 % | 100 % | 2 / 98 / 0 |
+| the same, phone claims a random ±2-25 m | 2.2 | 4.2 | 7.6 | 71 % | 0 % | 100 % | 0 / 91 / 9 |
+| the same, he always stands 1 ft closer than asked | 2.1 | 4.0 | 6.7 | 73 % | 0 % | 100 % | 9 / 91 / 0 |
+
+#### Table 5. The two other layouts. Two passes, everything on.
+| layout, GPS error | median | 90 % | worst | walks with every bunker within 5 ft | walks with a swap | names right | GOOD / CHECK / POOR |
+|---|---|---|---|---|---|---|---|
+| tight (24 pieces, some 9 ft apart), "good phone" | 2.2 | 4.3 | 9.0 | 57 % | 0 % | 100 % | 9 / 91 / 0 |
+| tight (24 pieces, some 9 ft apart), 1 m + extras | 3.6 | 6.8 | 29.5 | 0 % | 1 % | 98 % | 0 / 95 / 5 |
+| tight (24 pieces, some 9 ft apart), 3 m white | 5.1 | 9.8 | 17.7 | 0 % | 12 % | 95 % | 0 / 23 / 77 |
+| small (10 pieces, 100 x 70 ft), "good phone" | 2.1 | 3.6 | 6.8 | 85 % | 0 % | 95 % | 19 / 81 / 0 |
+| small (10 pieces, 100 x 70 ft), 1 m + extras | 3.6 | 6.5 | 17.9 | 17 % | 1 % | 93 % | 0 / 99 / 1 |
+| small (10 pieces, 100 x 70 ft), 3 m white | 5.5 | 10.1 | 18.6 | 0 % | 1 % | 91 % | 0 / 35 / 65 |
+
+#### Table 6. What the grade is worth: all 2800 two-pass walks above, by the grade the app gave.
+| grade | walks | every bunker within 5 ft | within 6 ft | within 8 ft | median bunker error |
+|---|---|---|---|---|---|
+| GOOD | 264 | 92 % | 97 % | 100 % | 1.5 ft |
+| CHECK | 1904 | 32 % | 46 % | 73 % | 3.0 ft |
+| POOR | 632 | 2 % | 3 % | 8 % | 6.3 ft |
+
+#### Table 7. Is the ± figure honest? Share of bunkers whose real error was inside the radius the app gave ("9 in 10").
+| GPS error | one pass + back to base | two passes |
+|---|---|---|
+| white 1 m | 97 % | 92 % |
+| white 3 m | 93 % | 93 % |
+| 1 m + extras | 88 % | 90 % |
+| 3 m + extras | 90 % | 91 % |
+| wander 2 m, 10 min | 89 % | 83 % |
+| "good phone" | 94 % | 89 % |
+| smoothed 2 m, 30 s | - | 81 % |
+| wander 3 m, 5 min | - | 79 % |
+| phone claims a random ±2-25 m | - | 100 % |
+
+one pass + back to base: 5.6 min; two passes: 10.8 min (template, simulated walker)
+
+PASS  degrees -> metres -> degrees round trip
+PASS  0.0004 deg north is about 44.3 m at Maui  ["41.64","44.29"]
+PASS  a hold drops a fix 10 m from the rest  {"ok":true,"e":0.9999999998330439,"n":0.9999999999735157,"t":2000,"nUsed":3,"nEff":3,"nRej":1,"nPoor":0,"scatter":0.19999999972411667,"acc":4,"split":false}
+PASS  …and keeps it when outlier rejection is off
+PASS  fixes are weighted by reported accuracy (3 m vs 6 m -> 4 to 1)  0.39999999993321755
+PASS  …but one fix can never own the average  0.6666666665553626
+PASS  fixes the phone rates worse than 30 m are not used
+PASS  a frozen reading counts as one fix, with no scatter claimed  {"ok":true,"e":0.999999999833044,"n":0.9999999999735159,"t":2000,"nUsed":3,"nEff":1,"nRej":0,"nPoor":0,"scatter":null,"acc":5,"split":false}
+PASS  junk fixes are ignored
+PASS  a hold is not done before 4 s
+PASS  a hold is done at 4 s with 3 fixes (the first second is not used)  3
+PASS  too few fixes: the hold waits  Waiting for GPS
+PASS  …and gives up at 15 s, marking the stop as shaky
+PASS  no fixes at all: the hold fails  No GPS fix yet
+PASS  GPS jumps mid-hold: the hold keeps waiting  GPS jumped
+PASS  …until it is back, and only the fixes after the jump are averaged  [8500,"-0.2"]
+PASS  with the jump guard off the same hold ends early
+PASS  accuracy words
+PASS  accuracy in feet
+PASS  spoken bunker types (19 phrases)  []
+PASS  unsure speech gives nothing
+PASS  spoken commands
+PASS  every spoken type exists in the catalog
+PASS  stand spots match field.js callout spots (10 types, both sides, 2 rotations)  0.05000000000000426
+PASS  record does not change its input
+PASS  us -> them -> side -> mid
+PASS  a bunker needs a type
+PASS  bunkers on the 50 are marked mid, the rest are not
+PASS  undo removes the last bunker
+PASS  "that's all" -> back to your base
+PASS  undo of "that's all" returns to the bunkers
+PASS  closing stop -> review
+PASS  re-walk of a bunker walked once replaces it
+PASS  undo of a re-walk brings the old stop back
+PASS  second pass: same order, without your base  ["them","side","b1","b2","b3"]
+PASS  undo of "walk it again"
+PASS  second pass records the point the page asked for
+PASS  undo on the second pass puts the point back at the head of the queue  ["them","side","b1","b2","b3"]
+PASS  skip on the second pass
+PASS  undo of a skip
+PASS  delete a bunker (also leaves the second-pass queue)
+PASS  undo of a delete
+PASS  second pass ends at your base
+PASS  …then review
+PASS  re-walk of a bunker walked twice keeps the earlier stop nearest the new one  [10.2,10.3]
+PASS  change type / on the 50 / turn, each undoable
+PASS  re-open to add a missed bunker, then close again
+PASS  40 bunkers at most
+PASS  the walk survives JSON (the page keeps it in localStorage)
+PASS  no map before both bases are walked
+PASS  bases almost on top of each other -> no map
+PASS  bases 33 ft apart -> POOR, length clamped to a sane field  The bases came out 33 ft apart, which is not a speedball field: walk both bases again.
+PASS  solve does not change the walk
+PASS  solve needs the field model
+PASS  noise-free walk recovers 3 layouts exactly (4 bearings, snake left and right, 1 and 2 passes)  {"worstFt":0,"bad":[]}
+PASS  …with the right field size
+PASS  …as a layout FIELD.validate() returns unchanged
+PASS  …with our half mirrored and centre-line bunkers kept single
+PASS  …and the names every team uses (template)  ["CENTER:gbrick","DC:can","HOME:can","SC:temple"]
+PASS  a constant GPS offset of 50 m changes nothing  0
+PASS  a perfect walk done once is still only CHECK: nothing was walked twice  Walked once, so there is no proof of how steady GPS was: walk it again before you trust it.
+PASS  the same walk done twice is GOOD  Bunkers walked twice landed within about 1 ft of themselves. Still a GPS draft: check it against the real field.
+PASS  sideline skipped: width falls back to 120 ft, the snake beams still give left/right, grade is not GOOD  Walked once, so there is no proof of how steady GPS was: walk it again before you trust it.
+PASS  "flip sides" mirrors the map left to right
+PASS  sideline marked on the wrong side: snake beams decide, report flags it  The snake beams came out on the other side from the sideline you marked: check which side is which.
+PASS  at 3 m noise every bunker is still inside the field
+PASS  …no bunker reaches over the 50 into its own mirror image  0
+PASS  …and no two bunkers overlap  0
+PASS  …while with the tidy-up off the same walk does break those rules
+PASS  …and the report says which ones were moved  ["Bunkers 3, 12, 13, 14, 16 were moved more than a foot so that nothing overlaps or leaves the field.","Bunker 14 came out right on the centre line: if it stands ON the 50, say so (tap it).","Bunker 16 came out right on the centre line: if it stands ON the 50, say so (tap it)."]
+PASS  with every constraint off it is still a valid layout  ["mirror"]
+PASS  a can marked 1.5 ft outside the sideline is pulled inside (either side)  [58,-58]
+PASS  a temple marked behind the back line is pulled inside  72.5
+PASS  steady GPS drift: the time model removes most of it once he is back at his base  ["1.8","3.8"]
+PASS  one bunker whose two visits are 10 ft apart: CHECK, and it says which one  Two visits to bunker 7 landed 8 ft apart: walk that one again.
+PASS  …and walking it again settles it (two out of three agree)
+PASS  phone reports ±60-80 ft -> POOR, in plain words  The phone rated its own GPS at about ±68 ft, too weak to place bunkers.
+PASS  phone reports ±115 ft or worse -> no stop is recorded at all
+PASS  report: one entry per bunker with an uncertainty in feet
+PASS  report: pairs closer than their combined uncertainty are listed  0
+PASS  report: grade and one sentence  Two visits to bunker 15 landed 10 ft apart: walk that one again.
+PASS  report: closure, passes, re-visits  [9.5,2,28]
+PASS  more GPS noise -> more error (one pass)  ["2.5","4.7","6.8","11.0"]
+PASS  more GPS noise -> more error (two passes)  ["2.0","3.5","5.0","8.1"]
+PASS  a second pass lowers the median error at every noise level
+PASS  1 m white, two passes: median under 2.5 ft, 90 % under 4.5 ft  ["2.0","3.6"]
+PASS  0.5 m white, two passes: nearly every walk has every bunker within 5 ft  100 %
+PASS  2 m white: even with two passes most walks have a bunker more than 5 ft off  0 %
+PASS  3 m white: a typical bunker is about 5 ft off even with two passes  ["5.0","9.5"]
+PASS  5 m white: GPS cannot do it (median over 7 ft, never graded GOOD)  ["8.1",{"GOOD":0,"CHECK":0,"POOR":100}]
+PASS  1 m + extras: not a map to play on either (under a quarter of walks all within 5 ft)  ["5 %",{"GOOD":0,"CHECK":95,"POOR":5}]
+PASS  one pass is never graded GOOD, whatever the GPS
+PASS  the jump guard removes most 15 ft errors at 1 m noise  ["3 %","26 %"]
+PASS  outlier rejection and the jump guard together cut the worst errors  ["6.7","8.1"]
+PASS  no geometric constraint moves the median by more than 0.3 ft (they tidy, they do not beat GPS)  ["3.5","3.5","3.5"]
+PASS  walking back to base helps when GPS wanders  ["3.2","4.0"]
+PASS  everything on beats plain averaging in every row of tables 1 and 2 (one pass)
+PASS  doubling the hold buys little against smoothed error (under 0.5 ft on the median)  ["3.0","2.7"]
+PASS  grade GOOD: at least 9 in 10 such walks have every bunker within 6 ft  {"n":264,"w5":0.9166666666666666,"w6":0.9659090909090909,"w8":1,"med":1.5}
+PASS  grade POOR is worse than CHECK is worse than GOOD  ["1.5","3.0","6.3"]
+PASS  the ± figure holds for 75-99 % of bunkers in every row of table 7  w1one 97 %, w1two 92 %, w3one 93 %, w3two 93 %, x1one 88 %, x1two 90 %, x3one 90 %, x3two 91 %, o_c2 81 %, o_d600 83 %, o_d600one 89 %, o_d300 79 %, o_gp 89 %, o_gpone 94 %
+PASS  a phone that lies about its accuracy makes the app cautious, not confident  [{"GOOD":0,"CHECK":91,"POOR":9},"100 %"]
+PASS  callout names: over 95 % right at 1 m, and they degrade with noise  ["100 %","76 %"]
+PASS  a full two-pass walk of the template takes 10-16 minutes  10.8
+PASS  no simulated walk failed to produce a layout
+PASS  docs/WALK-MAPPING.md shows exactly these tables (76 rows)  []
+
+106/106 passed   (100 walks per row, 87 s)

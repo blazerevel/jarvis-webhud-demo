@@ -19,8 +19,13 @@
     temple:  { name: 'Temple',        shape: 'rect',   w: 5,  h: 5,   tall: true },
     brick:   { name: 'Brick',         shape: 'rect',   w: 6,  h: 2.5, tall: false },
     gbrick:  { name: 'Giant brick',   shape: 'rect',   w: 10, h: 3.5, tall: true },
-    maya:    { name: 'Maya',          shape: 'trap',   w: 8,  d: 5,   tall: true }
+    maya:    { name: 'Maya',          shape: 'trap',   w: 8,  d: 5,   tall: true },
+    node:    { name: 'Knuckle',       shape: 'round',  w: 7,  h: 4.5, tall: false }
   };
+  // v0.6: a piece may carry its own measured size, overriding its type's: shape (one of SHAPES), w and h (a rect's
+  // length and width; a snake's length and thickness), w and d (a triangle's or trapezoid's width and depth), r (a
+  // circle's radius), ht (height above the turf). A piece with a height is tall (blocks a lane) from TALL_FT up.
+  var SHAPES = { rect: 1, tri: 1, trap: 1, circle: 1, round: 1 }, TALL_FT = 4.5;
 
   var TEMPLATE = {
     name: 'Template · NXL-size field', width: 120, length: 150,
@@ -36,7 +41,7 @@
     ]
   };
 
-  var F = { TYPES: TYPES, TEMPLATE: TEMPLATE, WIDTH: 120, LENGTH: 150, BASE: { w: 6.6, d: 3.9 },
+  var F = { TYPES: TYPES, SHAPES: SHAPES, TEMPLATE: TEMPLATE, WIDTH: 120, LENGTH: 150, BASE: { w: 6.6, d: 3.9 },
     BUNKERS: [], SPOTS: [], NAME: '', layout: null };
 
   function num(v, lo, hi, dflt) { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : dflt; }
@@ -49,6 +54,10 @@
       if (!p || !Object.prototype.hasOwnProperty.call(TYPES, p.type)) return;     // "__proto__", "constructor" … are not bunker types
       var q = { type: p.type, x: Math.round(num(p.x, -W / 2, W / 2, 0) * 10) / 10,
         y: Math.round(num(p.y, -Ln / 2, Ln / 2, 0) * 10) / 10, rot: Math.round(num(p.rot, -360, 360, 0)) };
+      if (typeof p.shape === 'string' && Object.prototype.hasOwnProperty.call(SHAPES, p.shape)) q.shape = p.shape;
+      ['w', 'h', 'd'].forEach(function (k) { if (p[k] != null && isFinite(Number(p[k]))) q[k] = Math.round(num(p[k], 0.5, 60, 1) * 10) / 10; });
+      if (p.r != null && isFinite(Number(p.r))) q.r = Math.round(num(p.r, 0.3, 10, 1) * 100) / 100;
+      if (p.ht != null && isFinite(Number(p.ht))) q.ht = Math.round(num(p.ht, 0.5, 15, 4) * 10) / 10;
       if (p.mid) q.mid = true; else if (p.solo) q.solo = true; else q.y = Math.max(0, q.y);
       if (p.label) q.label = String(p.label).toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 10);
       out.push(q);
@@ -57,13 +66,19 @@
   }
 
   // Footprint of a piece as a polygon (or circle) in field coordinates.
+  // A piece's own size where it has one (v0.6 measured layouts), else its type's.
+  function dims(p) {
+    var t = TYPES[p.type], sh = p.shape || t.shape;
+    return { shape: sh, w: p.w || t.w || (t.r || 2) * 2, h: p.h || t.h || p.d || t.d || (t.r || 2) * 2, d: p.d || t.d || p.h || t.h || 4,
+      r: p.r || t.r || Math.max(p.w || 0, p.h || 0, 4) / 2 };
+  }
   function footprint(p, mirror) {
-    var t = TYPES[p.type], my = mirror ? -1 : 1, cx = p.x, cy = p.y * my;
+    var t = dims(p), my = mirror ? -1 : 1, cx = p.x, cy = p.y * my;
     if (t.shape === 'circle') return { shape: 'circle', x: cx, y: cy, r: t.r };
     var pts;
-    if (t.shape === 'rect') pts = [[-t.w / 2, -t.h / 2], [t.w / 2, -t.h / 2], [t.w / 2, t.h / 2], [-t.w / 2, t.h / 2]];
+    if (t.shape === 'rect' || t.shape === 'round') pts = [[-t.w / 2, -t.h / 2], [t.w / 2, -t.h / 2], [t.w / 2, t.h / 2], [-t.w / 2, t.h / 2]];
     else if (t.shape === 'tri') pts = [[-t.d / 2, 0], [t.d / 2, -t.w / 2], [t.d / 2, t.w / 2]];
-    else pts = [[-t.w / 2, -t.d / 2], [t.w / 2, -t.d / 2], [t.w / 2 - 1.5, t.d / 2], [-t.w / 2 + 1.5, t.d / 2]];
+    else { var ins = Math.min(1.5, t.w / 4); pts = [[-t.w / 2, -t.d / 2], [t.w / 2, -t.d / 2], [t.w / 2 - ins, t.d / 2], [-t.w / 2 + ins, t.d / 2]]; }   // a thin trapezoid never turns inside out
     var a = (p.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     return { shape: 'poly', pts: pts.map(function (q) {
       var x = q[0] * c - q[1] * s, y = q[0] * s + q[1] * c;
@@ -88,7 +103,7 @@
     pieces.forEach(function (p, i) {
       if (away(p)) return;
       if (p.label) { names[i] = p.label; return; }
-      if (p.type === 'snake') snakes.push(i);
+      if (p.type === 'snake' && p.x < -W / 6) snakes.push(i);
       else if ((p.type === 'dorito' || p.type === 'mdorito') && p.x > W / 6) {
         if (p.mid) names[i] = 'D50'; else dors.push(i);
       }
@@ -96,7 +111,7 @@
     snakes.sort(function (a, b) { return up(b) - up(a); });
     snakes.forEach(function (i, k) { names[i] = (k === snakes.length - 1 && up(i) <= 10 && snakes.length > 1) || pieces[i].mid ? 'S50' : 'S' + (k + 1); });
     dors.sort(function (a, b) { return up(b) - up(a); });
-    dors.forEach(function (i, k) { names[i] = 'D' + (k + 1); });
+    dors.forEach(function (i, k) { names[i] = k === dors.length - 1 && dors.length > 1 && up(i) <= 10 ? 'D50' : 'D' + (k + 1); });
     var counts = {};
     pieces.forEach(function (p, i) { if (!names[i] && !away(p)) { var n = TYPES[p.type].name.toUpperCase().replace('GIANT ', 'BIG ').replace('SMALL ', '').replace('MEDIUM ', ''); names[i] = n; counts[n] = (counts[n] || 0) + 1; } });
     var seen = {};
@@ -130,7 +145,8 @@
       [false, true].forEach(function (mirror) {
         if (mirror && (p.mid || p.solo)) return;
         var fp = footprint(p, mirror), them = mirror || theirSolo;
-        fp.type = p.type; fp.tall = t.tall; fp.fill = t.fill || 0.16; fp.side = p.mid ? 'mid' : (them ? 'them' : 'us');
+        fp.type = p.type; fp.tall = p.ht != null ? p.ht >= TALL_FT : t.tall; fp.fill = t.fill || 0.16; fp.side = p.mid ? 'mid' : (them ? 'them' : 'us');
+        var dm = dims(p); fp.geo = { shape: dm.shape, w: dm.w, h: dm.h, d: dm.d, r: dm.r, rot: p.rot || 0, x: p.x, y: mirror ? -p.y : p.y, ht: p.ht != null ? p.ht : (t.tall ? 5 : 3), mirror: mirror };
         fp.name = them ? 'their ' + theirNames[i] : names[i]; fp.index = i;
         B.push(fp);
       });

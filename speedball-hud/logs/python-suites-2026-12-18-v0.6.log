@@ -1,0 +1,290 @@
+### python3 tests/test_regression.py
+PASS  callout names  ['S1', 'S2', 'S50', 'CENTER', 'D50', 'D1', 'D2', 'D3', 'DC', 'HOME', 'SC', 'MT', 'CAKE', 'BRICK', 'TREE', 'MAYA', 'BASE']
+PASS  bunker count (template)  30
+PASS  LOS: their D1 -> D2 blocked  [False, True, False, False]
+PASS  LOS: their S2 -> D2 open
+PASS  LOS: their MT -> D2 blocked
+PASS  LOS: base to base blocked by center/home
+PASS  snap to D2  {'name': 'D2', 'x': 46, 'y': 35.5, 'side': 'us', 'd': 0.5}
+PASS  ring view: asks to face their base  {'heading': 0, 'sign': 0, 'calStep': 'base', 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 't2', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'FACE THEIR BASE · TAP', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'no
+PASS  ring view: then asks for dorito side  {'heading': 0, 'sign': 0, 'calStep': 'side', 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 't2', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'FACE DORITO · TAP', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'now'],
+PASS  ring view: normal sensor -> sign +1  {'heading': 90, 'sign': 1, 'calStep': None, 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 't2', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'COMPASS CALIBRATED', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'last']
+PASS  ring view: heading +30 after turning right 30  30.0
+PASS  ring view: nudge left 15  15.0
+PASS  ring view: tap re-aligns to 0
+PASS  ring view: no gesture leaves it (swipe up does nothing now)  tac
+PASS  ring view: flipped sensor -> sign -1  {'heading': 90, 'sign': -1, 'calStep': None, 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 'main', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'COMPASS CALIBRATED', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'now
+PASS  ring view: flipped: right 30 still reads +30  30.0
+PASS  ring view: saved calibration: one tap is enough next time  {'heading': 0, 'sign': -1, 'calStep': None, 'compass': True, 'view': 'tac', 'screen': 'hud', 'room': 'main', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'HEADING ALIGNED', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'now'], 
+PASS  ring view, no compass: skips calibration  {'heading': 0, 'sign': 0, 'calStep': None, 'compass': False, 'view': 'tac', 'screen': 'hud', 'room': 'main', 'field': None, 'layout': 'Template · NXL-size field', 'from': 'template', 'msg': 'NO COMPASS · SWIPE', 'status': 'DEMO', 'at': 'D2', 'e': [['e1', 'last
+PASS  ring view, no compass: swipe turns 15  15.0
+PASS  full field (the default): no calibration step; the compass only turns your own marker; during a point the band does nothing  (None, 0, None)
+PASS  live HUD: MAUI picked, the room from the address, the field's own layout until one is saved  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 't2', 'field': 'maui', 'layout': 'Maui (stand-in)', 'from': 'field', 'msg': None, 'status': 'SNAKE LEFT', 'at': 'BASE', 'e': [], 'count': None}
+PASS  editor: placed a can (mirrored)  32
+PASS  editor: drag moves it  [-26, 46]
+PASS  HUD got the new layout live (the room's saved layout wins)  (32, 'room')
+PASS  spotter undo removes last mark  (4, 3)
+PASS  live HUD running on the full field (v0.6): the spotter's marks are on the lens, you are where the spotter put you (a shot is said by Jarvis, not drawn)  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 't2', 'field': 'maui', 'layout': 'Template · NXL-size field', 'from': 'room', 'msg': None, 'status': None, 'at': 'D2', 'e': [['e3-45848', 'dot'], ['e2-45739',
+PASS  landing page: each field's room is given that field's own map, so the spotter and the editor open on the right field  ([None, None], [['Maui (stand-in)', 120, 'maui'], ['Sunol (stand-in)', 100, 'sunol']])
+PASS  the editor for SUNOL opens on Sunol's map, not on the template  ['Sunol (stand-in)', 100]
+PASS  MAUI on the glasses + the spotter page in room "maui": linked (v0.6: no LIVE label; the enemy and the count are on the lens)  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 'maui', 'field': 'maui', 'layout': 'Maui (stand-in)', 'from': 'field', 'msg': None, 'status': None, 'at': 'BASE', 'e': [['e1-53282', 'dot']], 'count': '5v5'}
+PASS  SUNOL on other glasses at the same time: its own room, nothing of Maui's game (no count without a spotter)  {'heading': 0, 'sign': 1, 'calStep': None, 'compass': False, 'view': 'full', 'screen': 'hud', 'room': 'sunol', 'field': 'sunol', 'layout': 'Sunol (stand-in)', 'from': 'field', 'msg': None, 'status': 'MAP N…', 'at': 'BASE', 'e': [], 'count': None}
+PASS  a callout on the MAUI glasses is on that lens at once, next to the spotter's mark  [['cmxsq8nn4', 'call'], ['e1-53282', 'dot']]
+PASS  Back on the glasses: the start screen, MAUI ready for the next tap  start
+PASS  landing page: the glasses link is the HUD without a room (the field picked there names the room)  fb-viewapp://web_app_deep_link?appName=Speedball%20HUD&appUrl=http%3A%2F%2Flocalhost%3A3160%2Fhud
+PASS  landing page: a spotter link and a map link for each field, each to that field's room  ([['Spotter · Maui', 'spotter?room=maui'], ['Spotter · Sunol', 'spotter?room=sunol']], [['Map · Maui', 'editor?room=maui'], ['Map · Sunol', 'editor?room=sunol']])
+PASS  landing page: a field that is not measured yet is named as such  Sunol: Sizes and bunker positions are estimates. Fix them on site in the editor.
+PASS  landing page: "How to use it · what to say" near the top; "Add the glasses check to my glasses" (a deep link like the camera test's) and a plain "Glasses check" link, above the camera test; "Walk the field"  {'guide': ['guide.html', 'How to use it · what to say'], 'chk': ['fb-viewapp://web_app_deep_link?appName=Glasses%20Check&appUrl=http%3A%2F%2Flocalhost%3A3160%2Fcheck.html', 'Add the glasses check to my glasses'], 'here': ['check.html', 'Glasses check'], 'walk'
+PASS  landing page (v0.5): the glasses-check paragraph names all seven lines, the one-minute hands-free listen included, and says each starts with PASS or FAIL  Run this first, on the glasses. Seven lines, one tap each, and every result starts with PASS or FAIL: 1 the voice, 2 the microphone, 3 voice commands, 4 the camera, 5 the compass, 6 GPS, and 7 a one-minute hands-free listen. It also shows which keys the band s
+PASS  landing page (v0.5): a link opens the HUD on a phone that listens hands-free (for when the glasses cannot hear him)  ['hud?handsfree=1', 'Phone listens hands-freeonly if the glasses cannot hear you: keep it in a pocket']
+PASS  how-to page (v0.5): it opens on What to say and ends with Once, before your first game  ['say', 'day', 'lens', 'map', 'once']
+PASS  how-to page (v0.6): his own marker is a green triangle, with a sight cone when the compass reads (not the v0.5 arrow or a white dot in a ring)   Green triangle: you, just behind your bunker (or at your base when a point starts). It moves when you say where you are ("I'm in D2"). The two faint green lines are your sight cone when the glasses' compass reads. Red dot: an enemy, just behind the bunker the
+PASS  how-to page (v0.6): "5 COMPASS fails" means no sight cone and no turning round by itself; the full-field map works anyway  No sight cone, and the map will not turn round by itself at the other end (say "Jarvis, switch sides"); the full-field map works anyway.
+PASS  landing page with ?room=: walking the field and the hands-free phone go to that room too  ['walk.html?room=friday', 'hud?handsfree=1&room=friday']
+PASS  landing page with ?room=: every link uses that room, and the page says so  ['hud?room=friday', ['spotter?room=friday', 'spotter?room=friday', 'editor?room=friday', 'editor?room=friday'], False]
+PASS  landing page: the spotter link opens the spotter in that room  http://localhost:3160/spotter?room=friday
+
+44/44 passed
+errors: none
+exit 0
+### python3 tests/test_check_page.py
+PASS  opens with line 1 lit and nothing run
+PASS  fits 600 x 600 with no scrolling
+PASS  all text at least 20 px  []
+PASS  all text bold  []
+PASS  all text inside the 40 px margin  []
+PASS  voice out: passes, names the voice  {'state': 'ok', 'text': 'SPOKE · Ava · 3 VOICES', 'shown': 'PASS · SPOKE · Ava · 3 VOICES', 'api': True, 'voices': 3, 'voice': 'Ava', 'startMs': 120}
+PASS  voice out: picked the on-device English voice, slow rate  [{'text': 'Jarvis online. Snake fifty, shooting at you.', 'rate': 0.95, 'voice': 'Ava'}]
+PASS  selection moved to line 2
+PASS  microphone: shows a live level while listening  TALK NOW · LEVEL 1% · PEAK 8%
+PASS  microphone: passes with a measured peak (fake mic beeps)  {'state': 'ok', 'text': 'HEARS SOUND · PEAK 8%', 'shown': 'PASS · HEARS SOUND · PEAK 8%', 'peak': 0.078125, 'label': 'Fake Default Audio Input'}
+PASS  voice in: passes and shows what it heard  {'state': 'ok', 'text': 'HEARD: SNAKE 50', 'shown': 'PASS · HEARD: SNAKE 50', 'api': True, 'firstMs': 500, 'heard': 'snake 50', 'started': True}
+PASS  voice in: recogniser released afterwards
+PASS  camera: passes with size and fps  {'state': 'ok', 'text': 'WORKS · 720 × 1280 · 20 FPS', 'shown': 'PASS · WORKS · 720 × 1280 · 20 FPS', 'width': 720, 'height': 1280, 'fps': 19.829517653421235, 'frames': 78}
+PASS  camera: released afterwards
+PASS  compass: passes and saw the head turn  {'state': 'ok', 'text': 'READS · 218° · TURNED 130°', 'shown': 'PASS · READS · 218° · TURNED 130°', 'api': True, 'events': 66, 'north': False, 'moved': 130}
+PASS  gps: passes and shows only the accuracy  {'state': 'ok', 'text': 'FIX · EXACT TO 7 M', 'shown': 'PASS · FIX · EXACT TO 7 M', 'api': True, 'accuracy': 7}
+PASS  long listen: shows the seconds and what it heard while running  LISTENING · 3 / 6 S · HEARD 2
+PASS  long listen: passes when restarts from code work  {'state': 'ok', 'text': 'KEPT LISTENING · 3 RESTARTS · HEARD 4', 'shown': 'PASS · KEPT LISTENING · 3 RESTARTS · HEARD 4', 'api': True, 'restarts': 3, 'heard': 4, 'listening': 0.9732500000001553, 'blockedAt': 0, 'error': ''}
+PASS  long listen: the last recogniser is let go
+PASS  long listen: result line inside the margin, 20 px bold  {'small': [], 'outside': [], 'light': []}
+PASS  no page errors (long listen)  []
+PASS  long listen: a blocked restart says when it stopped  {'state': 'bad', 'text': 'STOPPED AT 2 S · RESTART BLOCKED', 'shown': 'FAIL · STOPPED AT 2 S · RESTART BLOCKED', 'api': True, 'restarts': 1, 'heard': 0, 'listening': 0.9604547459204298, 'blockedAt': 2020.7000000001863, 'error': 'not-allowed'}
+PASS  no page errors (blocked listen)  []
+PASS  all seven done
+PASS  every finished line starts with PASS in words (here all seven), then the result; the result itself is kept as it was  [['spk', 'PASS · SPOKE · Ava · 3 VOICES', 'SPOKE · Ava · 3 VOICES', 'PASS · SPOKE · Ava · 3 VOICES', True], ['mic', 'PASS · HEARS SOUND · PEAK 8%', 'HEARS SOUND · PEAK 8%', 'PASS · HEARS SOUND · PEAK 8%', True], ['stt', 'PASS · HEARD: SNAKE 50', 'HEARD: SNAKE 50', 'PASS · HEARD: SNAKE 50', True], ['cam', 'PASS · WORKS · 720 × 1280 · 20 FPS', 'WORKS · 720 × 1280 · 20 FPS', 'PASS · WORKS · 720 × 1280 · 20 FPS', True], ['cmp', 'PASS · READS · 218° · TURNED 130°', 'READS · 218° · TURNED 130°', 'PASS · READS · 218° · TURNED 130°', True], ['gps', 'PASS · FIX · EXACT TO 7 M', 'FIX · EXACT TO 7 M', 'PASS · FIX · EXACT TO 7 M', True], ['lis', 'PASS · KEPT LISTENING · 3 RESTARTS · HEARD 4', 'KEPT LISTENING · 3 RESTARTS · HEARD 4', 'PASS · KEPT LISTENING · 3 RESTARTS · HEARD 4', True]]
+PASS  every result line fits on the 600 px screen (nothing cut short)  []
+PASS  all seven results inside the margin, 20 px bold, no scrolling  {'small': [], 'outside': [], 'light': []}
+PASS  no page errors (all-pass run)  []
+PASS  page cannot make network requests (fetch blocked)  blocked
+PASS  image beacon blocked  blocked
+PASS  nothing but the page itself was ever fetched  (['http://localhost:3160/check.html?listen=6'], 'queued')
+PASS  ArrowDown moves the lit line and is shown
+PASS  ArrowUp wraps to the last line
+PASS  a finished line can be run again
+PASS  a tap on another line while one runs does nothing
+PASS  hidden page: the test stops with a clear line  {'state': 'bad', 'text': 'STOPPED · PAGE WAS HIDDEN', 'shown': 'FAIL · STOPPED · PAGE WAS HIDDEN'}
+PASS  hidden page: camera track ended
+PASS  no page errors (hidden run)  []
+PASS  refused: mic says BLOCKED  {'state': 'bad', 'text': 'MIC BLOCKED · NOT ALLOWED', 'shown': 'FAIL · MIC BLOCKED · NOT ALLOWED', 'error': 'NotAllowedError'}
+PASS  refused: cam says BLOCKED  {'state': 'bad', 'text': 'CAMERA BLOCKED · NOT ALLOWED', 'shown': 'FAIL · CAMERA BLOCKED · NOT ALLOWED', 'error': 'NotAllowedError'}
+PASS  refused: gps says BLOCKED  {'state': 'bad', 'text': 'GPS BLOCKED · NOT ALLOWED', 'shown': 'FAIL · GPS BLOCKED · NOT ALLOWED', 'api': True, 'code': 1}
+PASS  refused: stt says SERVICE-NOT-ALLOWED  {'state': 'bad', 'text': 'VOICE-IN ERROR · SERVICE-NOT-ALLOWED', 'shown': 'FAIL · VOICE-IN ERROR · SERVICE-NOT-ALLOWED', 'api': True, 'error': 'service-not-allowed', 'heard': '', 'started': False}
+PASS  refused: cmp says BLOCKED  {'state': 'bad', 'text': 'COMPASS BLOCKED · NOT ALLOWED', 'shown': 'FAIL · COMPASS BLOCKED · NOT ALLOWED', 'api': True, 'error': 'denied'}
+PASS  every refused line starts with FAIL in words  [['mic', 'FAIL · MIC BLOCKED · NOT ALLOWED'], ['stt', 'FAIL · VOICE-IN ERROR · SERVICE-NOT-ALLOWED'], ['cam', 'FAIL · CAMERA BLOCKED · NOT ALLOWED'], ['cmp', 'FAIL · COMPASS BLOCKED · NOT ALLOWED'], ['gps', 'FAIL · GPS BLOCKED · NOT ALLOWED']]
+PASS  refusal lines stay inside the margin, 20 px bold  {'small': [], 'outside': [], 'light': []}
+PASS  fits 600 x 600 with no scrolling (refused)
+PASS  no page errors (refused run)  []
+PASS  missing: spk says NO VOICE-OUT API  {'state': 'bad', 'text': 'NO VOICE-OUT API', 'shown': 'FAIL · NO VOICE-OUT API', 'api': False}
+PASS  missing: mic says NO MIC API  {'state': 'bad', 'text': 'NO MIC API', 'shown': 'FAIL · NO MIC API', 'error': 'NoGetUserMedia'}
+PASS  missing: stt says NO VOICE-IN API  {'state': 'bad', 'text': 'NO VOICE-IN API', 'shown': 'FAIL · NO VOICE-IN API', 'api': False}
+PASS  missing: cam says NO CAMERA API  {'state': 'bad', 'text': 'NO CAMERA API', 'shown': 'FAIL · NO CAMERA API', 'error': 'NoGetUserMedia'}
+PASS  missing: cmp says NO COMPASS API  {'state': 'bad', 'text': 'NO COMPASS API', 'shown': 'FAIL · NO COMPASS API', 'api': False}
+PASS  missing: gps says NO GPS API  {'state': 'bad', 'text': 'NO GPS API', 'shown': 'FAIL · NO GPS API', 'api': False}
+PASS  missing: lis says NO VOICE-IN API  {'state': 'bad', 'text': 'NO VOICE-IN API', 'shown': 'FAIL · NO VOICE-IN API', 'api': False}
+PASS  missing: each line reads FAIL · and the missing piece  ['FAIL · NO VOICE-OUT API', 'FAIL · NO MIC API', 'FAIL · NO VOICE-IN API', 'FAIL · NO CAMERA API', 'FAIL · NO COMPASS API', 'FAIL · NO GPS API', 'FAIL · NO VOICE-IN API']
+PASS  no page errors (missing run)  []
+PASS  real browser, allowed but no sensor: compass says NO READINGS  {'state': 'bad', 'text': 'NO READINGS', 'shown': 'FAIL · NO READINGS', 'api': True, 'events': 0, 'north': False, 'moved': 0}
+PASS  real browser: voice out reaches a verdict  {'state': 'bad', 'text': 'VOICE ERROR · SYNTHESIS-FAILED', 'shown': 'FAIL · VOICE ERROR · SYNTHESIS-FAILED', 'api': True, 'voices': 0, 'voice': None, 'error': 'synthesis-failed'}
+PASS  real browser: voice in reaches a verdict  {'state': 'bad', 'text': 'VOICE-IN ERROR · AUDIO-CAPTURE', 'shown': 'FAIL · VOICE-IN ERROR · AUDIO-CAPTURE', 'api': True, 'error': 'audio-capture', 'heard': '', 'started': True}
+PASS  no page errors (real run)  []
+PASS  unanswered: still waiting at 18 s
+PASS  unanswered: gives up at 20 s with a clear line (FAIL · NO ANSWER IN 20 S)  {'state': 'bad', 'text': 'NO ANSWER IN 20 S', 'shown': 'FAIL · NO ANSWER IN 20 S'}
+PASS  unanswered: other lines can run again
+PASS  unanswered: the stream that arrived late was closed
+PASS  unanswered: the verdict did not change
+PASS  no page errors (unanswered run)  []
+
+TOTAL 66 / 66
+exit 0
+### python3 tests/test_editor_fields.py
+PASS  sunol: opens on that field's map  Sunol speedball · photo model, not measured
+PASS  sunol: says the map is not measured and must be saved  SUNOL map (not measured) — check it, then Save
+PASS  sunol: the reset button names the field  Use SUNOL map
+PASS  sunol: Save puts that map in the room  Sunol speedball · photo model, not measured
+PASS  sunol: the reset button puts the field's map back  31
+PASS  sunol: no page errors  []
+PASS  maui: opens on that field's map  Maui speedball · photo model, not measured
+PASS  maui: says the map is not measured and must be saved  MAUI map (not measured) — check it, then Save
+PASS  maui: the reset button names the field  Use MAUI map
+PASS  maui: Save puts that map in the room  Maui speedball · photo model, not measured
+PASS  maui: the reset button puts the field's map back  31
+PASS  maui: no page errors  []
+PASS  main: a room that is not a field still opens on the template  Template · NXL-size field
+PASS  main: the reset button still says template  Use template
+PASS  main: no page errors  []
+
+TOTAL 15 / 15
+exit 0
+### python3 tests/test_walk_page.py
+PASS  opens on the first screen with MAUI chosen  ('start', 'MAUI', 'maui')
+PASS  says plainly that this is a GPS draft to be checked against the real field
+PASS  says what leaves the phone
+PASS  SUNOL -> room sunol  ('SUNOL', 'sunol')
+PASS  first screen: every button is at least 44 px tall  []
+PASS  first screen: no text under 15 px  []
+PASS  nothing asked of the phone before he presses Start (no wake lock yet)
+PASS  Start walking -> step 1, GPS ok  ('walk', 'us', 'good')
+PASS  asks to keep the screen awake
+PASS  the GPS badge gives the phone's own figure in feet  ±15 ft
+PASS  the draft warning stays on screen while walking
+PASS  ±36 ft -> "GPS weak"
+PASS  ±72 ft -> "GPS too weak to trust"
+PASS  …and a plain warning across the map  GPS is too weak to trust right now (±72 ft). Stand in the open and wait before you mark anything.
+PASS  marking shows the hold screen
+PASS  a hold can be cancelled, nothing recorded
+PASS  GPS rated ±200 ft: the hold gives up after 15 s and records nothing  GPS is too weak here to mark this spot. Wait for it to settle, then try again.
+PASS  good GPS again: the warning goes away
+PASS  step 1: your base
+PASS  no map until both bases are marked
+PASS  step 2: their base
+PASS  the field length comes from the walk (150 ft, give or take the test's own 1 ft of GPS scatter)  150
+PASS  step 3: snake-side edge
+PASS  …and the width (120 ft, give or take 1), snake on his left  (121, 'left')
+PASS  step 4: two bunkers on the 50  2
+PASS  "No more on the 50" -> step 5
+PASS  voice is off until he turns it on, and says where the sound may go
+PASS  words that are not a bunker add nothing
+PASS  saying "snake" marks a snake beam
+PASS  Undo takes the last bunker away
+PASS  …and tapping the type puts it back
+PASS  step 5: all 16 bunkers of the template walked  (16, 19)
+PASS  the live preview draws his half (yellow) and the mirror (outlines)  [1729, 20010]
+PASS  "That's every bunker" -> back to your base
+PASS  step 6 -> the report  ('report', 'review')
+PASS  one pass is graded CHECK, with the reason in one sentence  Walked once, so there is no proof of how steady GPS was: walk it again before you trust it.
+PASS  the report repeats the draft warning
+PASS  one pass, clean GPS: every bunker within 2 ft of the template  0.5
+PASS  tapping a bunker opens its sheet  Bunker 6: Small dorito
+PASS  "mark it again" sends him to that bunker
+PASS  re-walk replaces that bunker's fix (still 16 bunkers, 20 stops) and returns to the report  (16, 20, 41)
+PASS  Undo brings the first fix back  40
+PASS  change what a bunker is
+PASS  …and undo it
+PASS  after a reload the walk is still on the phone  Carry on with the walk you started (20 stops)
+PASS  "Carry on" returns to the report with everything in place  ('report', 16, 20)
+PASS  "Walk it again" starts the second pass at their base
+PASS  …then names each bunker in turn  Again: bunker 1, the big brick
+PASS  …and ends at your base
+PASS  two passes of clean GPS are graded GOOD  ('GOOD', 'Bunkers walked twice landed within about 1 ft of themselves. Still a GPS draft: check it against the real field.')
+PASS  the report has an uncertainty in feet for every bunker  [1.6, 1.6, 2.1, 2.1]
+PASS  …and how far apart the two visits landed  (0.4, 0.1)
+PASS  the report shows the grade, the field size and the phone's own GPS figure
+PASS  Save asks first  Save this GPS draft as the MAUI map?
+PASS  Save sends one POST, to /layout?room=maui  [('POST', 'http://localhost:3160/layout?room=maui')]
+PASS  what is sent is the layout and nothing else (no coordinates of the place)
+PASS  everything the page loaded came from this server  []
+PASS  the server now holds the layout, named as a GPS draft  MAUI · GPS draft Dec 18
+PASS  every bunker within 2 ft of the template, right type, centre-line ones marked  0.5
+PASS  the page says it is saved and offers the editor and the HUD
+PASS  the same phone keeps a copy where the editor and spotter look for it
+PASS  the HUD loads it: 30 bunkers, mirrored  30
+PASS  …with the callout names of the template (MT is the one name it cannot guess)  ['CENTER', 'D50', 'S1', 'S2', 'S50', 'D1', 'D2', 'D3', 'DC', 'HOME', 'SC', 'TEMPLE', 'CAKE', 'BRICK', 'TREE', 'MAYA', 'BASE']
+PASS  …and shows it is a GPS draft  MAUI · GPS draft Dec 18
+PASS  …and snaps a player at D2 to D2  {'name': 'D2', 'x': 46, 'y': 35.5, 'side': 'us', 'd': 0.5}
+PASS  the editor opens the saved draft
+PASS  ?room= overrides the field  ('t9', 'T9')
+PASS  snake on his right from this base: the map still has the snake side at x < 0  right
+PASS  the beam he walked on his right-hand side is drawn on the snake side  {'type': 'snake', 'x': -46.5, 'y': 20, 'rot': 90}
+PASS  skipping the way back still gives a report (CHECK)  ('report', 'CHECK')
+PASS  "Flip left and right" mirrors the map
+PASS  saving over an existing map names it and asks  ['T9 already has a map (“Hand-made map”, 1 bunker). Replace it with this GPS draft?\n\nThe app graded it CHECK: Walked once, so there is no proof of how steady GPS was: walk it again before you trust it.']
+PASS  …then replaces it  T9 · GPS draft Dec 18
+PASS  "Put the old map back" puts the old map back  Hand-made map
+PASS  answering no to "replace it?" sends nothing
+PASS  with the edge skipped the report says the width is not measured
+PASS  location blocked: the page says so and marking is not offered  This page is not allowed to use your location. Allow Location for this site, then reload.
+
+77/77 passed
+errors: none
+exit 0
+### python3 tests/test_camera_page.py
+PASS  starts ready, Start 720 focused
+PASS  fits 600 x 600 with no scrolling
+PASS  camera runs  {'state': 'running', 'width': 720, 'height': 1280, 'settings': {'aspectRatio': 0.5625, 'deviceId': 'c1960da8645535f391c9cbc0e80fc62d42ed0b7f1178b0f8de07a57480561f4a', 'exposureMode': 'manual', 'exposureTime': 50, 'focusDistance': 50, 'focusMode': 'manual', 'frameRate': 20, 'groupId': 'bc926a33a483834324b182985685299cb5c70b464bb59427199214ae2f0fae73', 'height': 1280, 'resizeMode': 'crop-and-scale', 'width': 720}, 'fpsNow': 20.000000000000004, 'fpsAvg': 20.08652657601978, 'frames': 79, 'seconds': 4.000900000000373, 'worstGapMs': 83.40000000000009}
+PASS  reported size = real decoded size  [720, 1280]
+PASS  fps measured (fake camera 5-60)  (20.1, 20.0)
+PASS  headline says CAMERA WORKS with size and fps  CAMERA WORKS · 720 × 1280 · 20.1 FPS
+PASS  fps agrees with the browser frame counter (within 15%)  (20.2, 20.0)
+PASS  no page errors (camera run)  []
+PASS  page cannot make network requests (fetch blocked)  blocked
+PASS  WebSocket blocked  blocked
+PASS  image beacon blocked  blocked
+PASS  nothing but the page itself was ever fetched  ['http://localhost:3160/camtest.html']
+PASS  480 x 640 @ 15 request restarts and runs  ASKED 480 × 640 @ 15 | PICTURE 480 × 640 | TRACK SAYS 480 × 640 @ 15 | FPS NOW 15.0 · AVG 15.0 | FRAMES 37 in 3 s | WORST GAP 117 ms
+PASS  Stop releases the camera
+PASS  hiding the page stops capture
+PASS  no script errors at all  ['console.error Connecting to \'http://localhost:3160/camtest.html\' violates the following Content Security Policy directive: "connect-src \'none\'". The action has been blocked.', "console.error Fetch API cannot load http://localhost:3160/camtest.html. Refused to connect because it violates the document's Content Security Policy.", 'console.error Connecting to \'ws://localhost:3160/\' violates the following Content Security Policy directive: "connect-src \'none\'". The action has been blocked.', 'console.error Loading the image \'http://localhost:3160/camtest.html?x=1797582732553\' violates the following Content Security Policy directive: "img-src data:". The action has been blocked.']
+PASS  denied -> CAMERA BLOCKED with what to check  ({'state': 'error', 'error': 'NotAllowedError', 'message': 'Permission denied'}, 'CAMERA BLOCKED')
+PASS  no camera -> NO CAMERA FOR THIS PAGE  ({'state': 'error', 'error': 'NotFoundError', 'message': 'Requested device not found'}, 'NO CAMERA FOR THIS PAGE')
+PASS  no API -> NO CAMERA API
+TOTAL 19 / 19
+exit 0
+### tests/run_with_v03_lens.sh tests/test_callouts_server.py
+PASS  public/callouts.js loads with <script src> beside field.js in a real browser (window.CALLOUTS)
+PASS  ... and parses with the page's own FIELD
+PASS  ... and answers there: "They have three. Their snake fifty, four seconds ago. No eyes on the other two."
+PASS  ... and Jarvis' own lines read back as nothing there too
+PASS  the HUD page says "snake fifty": parsed in the page, posted, the server replies 204
+PASS  the enemy is on the lens, pushed back over the live link
+PASS  the mark on the server is a spoken one (src "call", id "c...")
+PASS  a callout is not a spotter: spotterAt stays 0 and the lens does not claim a spotter
+PASS  the spotter taps another enemy (it pushes its WHOLE state): the spoken mark is still there, same id, still "call"
+PASS  the spotter's own mark says so (src "spot"), and now there is a spotter
+PASS  its push carries which state it was drawn from (updatedAt) and its page id and post number (by, seq)
+PASS  both enemies are on the lens
+PASS  the spotter page draws its map
+PASS  the spotter re-spots the called enemy: the same mark (id kept), and its source is now the newest one, "spot"
+PASS  called again ("snake fifty is pinned"): the same mark, source back to "call", pinnedAt set
+PASS  (setup) the spotter's push was drawn from an older state than the callout produced
+PASS  the stale push does not wipe the callout: the called enemy at their cake is there, the X at their home is there
+PASS  ... the count the callout lowered is still lowered (5 v 3)
+PASS  ... and the spotter's own tap is in too
+PASS  the lens shows the same picture (head count 5 v 3, the enemies drawn, never more than 4)
+PASS  (setup) the mis-tap and the callout both landed
+PASS  the spotter presses Undo: its mis-tap is gone
+PASS  ... but what was CALLED since that tap is not undone with it: still 5 v 2, still me at D2
+PASS  a callout, then undo from the glasses: the mark is gone again
+PASS  ... and it stays gone when the spotter page pushes next
+PASS  "one on the dorito side" while an enemy is marked on that side refreshes HIM: no extra mark, nothing guessed
+PASS  the spotter presses New point: everything is wiped, spoken marks included (as before)
+PASS  ... and "Jarvis, scratch that" cannot reach back into the last point
+PASS  (setup) two side-level guesses (their dorito side, their snake side) and one exact spoken mark
+PASS  the spotter presses UAV: the exact mark is re-seen (newer, source "spot")
+PASS  ... a guess is NOT confirmed by a sweep: both still guesses, still "call", no newer
+PASS  the spotter taps the snake guess where it stands (their S2): the same mark, now seen there - exact, source "spot"
+PASS  the spotter marks the dorito player where he really is (their D3): the guess gives way, still one mark for that enemy
+PASS  UAV does not bring back a sighting that is already off the lens (12 s old): its time is unchanged
+PASS  its own tap is dated on the SERVER clock: seen now, not an hour ago
+PASS  (setup) a pinned spoken mark, then two pushes from a spotter page whose clock is one hour behind
+PASS  seenAt of the spoken mark comes through both pushes unchanged
+PASS  pinnedAt comes through unchanged too
+PASS  slow link, empty room: the glasses call "snake fifty" and "I'm in D2" while the spotter taps their D1 (it had no state yet): all three are kept
+PASS  slow link, a room in play: "their home" and "one down" said while the spotter taps their MT: the spoken mark, the lower count and both taps are kept
+PASS  slow link: the spotter presses Undo (for its cake tap) after a callout: the cake goes, the callout's count and "I'm in D1" stay
+PASS  slow link: "scratch that" while a spotter push from before it is on the way: the scratched mark stays scratched, the tap lands
+PASS  slow link: five enemies tapped 200 ms apart all reach the server (no echo of an older post wipes a newer tap)
+PASS  no page errors on any page
+
+TOTAL 44 / 44
+exit 0

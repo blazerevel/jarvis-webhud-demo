@@ -1,0 +1,47 @@
+# tests/test_lens_rules.py in ring mode (the default since v0.6): the checks of the v0.5 FULL-FIELD picture.
+# Every line below is the start of a check's name. Each of these checks also fails in ring mode on the published v0.5
+# (branch speedball-hud-v0.5, caf9c95): they ask for the full field, its rows, its marks and arrow, which the ring view
+# does not draw. Run 18 Dec 2026, both versions, every section, side by side: the same checks pass and fail in both
+# (logs/test_lens_rules-ring-v0.5-vs-v0.6-2026-12-18.log). The v0.6 full field is checked by tests/test_lens_v06.py.
+Enter picks the focused field: live map, room named after the field, the field's own layout
+map up: no key of the band changes anything
+map up: no tap, swipe, click or wheel on the lens changes anything
+the map is the full field; with no compass reading your own marker claims no direction
+your marker with no compass, as drawn: a white dot inside an amber dashed ring
+a ring view saved by an older version is ignored: full field, no compass step
+enemy marks (seen now, last seen, called) are small and clear, like a UAV dot
+full field, ...and the map never runs onto the rows of words above and below it
+no spotter yet: no head count; you are on your base (between points: the row says
+full field: your arrow turns the way your head turns
+full field: between points a tap of the band says
+full field: turning your head turns only your own marker and your sight cone
+no voice command opens the ring view
+"snake fifty down": an X where the mark was, one enemy fewer
+undo of an elimination: the mark is alive again and the head count is back
+...for the first 4 seconds, then the row goes back
+the repo's own modules: on every field an enemy mark is a small red mark
+in play, one age on the lens: drawn once a second, when the age ticks
+the field is not redrawn stroke by stroke: one picture,
+a shot, from start to end (
+never a stale picture: at every frame of
+repro 17, full field and ring view (head turned 90 degrees)
+item 1, the map as drawn: all of it in one quiet colour
+item 1 (v0.5: small red marks), an enemy last seen
+item 1 (v0.5), an enemy seen now
+item 6 (v0.5), an enemy heard (called out)
+item 6, teammates: last seen
+item 6, out: an X in the quiet grey
+item 3, with a compass: your marker is a solid white arrow
+item 3, no compass: an amber dashed ring
+item 8, between points: the bottom row is
+item 8, a swipe right between points: SNAKE ON RIGHT
+item 4 and 8: no microphone and no spotter
+item 5, MAUI real map (
+item 5, MAUI (repo): one top row
+item 5, SUNOL real map (
+item 5, SUNOL (repo): one top row
+item 5, MAUI stand-in (
+item 5, MAUI (doubles): one top row
+item 5, SUNOL stand-in (
+item 5, SUNOL (doubles): one top row
+item 5, both fields (the real maps and the stand-ins), both ends,

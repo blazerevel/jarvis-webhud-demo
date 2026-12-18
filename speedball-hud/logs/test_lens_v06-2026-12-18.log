@@ -1,0 +1,188 @@
+PASS  MAUI side A: the field box runs from y 40 to 560 (the full lens height), at the true aspect of the field (112 x 176 ft)
+PASS  MAUI side A: nothing is lit outside the 40 px safe margin
+PASS  MAUI side A: no filled areas: the largest solid block is at most 20 px (dots and your triangle are small)
+PASS  MAUI side A: every word is at least 20 px (bold: the page has one font, 700)
+PASS  MAUI side A: every word is in a strip beside the field, never on it
+PASS  MAUI side A: no word sits on another
+PASS  MAUI side A: no word says LIVE (the spec: no LIVE label)
+PASS  MAUI side A: left strip: the count, us over them (5 / v / 5), green over red
+PASS  MAUI side A: right strip, top to bottom: clock, YOU and your bunker, HEARD and the last callout and its age, the field name at the bottom
+PASS  MAUI side A: a faint "50" beside the center line, left of the field
+PASS  MAUI side A: every bunker of the field model is drawn, once
+PASS  MAUI side A: each bunker at its own shape: snakes are lines, doritos triangles, temples and mayas trapezoids, cans circles, knuckles rounded boxes, the rest boxes
+PASS  MAUI side A: taller bunkers are brighter and thicker (three steps: under 4 ft, 4 to 6 ft, 6 ft and up)
+PASS  MAUI side A: doritos and trapezoids wide side down (tip up), on both halves
+PASS  MAUI side A: every bunker is blue (sampled on its outline, halfway along an edge)
+PASS  MAUI side A: every bunker is inside the field box
+PASS  MAUI side B: the field box runs from y 40 to 560 (the full lens height), at the true aspect of the field (112 x 176 ft)
+PASS  MAUI side B: nothing is lit outside the 40 px safe margin
+PASS  MAUI side B: no filled areas: the largest solid block is at most 20 px (dots and your triangle are small)
+PASS  MAUI side B: every word is at least 20 px (bold: the page has one font, 700)
+PASS  MAUI side B: every word is in a strip beside the field, never on it
+PASS  MAUI side B: no word sits on another
+PASS  MAUI side B: no word says LIVE (the spec: no LIVE label)
+PASS  MAUI side B: left strip: the count, us over them (5 / v / 5), green over red
+PASS  MAUI side B: right strip, top to bottom: clock, YOU and your bunker, HEARD and the last callout and its age, the field name at the bottom
+PASS  MAUI side B: a faint "50" beside the center line, left of the field
+PASS  MAUI side B: every bunker of the field model is drawn, once
+PASS  MAUI side B: each bunker at its own shape: snakes are lines, doritos triangles, temples and mayas trapezoids, cans circles, knuckles rounded boxes, the rest boxes
+PASS  MAUI side B: taller bunkers are brighter and thicker (three steps: under 4 ft, 4 to 6 ft, 6 ft and up)
+PASS  MAUI side B: doritos and trapezoids wide side down (tip up), on both halves
+PASS  MAUI side B: every bunker is blue (sampled on its outline, halfway along an edge)
+PASS  MAUI side B: every bunker is inside the field box
+PASS  SUNOL side A: the field box runs from y 40 to 560 (the full lens height), at the true aspect of the field (120 x 190 ft)
+PASS  SUNOL side A: nothing is lit outside the 40 px safe margin
+PASS  SUNOL side A: no filled areas: the largest solid block is at most 20 px (dots and your triangle are small)
+PASS  SUNOL side A: every word is at least 20 px (bold: the page has one font, 700)
+PASS  SUNOL side A: every word is in a strip beside the field, never on it
+PASS  SUNOL side A: no word sits on another
+PASS  SUNOL side A: no word says LIVE (the spec: no LIVE label)
+PASS  SUNOL side A: left strip: the count, us over them (5 / v / 5), green over red
+PASS  SUNOL side A: right strip, top to bottom: clock, YOU and your bunker, HEARD and the last callout and its age, the field name at the bottom
+PASS  SUNOL side A: a faint "50" beside the center line, left of the field
+PASS  SUNOL side A: every bunker of the field model is drawn, once
+PASS  SUNOL side A: each bunker at its own shape: snakes are lines, doritos triangles, temples and mayas trapezoids, cans circles, knuckles rounded boxes, the rest boxes
+PASS  SUNOL side A: taller bunkers are brighter and thicker (three steps: under 4 ft, 4 to 6 ft, 6 ft and up)
+PASS  SUNOL side A: doritos and trapezoids wide side down (tip up), on both halves
+PASS  SUNOL side A: every bunker is blue (sampled on its outline, halfway along an edge)
+PASS  SUNOL side A: every bunker is inside the field box
+PASS  SUNOL side B: the field box runs from y 40 to 560 (the full lens height), at the true aspect of the field (120 x 190 ft)
+PASS  SUNOL side B: nothing is lit outside the 40 px safe margin
+PASS  SUNOL side B: no filled areas: the largest solid block is at most 20 px (dots and your triangle are small)
+PASS  SUNOL side B: every word is at least 20 px (bold: the page has one font, 700)
+PASS  SUNOL side B: every word is in a strip beside the field, never on it
+PASS  SUNOL side B: no word sits on another
+PASS  SUNOL side B: no word says LIVE (the spec: no LIVE label)
+PASS  SUNOL side B: left strip: the count, us over them (5 / v / 5), green over red
+PASS  SUNOL side B: right strip, top to bottom: clock, YOU and your bunker, HEARD and the last callout and its age, the field name at the bottom
+PASS  SUNOL side B: a faint "50" beside the center line, left of the field
+PASS  SUNOL side B: every bunker of the field model is drawn, once
+PASS  SUNOL side B: each bunker at its own shape: snakes are lines, doritos triangles, temples and mayas trapezoids, cans circles, knuckles rounded boxes, the rest boxes
+PASS  SUNOL side B: taller bunkers are brighter and thicker (three steps: under 4 ft, 4 to 6 ft, 6 ft and up)
+PASS  SUNOL side B: doritos and trapezoids wide side down (tip up), on both halves
+PASS  SUNOL side B: every bunker is blue (sampled on its outline, halfway along an edge)
+PASS  SUNOL side B: every bunker is inside the field box
+PASS  MAUI: from the other end every bunker is where the map turned round puts it (left and right swapped, your base still at the bottom)
+PASS  MAUI: the players turn round with the map
+PASS  MAUI: your triangle too
+PASS  SUNOL: from the other end every bunker is where the map turned round puts it (left and right swapped, your base still at the bottom)
+PASS  SUNOL: a bunker with no twin (the snake caps) moves to the other half from the other end, as the real field does
+PASS  SUNOL: the players turn round with the map
+PASS  SUNOL: your triangle too
+PASS  MAUI: no dot is on a bunker
+PASS  MAUI: no dot is on another dot
+PASS  MAUI: no dot is on your triangle
+PASS  MAUI: every dot is inside the field
+PASS  MAUI: an enemy dot sits just behind its bunker from their side (above it), a teammate below it
+PASS  MAUI: ...and close to it (within 40 px of its middle)
+PASS  MAUI: two at one bunker: side by side, 12 px apart, level
+PASS  MAUI: two in a snake: beside the snake, on its sideline side
+PASS  MAUI: enemy dots are red, teammate dots green (sampled on the lens)
+PASS  MAUI: a dot fades by the age of the news, in steps: 1 under 10 s, 0.75 to 20 s, 0.55 to 40 s
+PASS  MAUI: ...and stays, at 0.4, until a new callout, an out or a new point (45 s and 5 min old: still there)
+PASS  MAUI: never more dots and rings than players left (2 of theirs, 2 of ours besides you): the newest news wins
+PASS  MAUI: an out: a quiet grey-blue X (the colour of quiet words, #8FB7C2) behind the bunker for 10 s, then gone
+PASS  MAUI: point start, nobody called: a faint ring on each usual breakout bunker, 5 red on theirs and 4 green on ours (you are the fifth)
+PASS  MAUI: a ring is an outline, not a dot (its middle is dark)
+PASS  MAUI: a callout takes a ring's place: called at a breakout bunker, the ring there goes; called elsewhere, one ring fewer
+PASS  MAUI: a player called at "their S50" (the one bunker on the 50, named from their side) is drawn at S50, by its name, even nearer to CAN 4
+PASS  MAUI: rings only at the start of a point: gone 25 s into the point clock; with no clock, gone 20 s after the point's first callout, there before
+PASS  SUNOL: no dot is on a bunker
+PASS  SUNOL: no dot is on another dot
+PASS  SUNOL: no dot is on your triangle
+PASS  SUNOL: every dot is inside the field
+PASS  SUNOL: an enemy dot sits just behind its bunker from their side (above it), a teammate below it
+PASS  SUNOL: ...and close to it (within 40 px of its middle)
+PASS  SUNOL: two at one bunker: side by side, 12 px apart, level
+PASS  SUNOL: two in a snake: beside the snake, on its sideline side
+PASS  SUNOL: enemy dots are red, teammate dots green (sampled on the lens)
+PASS  SUNOL: a dot fades by the age of the news, in steps: 1 under 10 s, 0.75 to 20 s, 0.55 to 40 s
+PASS  SUNOL: ...and stays, at 0.4, until a new callout, an out or a new point (45 s and 5 min old: still there)
+PASS  SUNOL: never more dots and rings than players left (2 of theirs, 2 of ours besides you): the newest news wins
+PASS  SUNOL: an out: a quiet grey-blue X (the colour of quiet words, #8FB7C2) behind the bunker for 10 s, then gone
+PASS  SUNOL: point start, nobody called: a faint ring on each usual breakout bunker, 5 red on theirs and 4 green on ours (you are the fifth)
+PASS  SUNOL: a ring is an outline, not a dot (its middle is dark)
+PASS  SUNOL: a callout takes a ring's place: called at a breakout bunker, the ring there goes; called elsewhere, one ring fewer
+PASS  SUNOL: a player called at "their S50" (the one bunker on the 50, named from their side) is drawn at S50, by its name, even nearer to 50 CAN
+PASS  SUNOL: rings only at the start of a point: gone 25 s into the point clock; with no clock, gone 20 s after the point's first callout, there before
+PASS  MAUI: a point starts with you at base: the triangle by your base marker, on no bunker, YOU says BASE
+PASS  MAUI: you at D2: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says DORITO 2
+PASS  MAUI: you at S1: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says SNAKE 1
+PASS  MAUI: you at HOME: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says HOME
+PASS  MAUI: you at CENTER: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says CENTER
+PASS  MAUI: you at their D1: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says THEIR DORITO 1
+PASS  MAUI: a position near a bunker (no name) snaps to that bunker
+PASS  MAUI: a position in the open, over 20 ft from every bunker (24 ft at [54, -80]): never drawn there, you are shown at your base
+PASS  MAUI: a position by the sideline near the 50: shown behind the nearest bunker (within 20 ft), never in the open
+PASS  MAUI: with the compass reading: your sight cone, from your triangle
+PASS  MAUI: turning your head turns only your sight cone (30 degrees right: +30); the field, the dots and your triangle stay put
+PASS  MAUI: without a compass reading: no cone (the triangle claims no direction)
+PASS  SUNOL: a point starts with you at base: the triangle by your base marker, on no bunker, YOU says BASE
+PASS  SUNOL: you at D2: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says DORITO 2
+PASS  SUNOL: you at S1: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says SNAKE 1
+PASS  SUNOL: you at HOME: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says HOME
+PASS  SUNOL: you at CENTER: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says CENTER
+PASS  SUNOL: you at their D1: the triangle just behind it (below it or level beside it, within 40 px: the center of Sunol is crowded), on no bunker; YOU says THEIR DORITO 1
+PASS  SUNOL: a position near a bunker (no name) snaps to that bunker
+PASS  SUNOL: a position in the open, over 20 ft from every bunker (32 ft at [-58, 87]): never drawn there, you are shown at your base
+PASS  SUNOL: a position by the sideline near the 50: shown behind the nearest bunker (within 20 ft), never in the open
+PASS  SUNOL: with the compass reading: your sight cone, from your triangle
+PASS  SUNOL: turning your head turns only your sight cone (30 degrees right: +30); the field, the dots and your triangle stay put
+PASS  SUNOL: without a compass reading: no cone (the triangle claims no direction)
+PASS  HEARD "THEIR KNUCKLE 2" (them), 2s ago: the newest callout, with how many and whose side, its age, red for theirs and green for ours; it fits the strip
+PASS  HEARD "2 THEIR DORITO 2" (them), 3s ago: the newest callout, with how many and whose side, its age, red for theirs and green for ours; it fits the strip
+PASS  HEARD "SNAKE 1" (us), 4s ago: the newest callout, with how many and whose side, its age, red for theirs and green for ours; it fits the strip
+PASS  HEARD "DORITO 2" (them), 1m ago: the newest callout, with how many and whose side, its age, red for theirs and green for ours; it fits the strip
+PASS  HEARD "THEIR DORITO 1" (them), 1s ago: the newest callout, with how many and whose side, its age, red for theirs and green for ours; it fits the strip
+PASS  HEARD stays off once the newest callout is over 2 minutes old
+PASS  a spotter's mark is not something heard
+PASS  MAUI: "theirs snake two": one red dot behind their snake 2; HEARD says THEIR SNAKE 2
+PASS  MAUI: "ours snake one": a green dot at your snake 1; HEARD says SNAKE 1 in green
+PASS  MAUI: "two theirs dorito two": two red dots side by side behind their dorito 2; HEARD 2 THEIR DORITO 2
+PASS  MAUI: "their snake two is out": that dot becomes a grey X
+PASS  MAUI: "I'm in snake one": your triangle moves behind your snake 1; YOU says SNAKE 1
+PASS  SUNOL: "theirs snake two": one red dot behind their snake 2; HEARD says THEIR SNAKE 2
+PASS  SUNOL: "ours snake one": a green dot at your snake 1; HEARD says SNAKE 1 in green
+PASS  SUNOL: "two theirs dorito two": two red dots side by side behind their dorito 2; HEARD 2 THEIR DORITO 2
+PASS  SUNOL: "their snake two is out": that dot becomes a grey X
+PASS  SUNOL: "I'm in snake one": your triangle moves behind your snake 1; YOU says SNAKE 1
+PASS  between points, "Jarvis, switch sides": the map turns round (SNAKE LEFT becomes SNAKE RIGHT)
+PASS  phone, hold to talk: held, it listens (LISTENING); "theirs dorito two" puts a red dot behind their dorito 2 and HEARD says so; let go, it stops (HOLD TO TALK)
+PASS  phone, typing a callout and Enter: the same as saying it (a dot behind their snake 50, HEARD THEIR S50: the long words do not fit the strip in two lines)
+PASS  phone, Send: a question ("jarvis count") is asked, nothing is marked
+PASS  phone, typing while Jarvis speaks works (only the microphone waits for him): a dot behind their dorito 3
+PASS  phone, junk typed in changes nothing on the lens, and the phone says it was not acted on
+PASS  phone, during a point SWITCH SIDES is off; NEW POINT works: the dots are cleared and you are back on your base
+PASS  phone, between points: SWITCH SIDES turns the map like a swipe (SNAKE RIGHT, kept for the field)
+PASS  link up: the game on the lens (one enemy, you, the count, the clock)
+PASS  link cut: still the game at 2 s, NO LINK by 4.6 s
+PASS  NO LINK: in red, and nothing that could be out of date: no dot, no triangle, no count, no clock, no YOU, no HEARD
+PASS  NO LINK: the field itself stays (it is not live news), inside the margin
+PASS  link back: the lens comes back by itself
+PASS  a point starts: MAP NOT CHECKED in amber (the map is from photo models)
+PASS  ...gone after 4 s
+PASS  between points: SNAKE LEFT, in green
+PASS  a swipe right between points: SNAKE RIGHT, and the map turns round
+PASS  a tap between points, with the compass reading: "their base is up now", and the lens says ALIGNED for a moment
+PASS  during a point a swipe does nothing (hands-free: nothing on the band changes the map mid-point)
+PASS  no microphone: NO MIC (callouts cannot work), and the map still does
+PASS  at base between points, facing your own base: nothing for the first 1.8 s, then (3 s) the map turns round: SNAKE RIGHT
+PASS  ...and facing the field from there (the same way, now "up") it stays turned round
+PASS  during a point, turned round for 4.5 s: the map never turns
+PASS  between points, facing the side (90 degrees): no turn
+PASS  once he sets the side himself ("Jarvis, switch sides"), the compass never turns the map again (it must never fight him)
+PASS  no compass: the map never turns by itself
+PASS  MAUI: 300 odd and broken game states (no position, NaN, 1e308, strange names, 14 players, odd counts and clocks): each one paints, nothing in the margin, no word under 20 px or out of bounds, never over 5 and 4 dots
+PASS  SUNOL: 300 odd and broken game states (no position, NaN, 1e308, strange names, 14 players, odd counts and clocks): each one paints, nothing in the margin, no word under 20 px or out of bounds, never over 5 and 4 dots
+PASS  without fields.js: the lens still draws a field (the practice field if there are no maps), no HUD ERROR, nothing in the margin
+PASS  without callouts.js: the lens still draws a field (the practice field if there are no maps), no HUD ERROR, nothing in the margin
+PASS  without voice.js: the lens still draws a field (the practice field if there are no maps), no HUD ERROR, nothing in the margin
+PASS  without fields.js, callouts.js, voice.js: the lens still draws a field (the practice field if there are no maps), no HUD ERROR, nothing in the margin
+PASS  what is on the lens is always exactly what a full paint would draw (repaint-on-change misses nothing)
+PASS  the demo, sampled every 150 ms for 8 s: the lens always shows exactly what a full paint draws
+PASS  a paint draws the kept field picture in one go (one image), then only the players, the cone and the words (under 40 strokes and fills, under 20 words)
+PASS  a full paint of a busy game (5 players, a new spot each time) takes under 12 ms on this machine (0.3 ms)
+PASS  no page error and no console error anywhere
+
+TOTAL 185 / 185
+EXIT 0

@@ -138,7 +138,7 @@ body{display:grid;place-items:center}
   var ROW_T = 72, ROW_B = 554, EDGE_L = 44, EDGE_R = 556;
   // Full-field view: the box the field is fitted into, and its centre (field top 88, bottom 520), and the band the map
   // may draw in (marks near the ends included). SNAKE and DORITO sit in the strips beside the field.
-  var FULL_W = 345, FULL_H = 432, FULL_X = 300, FULL_Y = 304, MAP_T = 84, MAP_B = 524;
+  var FULL_W = 340, FULL_H = 520, FULL_X = 300, FULL_Y = 300, MAP_T = 40, MAP_B = 560;     // v0.6: the field fills the lens height
   var CX = 300, CY = 292, R = 240, PX = 300, PY = 356;          // ring view (parked): the ring spans y 52 to 532
   var RIM_X = 212;
   var SEEN_NOW_MS = 1500, STALE_MS = 10000, GHOST_MS = 30000;   // solid = seen in the last 1.5 s; a live mark ends at 10 s, its ghost at 30 s
@@ -222,7 +222,8 @@ body{display:grid;place-items:center}
         mapped: !!(layout && f.mapped === true),
         note: String((f && f.note) || (real ? 'Sizes and bunker positions are estimates. Fix them on site in the editor.'
           : 'The field maps did not load. This is the practice template, not the real field.')).slice(0, 170),
-        lensNote: lensText((f && f.lensNote) || (real ? 'MAP NOT MEASURED' : 'PRACTICE MAP ONLY'), 28) };
+        lensNote: lensText((f && f.lensNote) || (real ? 'MAP NOT MEASURED' : 'PRACTICE MAP ONLY'), 28),
+        breakout: (Array.isArray(f && f.breakout) ? f.breakout : []).filter(function (n) { return typeof n === 'string' && /^[A-Z0-9 ]{1,10}$/.test(n); }).slice(0, 8) };
       list.push(id);
     }
     if (G && Array.isArray(G.list)) G.list.forEach(function (id) {
@@ -301,7 +302,7 @@ body{display:grid;place-items:center}
       var q, kk, shape, y, r;
       if (!alone(p)) return p;
       q = {}; for (kk in p) q[kk] = p[kk];
-      shape = (F.TYPES[p.type] || {}).shape; y = Number(p.y) || 0; r = Number(p.rot) || 0;
+      shape = p.shape || (F.TYPES[p.type] || {}).shape; y = Number(p.y) || 0; r = Number(p.rot) || 0;
       q.y = y ? -y : 0;
       r = shape === 'trap' ? 180 - r : -r;                      // a trapezoid is symmetric about its own y axis, the others about their x axis
       q.rot = r ? wrap(r) : 0;
@@ -336,8 +337,25 @@ body{display:grid;place-items:center}
   // A swipe with the map up, between points: the snake is on that side. Said and shown, also when nothing changed.
   var sideN = 0;
   function sideSwipe(right) {
-    setFlip(right, true);
+    setFlip(right, true); autoOff = true;
     jarvisSay(flip ? 'Snake on your right.' : 'Snake on your left.', sideWords(), 1, 'side' + (++sideN), C.team);
+    dirty = true;
+  }
+
+  // The other end, found by the compass (the Dec 17 spec: "auto from compass at base"). Between points, at your base,
+  // the compass says you have faced your own base (130 degrees or more off "up") for 3 s straight. Before a point every
+  // player faces the field, so after the teams swap ends that is the other end: the map turns round, and Jarvis says
+  // where the snake is now. Facing the field again keeps it. Full-field view only; "Jarvis, switch sides" always works.
+  // Once he sets the side himself (a swipe, the button or his voice) it stops for the session: the compass's "up" is set
+  // when it first reads, and if that was wrong it must never fight him.
+  var AUTO_FLIP_MS = 3000, autoAt = 0, autoOff = false;
+  function autoFlip(wall) {
+    if (autoOff || view === 'tac' || compassQuiet() || !betweenPoints() || Math.abs(wrap(heading)) < 130) { autoAt = 0; return; }
+    if (!autoAt) { autoAt = wall; return; }
+    if (wall - autoAt < AUTO_FLIP_MS) return;
+    autoAt = 0;
+    setFlip(!flip, true);
+    jarvisSay(flip ? 'Other end. Snake on your right.' : 'Other end. Snake on your left.', sideWords(), 1, 'side' + (++sideN), C.team);
     dirty = true;
   }
 
@@ -902,7 +920,7 @@ body{display:grid;place-items:center}
         if (undoLast(t)) { said = said || 'Undone.'; shown = shown || 'UNDONE'; }
         else { said = 'Nothing to undo.'; shown = 'NOTHING TO UNDO'; }
       } else if (cmd === 'flip' && (woke || !pointOn(st, t))) {         // "Jarvis, switch sides": mid-point only by the wake word
-        setFlip(!flip, true);
+        setFlip(!flip, true); autoOff = true;
         said = flip ? 'Switched. Snake on your right.' : 'Switched. Snake on your left.'; shown = sideWords();
       } else { ok = false; said = ''; shown = ''; out.ignored = true; }   // "ring" and "field": the ring view is parked, no voice command opens it
     }
@@ -1457,10 +1475,9 @@ body{display:grid;place-items:center}
       if (!V && talk) say(v === 0 ? 'Point over' : v === 1 ? 'Last one' : v + ' left');
     }
     mem.them = v;
+    autoFlip(wall);
     if (noteArmed && layoutFrom && field) { noteArmed = false; if (layoutFrom !== 'room' && !field.mapped) { noteUntil = wall + NOTE_MS; dirty = true; } }
     if (!talk) return;
-    if (cur.th.alarm && !mem.tone && !cur.shot && voiceMode !== 'silent') tone();   // a rising beep before the words
-    mem.tone = !!cur.th.alarm;
     if (!V) {                                                   // the plain voice: the v0.3 lines
       sh = cur.shot;
       if (sh && (sh.id !== mem.shotId || Math.abs(sh.at - mem.shotAt) > 1500)) {      // the same shot sent again with a slightly different time is not a new shot
@@ -1897,6 +1914,7 @@ body{display:grid;place-items:center}
   // frame() draws again only when that key changes: a mark comes, goes or changes kind, an age ticks, the clock, a
   // message, the shot's ring blinks, your arrow turns a degree. Without keyOnly it settles the same and draws it.
   function paint(t, wall, keyOnly) {
+    if (view !== 'tac') { setView(cur.me); FB.l = V6.X0 + 3; FB.r = V6.X1 - 3; FB.t = V6.Y0 + 3; FB.b = V6.Y1 - 3; return paintV6(t, wall, keyOnly); }
     var st = cur.st, D = null, tac = view === 'tac', me = cur.me, shot = cur.shot, th = cur.th, i, k, p, m, age, isOut, ps, sS = 0, sD = 0, known = 0, shooter = null, sub, key;
     g = ctx;
     if (tm.ver !== layoutVer) { tm.ver = layoutVer; tm.youKey = tm.incKey = tm.laneKey = null; }
@@ -2252,6 +2270,361 @@ body{display:grid;place-items:center}
       if (errRun === 30) jarvisSay('H U D error.', '', 0, 'huderror');
     }
   }
+  // ======================= v0.6: the lens map of the Dec 17 UI spec =======================
+  // The field fills the lens from y 40 to 560 at its true aspect (Maui 112 x 176 ft, Sunol 120 x 190 ft). The score in the
+  // strip to its left; the clock, where you are (YOU), the last callout heard (HEARD) and the field's name in the strip to
+  // its right. Bunkers all blue, each at its true shape, size and rotation (doritos and trapezoids wide side down); taller
+  // = brighter and thicker. Snakes are lines. A dim 10 ft grid, the 50 dashed. Your team green, the enemy red, always.
+  // Players are small dots just behind their bunker (yours below it, theirs above it), never on a bunker or on you; you
+  // are a small green triangle behind your bunker, with your sight cone when the compass reads. A dot fades as "last
+  // seen" until a new callout or an out. A player nobody has called is a faint ring on a usual breakout bunker. There are
+  // never more dots and rings than players left. The link down: NO LINK in red and no players (never a stale picture).
+  var V6 = { key: '', cv: null, g: null, X0: 0, X1: 0, Y0: 40, Y1: 560, s: 1, ss: 1, lc: 88, rc: 512, sw: 88, shapes: [], byName: Object.create(null) };
+  var P6 = { box: '#288CAA', grid: '#071217', lv: ['#46879B', '#64BED7', '#7DD7F0'], team: '#3CFF5A', enemy: '#FF3232',
+    grey: '#8C8C8C', v: '#969696', fifty: '#467887', name: '#AAD7E6', white: '#FFFFFF' };
+  var DOT_R = 5, RING_R = 6, OUTLINE_A = 0.45, RINGS_MS = 20000;
+  var AGE6 = [[10000, 1], [20000, 0.75], [40000, 0.55], [Infinity, 0.4]];    // a dot's opacity by the age of the news, in steps (nothing animates)
+  var D6 = [], B6 = [];                                         // the dots and rings placed this paint; boxes they keep clear of
+
+  function ageAlpha(age) { for (var i = 0; i < AGE6.length; i++) if (age < AGE6[i][0]) return AGE6[i][1]; return 0.4; }
+  function v6Geo() {
+    var s = Math.min(340 / F.WIDTH, 520 / F.LENGTH);
+    V6.s = s; V6.ss = s * 1.1;
+    V6.X0 = 300 - F.WIDTH * s / 2; V6.X1 = 300 + F.WIDTH * s / 2; V6.Y0 = 300 - F.LENGTH * s / 2; V6.Y1 = 300 + F.LENGTH * s / 2;
+    V6.lc = (40 + V6.X0) / 2; V6.rc = (V6.X1 + 560) / 2; V6.sw = 560 - V6.X1 - 3;
+  }
+  function X6(x) { return 300 + FX * x * V6.s; }
+  function Y6(y) { return 300 + y * V6.s; }
+  function lvOf(ht) { return ht < 4 ? 0 : ht < 6 ? 1 : 2; }
+  // One bunker as the lens draws it: kind, middle, outline points (px), the box it fills and how far it reaches up/down.
+  function shape6(b) {
+    var q = b.geo, x = X6(q.x), y = Y6(q.y), ss = V6.ss, lv = lvOf(q.ht), w = lv === 2 ? 4 : 3, o = { b: b, x: x, y: y, lv: lv, lw: w, kind: '', pts: null, r: 0 };
+    var a = q.rot * Math.PI / 180, ms = q.mirror ? -1 : 1;
+    function at(u, v) {                                         // a point of the piece (feet from its middle, before rotation) on the lens
+      var rx = u * Math.cos(a) - v * Math.sin(a), ry = (u * Math.sin(a) + v * Math.cos(a)) * ms;
+      return [x + FX * rx * ss, y + ry * ss];
+    }
+    if (b.type === 'snake' || (q.shape === 'rect' && q.h <= 2.2 && q.ht < 3)) {        // a snake, or a low wall: a line
+      var e1 = at(-q.w / 2 / 1.1, 0), e2 = at(q.w / 2 / 1.1, 0);                     // its true length (not enlarged)
+      if (b.type !== 'snake') { var k = 0.18; e1 = [e1[0] + (e2[0] - e1[0]) * k, e1[1] + (e2[1] - e1[1]) * k]; e2 = [e2[0] + (e1[0] - e2[0]) * k, e2[1] + (e1[1] - e2[1]) * k]; }
+      o.kind = b.type === 'snake' ? 'snake' : 'wall'; o.pts = [e1, e2]; o.lw = b.type === 'snake' ? 6 : 3;
+    } else if (q.shape === 'circle') {
+      o.kind = 'circle'; o.r = Math.max(q.r * ss, 8);
+    } else if (q.shape === 'tri') {                             // wide side down, tip up, on both halves
+      var wd = Math.max(Math.max(q.w, q.d) * ss, 20), hh = wd * 0.9;
+      o.kind = 'tri'; o.pts = [[x, y - hh / 2], [x + wd / 2, y + hh / 2], [x - wd / 2, y + hh / 2]];
+    } else if (q.shape === 'trap') {                            // wide side down
+      var wt = Math.max(Math.max(q.w, q.d) * ss, 22), ht2 = wt * 0.7, top = wt * 0.5;
+      o.kind = 'trap'; o.pts = [[x - top / 2, y - ht2 / 2], [x + top / 2, y - ht2 / 2], [x + wt / 2, y + ht2 / 2], [x - wt / 2, y + ht2 / 2]];
+    } else {                                                    // a box (or a knuckle: its box, rounded)
+      var L = Math.max(q.w, 4), Wd = Math.max(q.h, 4);
+      o.pts = [at(L / 2, Wd / 2), at(-L / 2, Wd / 2), at(-L / 2, -Wd / 2), at(L / 2, -Wd / 2)];
+      o.kind = q.shape === 'round' ? 'round' : 'rect';
+      if (o.kind === 'round') { var bx = ptsBox(o.pts); o.pts = [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]]; }
+    }
+    o.box = o.kind === 'circle' ? [x - o.r, y - o.r, x + o.r, y + o.r] : ptsBox(o.pts);
+    o.box = [o.box[0] - o.lw / 2, o.box[1] - o.lw / 2, o.box[2] + o.lw / 2, o.box[3] + o.lw / 2];
+    o.up = y - o.box[1]; o.down = o.box[3] - y;
+    return o;
+  }
+  function ptsBox(pts) { var b = [1e9, 1e9, -1e9, -1e9]; pts.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }); return b; }
+  function drawShape6(gg, o) {
+    var c = P6.lv[o.lv];
+    gg.strokeStyle = c; gg.fillStyle = c; gg.lineWidth = o.lw; gg.lineJoin = 'round'; gg.lineCap = 'round';
+    gg.beginPath();
+    if (o.kind === 'circle') gg.arc(o.x, o.y, o.r, 0, TAU);
+    else if (o.kind === 'snake' || o.kind === 'wall') { gg.moveTo(o.pts[0][0], o.pts[0][1]); gg.lineTo(o.pts[1][0], o.pts[1][1]); }
+    else if (o.kind === 'round') { var b = ptsBox(o.pts); rrect(gg, b[0], b[1], b[2] - b[0], b[3] - b[1], 7); }
+    else { o.pts.forEach(function (p, i) { if (i) gg.lineTo(p[0], p[1]); else gg.moveTo(p[0], p[1]); }); gg.closePath(); }
+    gg.stroke();
+    if (o.kind === 'wall') { o.pts.forEach(function (p) { gg.beginPath(); gg.arc(p[0], p[1], 1.5, 0, TAU); gg.fill(); }); }
+    if (o.kind === 'rect' && o.b.type === 'cake' && o.b.geo.ht >= 6 && o.box[2] - o.box[0] > 20) {   // a tall tower: a second box inside
+      gg.lineWidth = 2; gg.beginPath();
+      o.pts.forEach(function (p, i) { var px = o.x + (p[0] - o.x) * 0.45, py = o.y + (p[1] - o.y) * 0.45; if (i) gg.lineTo(px, py); else gg.moveTo(px, py); });
+      gg.closePath(); gg.stroke();
+    }
+  }
+  function rrect(gg, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    gg.moveTo(x + r, y); gg.lineTo(x + w - r, y); gg.arcTo(x + w, y, x + w, y + r, r); gg.lineTo(x + w, y + h - r); gg.arcTo(x + w, y + h, x + w - r, y + h, r);
+    gg.lineTo(x + r, y + h); gg.arcTo(x, y + h, x, y + h - r, r); gg.lineTo(x, y + r); gg.arcTo(x, y, x + r, y, r); gg.closePath();
+  }
+  // The kept picture: black, the grid, the field's box and 50, both bases, every bunker (with a soft glow), the field's
+  // name. Drawn again only when the field, its layout or the side you play from changes.
+  function fieldLayer6() {
+    var key = layoutVer + '|' + FX + '|' + (field ? field.id : '-') + '|' + F.WIDTH + 'x' + F.LENGTH, gg, i, x, y, nm;
+    if (V6.key === key && V6.cv) return V6.cv;
+    if (!V6.cv) { V6.cv = document.createElement('canvas'); V6.cv.width = 600; V6.cv.height = 600; V6.g = V6.cv.getContext('2d', { alpha: false }); }
+    v6Geo(); gg = V6.g; V6.shapes = []; V6.byName = Object.create(null);
+    gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalAlpha = 1; gg.fillStyle = '#000'; gg.fillRect(0, 0, 600, 600);
+    var X0 = V6.X0, X1 = V6.X1, Y0 = V6.Y0, Y1 = V6.Y1, st = 10 * V6.s;
+    gg.strokeStyle = P6.grid; gg.lineWidth = 1;                 // a dim 10 ft grid from the middle out
+    for (x = 0; 300 + x <= X1 - 2; x += st) for (var sg = -1; sg <= 1; sg += 2) { if (!x && sg > 0) continue; gg.beginPath(); gg.moveTo(300 + sg * x, Y0 + 3); gg.lineTo(300 + sg * x, Y1 - 3); gg.stroke(); }
+    for (y = st; 300 + y <= Y1 - 2; y += st) for (var sh = -1; sh <= 1; sh += 2) { gg.beginPath(); gg.moveTo(X0 + 3, 300 + sh * y); gg.lineTo(X1 - 3, 300 + sh * y); gg.stroke(); }
+    gg.strokeStyle = P6.box; gg.lineWidth = 3; gg.strokeRect(X0 + 1.5, Y0 + 1.5, X1 - X0 - 3, Y1 - Y0 - 3);
+    gg.lineWidth = 2; gg.setLineDash([8, 8]); gg.beginPath(); gg.moveTo(X0 + 3, 300); gg.lineTo(X1 - 3, 300); gg.stroke(); gg.setLineDash([]);
+    gg.lineWidth = 3;                                           // their base (red) at the top, yours (green) at the bottom, inside the box
+    gg.strokeStyle = P6.enemy; gg.strokeRect(290, Y0 + 3, 20, 9);
+    gg.strokeStyle = P6.team; gg.strokeRect(290, Y1 - 12, 20, 9);
+    for (i = 0; i < F.BUNKERS.length; i++) {                    // snakes first, then the rest on top
+      var o = shape6(F.BUNKERS[i]); V6.shapes.push(o); V6.byName[F.BUNKERS[i].name] = o;
+    }
+    V6.shapes.slice().sort(function (a, b) { return (a.kind === 'snake' ? 0 : 1) - (b.kind === 'snake' ? 0 : 1); }).forEach(function (o) {
+      drawShape6(gg, o);
+    });
+    var keepG = g, keepW = WORDS; g = gg; WORDS = null; fSize = 0; fLs = -1;
+    try {
+      txt('50', X0 - 7, 307, TYPE.tag, P6.fifty, 'right', 'fifty');
+      nm = field ? field.name : (mode === 'demo' ? 'DEMO' : 'FIELD');
+      txt(nm, V6.rc, 553, TYPE.tag, P6.name, 'center', 'field');
+    } finally { g = keepG; WORDS = keepW; fSize = 0; fLs = -1; }
+    V6.key = key;
+    return V6.cv;
+  }
+  // The words of a place: D2 -> DORITO 2, their S50 -> THEIR SNAKE 50 (long), or as the lens names it (short).
+  function placeWords(raw, long) {
+    var s = String(raw || '').trim(), th = /^their /i.test(s), m;
+    if (th) s = s.slice(6);
+    if (long && (m = /^([SD])(\d+)$/.exec(s))) s = (m[1] === 'S' ? 'SNAKE ' : 'DORITO ') + m[2];
+    return ((th ? 'THEIR ' : '') + s).toUpperCase();
+  }
+  // Up to two lines that fit the right strip at 20 px bold: the long words if they fit, else the short ones.
+  function stripLines(cands) {
+    var i, w, ws, best, j, a, b, m;
+    for (i = 0; i < cands.length; i++) {
+      w = cands[i];
+      if (textW(w, TYPE.tag, 0) <= V6.sw) return [w];
+      ws = w.split(' '); best = null;
+      for (j = 1; j < ws.length; j++) {
+        a = ws.slice(0, j).join(' '); b = ws.slice(j).join(' '); m = Math.max(textW(a, TYPE.tag, 0), textW(b, TYPE.tag, 0));
+        if (m <= V6.sw && (!best || m < best[2])) best = [a, b, m];
+      }
+      if (best) return [best[0], best[1]];
+    }
+    for (i = 0; i < cands.length; i++) {                        // three lines, one or two words each
+      ws = cands[i].split(' ');
+      for (j = 1; j < ws.length - 1; j++) for (var k3 = j + 1; k3 < ws.length; k3++) {
+        var l3 = [ws.slice(0, j).join(' '), ws.slice(j, k3).join(' '), ws.slice(k3).join(' ')];
+        if (l3.every(function (l) { return textW(l, TYPE.tag, 0) <= V6.sw; })) return l3;
+      }
+    }
+    return [fitLine(cands[cands.length - 1], V6.sw, TYPE.tag, 0).t];
+  }
+  // The last callout heard: the newest called mark, and how many were called with it at the same bunker.
+  function heard6(st, t) {
+    var ps = Array.isArray(st.players) ? st.players : NONE, best = null, n = 0, i, p;
+    for (i = 0; i < ps.length; i++) { p = ps[i]; if (p && p.src === 'call' && !p.out && p.seenAt > 0 && (!best || p.seenAt > best.seenAt)) best = p; }
+    if (!best || t - best.seenAt > 120000) return null;
+    for (i = 0; i < ps.length; i++) { p = ps[i]; if (p && p.src === 'call' && !p.out && p.team === best.team && Math.abs(p.seenAt - best.seenAt) < 400 && String(p.spot || '') === String(best.spot || '')) n++; }
+    return { p: best, n: n, age: Math.max(0, t - best.seenAt) };
+  }
+  function agoText(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + 's ago' : Math.floor(s / 60) + 'm ago'; }
+  // Where a player at bunker o stands on the lens. e = how far the thing drawn reaches [left, up, right, down] (a dot,
+  // a ring, your triangle). First choice: just behind the bunker (below it for us, above it for them; beside a snake, on
+  // its sideline side), n players at one bunker side by side. If that place is taken: a little to either side, a little
+  // further back, beside the bunker, in front of it; and where the field is that crowded, the nearest free place round
+  // it. Never on a bunker, a base marker, another player or you, and always inside the field.
+  var EXT_DOT = [6, 6, 6, 6], EXT_RING = [8, 8, 8, 8], EXT_ME = [8.5, 10, 8.5, 7];
+  function freeAt(x, y, e) {
+    var l = x - e[0], t = y - e[1], r = x + e[2], b = y + e[3], i, q;
+    if (l < V6.X0 + 3 || r > V6.X1 - 3 || t < V6.Y0 + 3 || b > V6.Y1 - 3) return false;
+    for (i = 0; i < V6.shapes.length; i++) { q = V6.shapes[i].box; if (r > q[0] - 1 && l < q[2] + 1 && b > q[1] - 1 && t < q[3] + 1) return false; }
+    for (i = 0; i < B6.length; i++) { q = B6[i]; if (r > q[0] && l < q[2] && b > q[1] && t < q[3]) return false; }
+    return true;
+  }
+  function place6(o, team, i, n, e) {
+    var off = (i - (n - 1) / 2) * 12, out = [], dir = team === 'us' ? 1 : -1, k, j, a, r, x, y, m = Math.max(e[0], e[1], e[2], e[3]);
+    if (o.kind === 'snake' || o.kind === 'wall') {
+      var ux = o.pts[1][0] - o.pts[0][0], uy = o.pts[1][1] - o.pts[0][1], L = Math.hypot(ux, uy) || 1, nx = -uy / L, ny = ux / L;
+      ux /= L; uy /= L;
+      if (Math.abs(nx) >= 0.5) { if (nx * (o.b.geo.x < 0 ? -1 : 1) * FX < 0) { nx = -nx; ny = -ny; } }    // the sideline side
+      else if (ny * dir < 0) { nx = -nx; ny = -ny; }                    // a snake across the field: their side for them, ours for us
+      var sd = o.lw / 2 + 3 + m;
+      [1, -1].forEach(function (s1) { [0, 12, -12, 24, -24, 36, -36].forEach(function (t) { out.push([o.x + s1 * nx * sd + ux * (off + t), o.y + s1 * ny * sd + uy * (off + t)]); }); });
+    } else {                                                    // (every left-right choice goes through FX: from the other end it is the mirror image)
+      var back = (dir > 0 ? o.down : o.up) + 3 + (dir > 0 ? e[1] : e[3]), hw = (o.box[2] - o.box[0]) / 2 + 3;
+      var behind = function (dd, ts) { ts.forEach(function (t) { out.push([o.x + (off + t) * FX, o.y + dir * (back + dd)]); }); };
+      behind(0, [0, -13, 13, -20, 20]); behind(8, [0, -13, 13, -20, 20]);
+      [0, 8, -8].forEach(function (dd) { out.push([o.x - FX * (hw + (FX > 0 ? e[2] : e[0])), o.y + dir * dd], [o.x + FX * (hw + (FX > 0 ? e[0] : e[2])), o.y + dir * dd]); });
+      behind(0, [-27, 27]); behind(8, [-27, 27]); behind(16, [0, -13, 13, -20, 20, -27, 27]);
+      out.push([o.x + off * FX, o.y - dir * ((dir > 0 ? o.up : o.down) + 3 + (dir > 0 ? e[3] : e[1]))]);
+    }
+    for (k = 0; k < out.length; k++) if (freeAt(out[k][0], out[k][1], e)) return out[k];
+    for (r = 14; r <= 80; r += 3) for (j = 0; j < 24; j++) {                // crowded there: the nearest free place round it
+      a = dir * Math.PI / 2 + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * Math.PI / 12;
+      x = o.x + FX * Math.cos(a) * r; y = o.y + Math.sin(a) * r;
+      if (freeAt(x, y, e)) return [x, y];
+    }
+    return out[0];
+  }
+  function shapeAt(p) {                                         // the bunker a player is at: by its callout name, else the nearest within 12 ft
+    var o = p && p.spot ? V6.byName[p.spot] : null, i, d, bd = 20, b, m;
+    if (!o && p && typeof p.spot === 'string' && p.spot.indexOf('their ') === 0 && (m = V6.byName[p.spot.slice(6)]) && m.b.side === 'mid') o = m;   // "their S50": the one bunker on the 50
+    if (o) return o;
+    if (!p || !pos(p.x) || !pos(p.y)) return null;
+    for (i = 0; i < V6.shapes.length; i++) { b = V6.shapes[i].b.geo; d = Math.hypot(b.x - p.x, b.y - p.y); if (d < bd) { bd = d; o = V6.shapes[i]; } }
+    return o;
+  }
+  function paintV6(t, wall, keyOnly) {
+    var st = cur.st || {}, me = cur.me, D = null, i, j, p, o, age, pl, ps = Array.isArray(st.players) ? st.players : NONE, off = cur.offline;
+    g = ctx; fieldLayer6();
+    var between = betweenPoints(), pt = st.point, left = '', rem, sec;
+    if (!off && !between && pt && pt.startedAt > 0 && pt.lengthSec > 0) {
+      rem = pt.lengthSec * 1000 - (t - pt.startedAt); sec = Math.ceil(Math.max(0, rem) / 1000);
+      if (rem > -60000 && sec < 6000) left = clockText(sec);
+    }
+    var hasCount = cur.us >= 0, nUs = hasCount ? cur.us : 5, nThem = hasCount ? cur.them : 5;
+    // the status: one line at most, the worst first (no LIVE label, ever)
+    var down = micDown(wall), status = null, sColor = P6.grey;
+    if (off) { status = ['NO LINK']; sColor = P6.enemy; }
+    else if (down) { status = ['NO MIC']; sColor = C.warn; }
+    else if (flashMsg && Date.now() < flashMsg.until) { status = stripLines([String(flashMsg.text)]); sColor = flashMsg.color; }   // a short notice (ALIGNED), 1.6 s
+    else if (wall < noteUntil && field) { status = stripLines(['MAP NOT CHECKED']); sColor = C.warn; }
+    else if (between) { status = ['SNAKE', flip ? 'RIGHT' : 'LEFT']; sColor = P6.team; }    // a swipe left or right sets it (sideSwipe)
+    else if (mode === 'demo') { status = ['DEMO']; sColor = P6.grey; }
+    // YOU and HEARD
+    var meO = null, youL = null;
+    var hd = off ? null : heard6(st, t), hdL = null, hdC = P6.enemy, hdAge = '';
+    if (hd) { var nn = hd.n > 1 ? hd.n + ' ' : ''; hdL = stripLines([nn + placeWords(nameOf(hd.p).raw, true), nn + placeWords(nameOf(hd.p).raw, false)]); hdC = hd.p.team === 'us' ? P6.team : P6.enemy; hdAge = agoText(hd.age); }
+    // the players: you first, then the enemy, then your team; then rings for the players nobody has called
+    D6.length = 0; B6.length = 0;
+    B6.push([288, V6.Y0 + 1, 312, V6.Y0 + 14], [288, V6.Y1 - 14, 312, V6.Y1 - 1]);   // the two base markers
+    var mx = 300, my = V6.Y1 - 18, meAtBase = true;            // at base: just above your base marker, else beside it
+    if (!freeAt(mx, my, EXT_ME)) { mx = 300 + 22 * FX; my = V6.Y1 - 11; }
+    if (!off) {
+      meO = me && me.spot !== 'BASE' ? shapeAt(me) : null;
+      if (meO) { var mp = place6(meO, 'us', 0, 1, EXT_ME); mx = mp[0]; my = mp[1]; meAtBase = false; }
+      var myName = meO ? meO.b.name : 'BASE';
+      youL = stripLines([placeWords(myName, true), placeWords(myName, false)]);
+    }
+    B6.push([mx - EXT_ME[0], my - EXT_ME[1], mx + EXT_ME[2], my + EXT_ME[3]]);
+    var groups = [], gk = Object.create(null), shown = { us: 0, them: 0 }, cap = { us: Math.min(4, Math.max(0, nUs - 1)), them: Math.min(5, Math.max(0, nThem)) };   // a team is five: four besides you
+    if (!off) {
+      var live = [];
+      for (i = 0; i < ps.length; i++) {
+        p = ps[i];
+        if (!p || typeof p !== 'object' || (p.team !== 'us' && p.team !== 'them') || !pos(p.x) || !pos(p.y)) continue;   // no position: not drawn (the server keeps none either)
+        if (p.out) { if (hasX(p, t)) live.push(p); continue; }
+        if (!(p.seenAt > 0)) continue;
+        live.push(p);
+      }
+      live.sort(function (a, b) { return (a.team === b.team ? 0 : a.team === 'them' ? -1 : 1) || ((b.out ? 0 : b.seenAt) - (a.out ? 0 : a.seenAt)); });
+      for (i = 0; i < live.length; i++) {
+        p = live[i];
+        if (!p.out) { if (shown[p.team] >= cap[p.team]) continue; shown[p.team]++; }
+        o = shapeAt(p); var key2 = (o ? o.b.name : 'xy' + Math.round(p.x) + ',' + Math.round(p.y)) + '|' + p.team;
+        if (!gk[key2]) { gk[key2] = { o: o, team: p.team, list: [] }; groups.push(gk[key2]); }
+        gk[key2].list.push(p);
+      }
+      groups.forEach(function (gr) {
+        gr.list.forEach(function (q, k) {
+          var c = gr.o ? place6(gr.o, gr.team, k, gr.list.length, EXT_DOT) : [sx(q.x, q.y), sy(q.x, q.y)];
+          var dot = { id: q.id, team: gr.team, x: c[0], y: c[1], out: !!q.out, a: q.out ? 1 : ageAlpha(t - q.seenAt), at: gr.o ? gr.o.b.name : null, called: q.src === 'call', ring: false };
+          D6.push(dot); B6.push([c[0] - EXT_DOT[0], c[1] - EXT_DOT[1], c[0] + EXT_DOT[2], c[1] + EXT_DOT[3]]);
+        });
+      });
+      // the players nobody has called: faint rings on the usual breakout bunkers (green ours, red theirs), at the start
+      // of a point only: between points, the first 20 s of the point clock, or (with no clock) the first 20 s after the
+      // point's first callout. Later in a point nobody is still where they broke out to.
+      var first = Infinity, ringsOn;
+      for (i = 0; i < ps.length; i++) { p = ps[i]; if (p && typeof p === 'object' && !p.out && p.seenAt > 0 && p.seenAt < first) first = p.seenAt; }
+      ringsOn = between || (pt && pt.startedAt > 0 && pt.lengthSec > 0 ? t - pt.startedAt < RINGS_MS : first === Infinity || t - first < RINGS_MS);
+      var brk = ringsOn && field && field.breakout ? field.breakout : [], taken = Object.create(null);
+      D6.forEach(function (d) { if (d.at) taken[d.at + '|' + d.team] = 1; });
+      if (meO) taken[meO.b.name + '|us'] = 1;
+      ['them', 'us'].forEach(function (team) {
+        var need = cap[team] - shown[team], k2, nm2;
+        for (k2 = 0; k2 < brk.length && need > 0; k2++) {
+          nm2 = team === 'them' ? 'their ' + brk[k2] : brk[k2]; o = V6.byName[nm2];
+          if (!o || taken[nm2 + '|' + team]) continue;
+          var c2 = place6(o, team, 0, 1, EXT_RING);
+          D6.push({ id: 'ring-' + team + '-' + brk[k2], team: team, x: c2[0], y: c2[1], out: false, a: OUTLINE_A, at: nm2, called: false, ring: true });
+          B6.push([c2[0] - EXT_RING[0], c2[1] - EXT_RING[1], c2[0] + EXT_RING[2], c2[1] + EXT_RING[3]]);
+          taken[nm2 + '|' + team] = 1; need--;
+        }
+      });
+    }
+    var noCompass = compassQuiet(), headQ = Math.round(heading);
+    // ---- the key: what the ink below depends on ----
+    KEY.length = 0;
+    KEY.push('v6', V6.key, off ? 1 : 0, hasCount ? nUs + 'v' + nThem : '-', left, status ? status.join('/') : '', youL ? youL.join('/') : '', hdL ? hdL.join('/') + '|' + hdAge : '',
+      Math.round(mx * 4), Math.round(my * 4), meAtBase ? 1 : 0, noCompass || off ? 'nc' : headQ);
+    for (i = 0; i < D6.length; i++) KEY.push(D6[i].id, Math.round(D6[i].x * 4), Math.round(D6[i].y * 4), D6[i].a, D6[i].out ? 1 : 0);
+    var key = KEY.join('|');
+    if (keyOnly) return key;
+
+    // ---- the ink ----
+    paintNo++;
+    if (collect) D = dbg = { v6: true, noSignal: off, words: [], rim: [], hidden: [], enemies: [], mates: [], marks: [], laneAt: [] };
+    WORDS = D ? D.words : null; fSize = 0; fLs = -1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    ctx.drawImage(V6.cv, 0, 0);
+    if (D) { D.words.push({ t: '50', size: TYPE.tag, role: 'fifty', box: inkBoxOf('50', V6.X0 - 7, 307, TYPE.tag, 'right') });
+      var fnm = field ? field.name : (mode === 'demo' ? 'DEMO' : 'FIELD'); D.words.push({ t: fnm, size: TYPE.tag, role: 'field', box: inkBoxOf(fnm, V6.rc, 553, TYPE.tag, 'center') }); }
+    // the left strip: the count, us over them (not while the link is down: it could be out of date)
+    if (!off) {
+      txt(hasCount ? String(nUs) : '–', V6.lc, 78, TYPE.num, hasCount ? P6.team : C.label, 'center', 'count');
+      txt('v', V6.lc, 104, TYPE.tag, P6.v, 'center', 'count');
+      txt(hasCount ? String(nThem) : '–', V6.lc, 148, TYPE.num, hasCount ? P6.enemy : C.label, 'center', 'count');
+    }
+    // the right strip: clock, YOU, HEARD, the status
+    if (left) txt(left, V6.rc, 72, TYPE.side, P6.white, 'center', 'time');
+    var yy = 134;
+    if (youL) { txt('YOU', V6.rc, yy, TYPE.tag, P6.white, 'center', 'youLabel'); youL.forEach(function (l, k) { txt(l, V6.rc, yy + 26 + k * 24, TYPE.tag, P6.team, 'center', 'you'); }); yy += 26 + youL.length * 24 + 30; }
+    if (hdL) {
+      txt('HEARD', V6.rc, yy, TYPE.tag, P6.grey, 'center', 'heardLabel');
+      hdL.forEach(function (l, k) { txt(l, V6.rc, yy + 26 + k * 24, TYPE.tag, hdC, 'center', 'heard'); });
+      txt(hdAge, V6.rc, yy + 26 + hdL.length * 24, TYPE.tag, P6.grey, 'center', 'heardAge');
+    }
+    if (status) status.forEach(function (l, k) { txt(l, V6.rc, 420 + k * 24, TYPE.tag, sColor, 'center', 'status'); });
+    // the players: rings, then dots, then outs; then your cone and you
+    ctx.save(); ctx.beginPath(); ctx.rect(V6.X0 + 3, V6.Y0 + 3, V6.X1 - V6.X0 - 6, V6.Y1 - V6.Y0 - 6); ctx.clip();
+    for (j = 0; j < 3; j++) for (i = 0; i < D6.length; i++) {
+      var d = D6[i], col = d.team === 'us' ? P6.team : P6.enemy;
+      if (j === 0 && d.ring) { ctx.globalAlpha = d.a; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(d.x, d.y, RING_R, 0, TAU); ctx.stroke(); }
+      if (j === 1 && !d.ring && !d.out) { ctx.globalAlpha = d.a; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(d.x, d.y, DOT_R, 0, TAU); ctx.fill(); }
+      if (j === 2 && d.out) { ctx.globalAlpha = 1; g = ctx; xmark(d.x, d.y, C.label, 4.5); }
+    }
+    ctx.globalAlpha = 1;
+    if (!off && !noCompass) cone6(mx, my, headQ);
+    ctx.restore();
+    if (!off) {                                                 // you: a small solid green triangle, tip toward their base
+      ctx.fillStyle = P6.team; ctx.beginPath(); ctx.moveTo(mx, my - 9); ctx.lineTo(mx - 7.5, my + 6); ctx.lineTo(mx + 7.5, my + 6); ctx.closePath(); ctx.fill();
+    }
+    if (D) {
+      D.view = 'full'; D.field = { x0: V6.X0, x1: V6.X1, y0: V6.Y0, y1: V6.Y1, s: V6.s, flip: FX < 0 };
+      D.count = hasCount ? nUs + 'v' + nThem : null; D.time = left; D.status = status ? status.join(' ') : null;
+      D.you = youL ? youL.join(' ') : null; D.heard = hdL ? { text: hdL.join(' '), age: hdAge, team: hd.p.team } : null;
+      D.me = off ? null : { x: mx, y: my, base: meAtBase, at: meO ? meO.b.name : 'BASE' };
+      D.at = D.me ? D.me.at : null; D.statusNow = D.status; D.msg = null;        // the names older checks read
+      D.dots = D6.map(function (d) { return { id: d.id, team: d.team, x: d.x, y: d.y, a: d.a, out: d.out, ring: d.ring, at: d.at, called: d.called }; });
+      var kindOf = function (d) { return d.out ? 'x' : d.called ? 'call' : 'dot'; };    // what each player's dot stands for: out, heard, seen
+      D.enemies = D6.filter(function (d) { return d.team === 'them' && !d.ring; }).map(function (d) { return [d.id, kindOf(d)]; });
+      D.mates = D6.filter(function (d) { return d.team === 'us' && !d.ring; }).map(function (d) { return [d.id, kindOf(d)]; });
+      D.cone = !off && !noCompass ? { x: mx, y: my, deg: headQ, len: CONE_LEN, half: CONE_HALF } : null;
+      D.bunkers = V6.shapes.map(function (o) { return { name: o.b.name, kind: o.kind, lv: o.lv, x: o.x, y: o.y, r: o.r, box: o.box.slice(), pts: o.pts ? o.pts.map(function (q) { return [q[0], q[1]]; }) : null }; });
+      D.mic = mic.state; D.micDown = down; D.anim = false;
+    }
+    return key;
+  }
+  // Your sight cone: two thin green rays 60 degrees apart from just past your triangle, fainter in three steps.
+  var CONE6_A = [0.6, 0.38, 0.2];
+  function cone6(x, y, angDeg) {
+    var a = (angDeg - 90) * Math.PI / 180, h = CONE_HALF * Math.PI / 180, i, s, r0, r1, c, sn;
+    ctx.lineWidth = W_CONE; ctx.lineCap = 'butt';
+    for (i = 0; i < 3; i++) {
+      r0 = i === 0 ? 13 : CONE_LEN * i / 3; r1 = CONE_LEN * (i + 1) / 3;
+      ctx.strokeStyle = 'rgba(60,255,90,' + CONE6_A[i] + ')'; ctx.beginPath();
+      for (s = -1; s <= 1; s += 2) { c = Math.cos(a + s * h); sn = Math.sin(a + s * h); ctx.moveTo(x + c * r0, y + sn * r0); ctx.lineTo(x + c * r1, y + sn * r1); }
+      ctx.stroke();
+    }
+  }
+  function inkBoxOf(t, x, y, size, align) {
+    setFont(size, 0); var m = g.measureText(t), w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    var x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    return [x0, y - m.actualBoundingBoxAscent, x0 + w, y + m.actualBoundingBoxDescent];
+  }
+
   // What the lens would show now, without drawing it (null: it could not be settled, so draw, and show HUD ERROR if need be).
   function planKey(t, wall) { try { return paint(t, wall, true); } catch (_) { return null; } }
   // Repaint only on change. Every frame (the display's own rate) the game is followed and what the lens would show is
@@ -2323,7 +2696,7 @@ body{display:grid;place-items:center}
       // signal, when nobody knows) no gesture does anything at all.
       if ((key === 'ArrowLeft' || key === 'ArrowRight') && FLIP_BY_SWIPE_ON_MAP && betweenPoints()) { sideSwipe(key === 'ArrowRight'); return true; }
       if ((key === 'Enter' || key === ' ') && !compassQuiet() && betweenPoints()) {     // "I face their base now": your marker's arrow points up
-        align(true); dirty = true; jarvisSay('Aligned. Their base is up.', 'HEADING ALIGNED', 1, 'align' + (++sideN), C.team); return true;
+        align(true); dirty = true; flash('ALIGNED', C.team); jarvisSay('Aligned. Their base is up.', 'HEADING ALIGNED', 1, 'align' + (++sideN), C.team); return true;
       }
       return false;
     }
@@ -2620,7 +2993,8 @@ body{display:grid;place-items:center}
     dirty = true;
     return dbg;
   };
-  window.__hud.perf = perfNow;                                  // the numbers alone, without painting anything
+  window.__hud.perf = perfNow;
+  window.__hud.layerAt = function (x, y) { if (!V6.cv) return null; return Array.prototype.slice.call(V6.g.getImageData(Math.round(x), Math.round(y), 1, 1).data, 0, 3); };                                  // the numbers alone, without painting anything
   // Is the picture on the lens exactly what a full paint would draw at the time of the latest frame?  It is drawn again
   // on a spare canvas and compared pixel by pixel. 0 = it is (repaint-on-change missed nothing); else how many pixels differ.
   var spare = null;

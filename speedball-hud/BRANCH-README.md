@@ -1,3 +1,26 @@
+# Speedball HUD v0.7.4 (candidate, unreviewed)
+
+A separate copy of v0.7 (0.7.3) with the fixes from an independent stress test (19 Dec 2026). **Do not merge** before
+Blaze's Grok reviewer has read it; v0.7 is untouched. Nothing has been pushed or published. Nothing has run on the glasses.
+
+What changed, in short:
+- **Voice:** the sound-alike step can no longer swap our/their, mark a "no one on ..." or "clear ...", turn "I'm good" into
+  YOU'RE OUT, or fire a command. New point / switch sides need "Jarvis" in the same breath. Fresh test sets: wrong marks
+  3-4 % -> 0-1 %, false marks 3-4 % -> 0 %, right 75 % -> 87-89 %.
+- **GPS (opt-in ?gps=1):** end switch is a full mirror and "switch sides" is absolute; re-zero no longer takes his
+  start-box spot for drift or learns a GPS jump; "I'm in X" holds until GPS clearly disagrees for 5 s; "?" whenever unsure.
+- **Lens:** lane hints cached (10 ms -> 0.6 ms per frame); mic recovers after a cold start or a 503 (MIC WAIT) instead of
+  NO MIC for the session; one slow ping no longer blanks the map; callouts and new point are retried; HEARD shows the
+  callout as marked, never cut, and clears at new point; guesses start 8 s after new point; dotted guess rings; no overlaps.
+- **Server:** a crashing speech helper no longer kills the server; helper restarts on crash or hang; opt-in HUD_KEY locks
+  the room (unset = open, with a warning); callout log never served; 413 body limits; SSE caps.
+
+Tests: `tests/test_voice_v074.js`, `test_gps_v074.js`, `test_flow_v074.js`, `test_client_v074.js`, `test_server_v074.js`,
+`test_merge_v074.js`, plus `tests/stress_server.js` and `tests/gpssim/`. Run with `NODE_PATH=/opt/node-tools/node_modules
+ASR=off` on a machine without the speech model.
+
+---
+
 # Speedball HUD v0.7 (candidate, unreviewed)
 
 A separate copy of v0.6 (0.6.2). **Do not merge** before Blaze's Grok reviewer has read it; v0.6 and v0.5 are untouched.

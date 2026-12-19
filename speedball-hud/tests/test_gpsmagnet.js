@@ -189,11 +189,11 @@ F.load(FIELDS.maui.layout);
   g.override('S1');
   p = play(g, w, noise, t, [['S1', 20000]], 18); t = p.t;
   check('a callout to the bunker he is at holds for 20 s of GPS at 2.5 m', p.hist.every(function (h) { return h.spot === 'S1'; }), switches(p.hist).length);
-  // a callout to S2 while he really is at S1: GPS takes him back only after a whole hold, counted from the callout
+  // a callout to S2 while he really is at S1 (31 ft away): v0.7.4, his callout wins: GPS does not take him back while it
+  // is not clearly and steadily far (12 m) from S2. (v0.7 asserted that GPS took him back after one hold.)
   var tc = t; g.override('S2');
   p = play(g, w, noise, t, [['S1', 10000]], 18); t = p.t;
-  var back = p.hist.filter(function (h) { return h.spot === 'S1'; })[0];
-  check('a callout to S2 while GPS clearly says S1: GPS moves him back no sooner than the hold after the callout', !!back && back.t - tc >= HOLD, back ? back.t - tc : null);
+  check('a callout to S2 while GPS says S1, 31 ft away: his callout holds, GPS does not move him back (v0.7.4)', p.hist.every(function (h) { return h.spot === 'S2'; }), switches(p.hist).length);
   // weak and stale fixes move nothing
   var before = g.status(t).spot, f = noise(w, 40, 65, t + 1000); f.acc = 25;
   check('a fix rated worse than +-15 m moves nothing and reads "poor"', g.fix(f, t + 1000) === null && g.status(t + 1000).gps === 'poor' && g.status(t + 1000).spot === before);
@@ -298,22 +298,27 @@ F.load(FIELDS.sunol.layout);
       });
       var label = fid + ', 2 m noise, drift ' + row[1] + ' m';
       console.log('      ' + label + ': right bunker within 8 s, re-zero on ' + res.on + '%, off ' + res.off + '%');
+      // v0.7.4: the re-zero no longer takes a gap across the field for drift as long as it could be his own place in the
+      // start box (±12 ft), so a drift that happens to lie across the field is only partly taken in the first point.
+      // (v0.7 asserted +10 points for any 3 or 5 m drift; it got them by also taking his place in the start box for drift.)
       if (row[1] === 0) check(label + ': the re-zero costs at most 3 points when there is no drift', res.on >= res.off - 3, res);
-      else check(label + ': the re-zero wins back at least 10 points', res.on >= res.off + 10, res);
+      else if (row[1] === 3) check(label + ': the re-zero is never worse', res.on >= res.off, res);
+      else check(label + ': the re-zero wins back at least 4 points', res.on >= res.off + 4, res);
     });
   });
 })();
 // re-zero details, the reach limit, the claim, sure
 F.load(FIELDS.maui.layout);
 (function () {
-  var b = G.bases(F), w = world(21, false), shift = { after: Infinity, e: 4, n: 0 }, noise = gps(3, 1.5, { jump: 0, shift: shift }), g = G.create({ F: F, W: W, flip: false });
+  // the drift lies along the field (v0.7.4: along the field the start box is only a few feet deep, so nearly all of it is taken)
+  var b = G.bases(F), w = world(21, false), shift = { after: Infinity, e: 4 * Math.cos(w.theta), n: 4 * Math.sin(w.theta) }, noise = gps(3, 1.5, { jump: 0, shift: shift }), g = G.create({ F: F, W: W, flip: false });
   var c = calibrate(g, w, noise, 1e12), t = c.t, i;
   shift.after = t; g.reset(t);
   for (i = 0; i < 3; i++) { t += 1000; g.fix(noise(w, b.us.x, b.us.y + 60 - i * 20, t), t); }      // walking up to the base
   check('walking to the base: no gap is learnt', g.status(t).zeroed === false);
   for (i = 0; i < 8; i++) { t += 1000; g.fix(noise(w, b.us.x, b.us.y, t), t); }
   var st = g.status(t);
-  check('standing on the base 8 s: the gap is learnt, about the 4 m (13 ft) drift', st.zeroed && st.gapFt >= 7 && st.gapFt <= 18, st.gapFt);
+  check('standing on the base 8 s: the gap is learnt, about the 4 m (13 ft) drift less the start box\'s few feet', st.zeroed && st.gapFt >= 7 && st.gapFt <= 15, st.gapFt);
   var gap1 = st.gapFt, s1 = spot('S1');
   for (i = 0; i < 2; i++) { t += 1000; g.fix(noise(w, s1.x, s1.y, t), t); }
   for (i = 0; i < 10; i++) { t += 1000; g.fix(noise(w, s1.x, s1.y, t), t); }
@@ -384,7 +389,8 @@ async function hudChecks() {
     p.win.__gpsState = function () { return { players: [], me: srv.me }; };
     // the fake server keeps what the glasses post as "me"
     var origFetch = p.win.fetch;
-    p.win.fetch = function (u, o) { try { var bd = o && o.body && JSON.parse(o.body); if (bd && bd.me) srv.me = bd.me; } catch (_) {} return origFetch(u, o); };
+    // (as the real server: NEW POINT puts "me" back on the base)
+    p.win.fetch = function (u, o) { try { var bd = o && o.body && JSON.parse(o.body); if (bd && bd.me) srv.me = bd.me; if (bd && bd.call && bd.call.newPoint) { var hb = Fh.SPOTS.filter(function (q) { return q.name === 'BASE'; })[0]; srv.me = { x: hb.x, y: hb.y, spot: 'BASE' }; } } catch (_) {} return origFetch(u, o); };
     here = { x: b.us.x, y: b.us.y };
     await walk(2000);
     var d1 = p.win.__hud.paintAt({});
@@ -407,9 +413,11 @@ async function hudChecks() {
     await walk(1000);
     var d4 = p.win.__hud.paintAt({});
     check(fid + ' HUD: "I\'m in snake one" moves him to S1 at once, though GPS says ' + target, /SNAKE 1/.test(d4.you || ''), d4.you);
+    await walk(3000);
+    check(fid + ' HUD: ...and stays there while GPS has been away from S1 only 3 s (v0.7.4: his callout holds)', /SNAKE 1/.test(p.win.__hud.paintAt({}).you || ''), p.win.__hud.paintAt({}).you);
     await walk(6000);
     var d5 = p.win.__hud.paintAt({});
-    check(fid + ' HUD: ...and GPS, clearly at ' + target + ' for the hold, takes him back', /DORITO 2/.test(d5.you || ''), d5.you);
+    check(fid + ' HUD: ...and GPS, clearly and steadily far from S1 at ' + target + ' (5 s, then the hold), takes him back', /DORITO 2/.test(d5.you || ''), d5.you);
     // GPS goes weak: the lens says so in the status line
     noise = gps(44, 1, { jump: 0, acc: 12 }); await walk(2000);
     var d6 = p.win.__hud.paintAt({});

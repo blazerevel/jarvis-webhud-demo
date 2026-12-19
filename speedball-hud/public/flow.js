@@ -1,14 +1,17 @@
 /* Flow (v0.7-flow): expected positions ("guesses") and lane hints, from the flow research (public/flowdata.js).
    GUESSES ARE NOT SIGHTINGS. They come from research priors (written sources + a simulation on the true-size maps,
    mostly low / medium confidence) and are only there so the map is not empty when nobody calls. Real callouts always
-   win: an "out" removes one guess of that side, a called position pins one player there and removes the nearest guess.
+   win: an "out" removes one guess of that side (v0.7.4: the guess at or nearest the spot called out; a spotless "one out"
+   the least likely guess of that side), a called position pins one player there and removes the nearest guess.
 
    Pure: loads in a browser (window.FLOW) and in Node (require). Frame as public/fields.js: feet, origin at the field
    centre, x+ dorito side, y+ toward OUR base. F is the loaded field (window.FIELD: BUNKERS, SPOTS).
 
    FLOW.guess(DATA, F, o) -> { them: [guess], us: [guess], zones: {them: {S, C, D}, us: {...}}, sec }
-     o: { fieldId, sec (seconds since the point started), profile 'rec' | 'team', n (players a side, 5),
-          players: [{id, team 'us'|'them', x, y, spot, out, seenAt}], me: {x, y, spot}, alive: {us, them} (optional),
+     o: { fieldId, sec (seconds since the point started; below 0, before the horn: no guesses), profile 'rec' | 'team',
+          n (players a side, 5; 0 is 0), players: [{id, team 'us'|'them', x, y, spot, out, seenAt}] (an out with no x, y is a
+          spotless out), outs: {us, them} (optional: spotless outs this point, "one out", that no mark records),
+          me: {x, y, spot}, alive: {us, them} (optional; a called count wins, 0 included),
           prev: the last result (keeps each guess's id and slides it to its new spot) , now (ms, for the slide) }
      guess: { id, team, spot, x, y, zone 'S'|'C'|'D', w (expected bodies there, 0..2), sure: w >= SHOW_W
               (a spot guess; else only a zone guess), conf 'low'|'medium', fx, fy, movedAt }
@@ -65,18 +68,23 @@
   }
   function confOf(fd, spot, profile) { var c = fd.conf[spot]; return (c && c[profile === 'team' ? 'team' : 'rec']) || 'low'; }
 
-  function side(fd, F, idx, o, team, nAlive, pins, drop) {
+  // nAlive bodies of this side, minus the guesses at the spots called out (outsAt: one guess each, the one at or nearest
+  // the spot), minus spotless outs (the least likely guesses), minus the guesses nearest drop (him) and pins (sightings).
+  function side(fd, F, idx, o, team, nAlive, pins, drop, outsAt, spotless) {
     var tab = table(fd, o.profile, o.n, o.sec), cap = (fd.cap || {})[o.profile === 'team' ? 'team' : 'rec'] || 2;
-    var al = allocate(tab, Math.max(0, nAlive), cap), g = [], i, s, a, k;
+    var al = allocate(tab, Math.max(0, nAlive + outsAt.length), cap), g = [], i, s, a, k;
     for (i = 0; i < al.length; i++) {
       a = al[i]; s = idx[team === 'them' ? 'their ' + a.spot : a.spot];
       if (!s) continue;                                        // a spot the loaded map does not have (an edited map)
       g.push({ team: team, spot: s.name, x: s.x, y: s.y, w: Math.round(Math.min(2, a.w) * 100) / 100, sure: a.w >= SHOW_W, zone: zoneOf(F, s.x), conf: confOf(fd, a.spot, o.profile) });
     }
+    for (i = 0; i < outsAt.length; i++) { k = nearestIdx(g, outsAt[i].x, outsAt[i].y); if (k >= 0) g.splice(k, 1); }
+    for (i = 0; i < spotless && g.length; i++) { k = lowest(g); g.splice(k, 1); }
     for (i = 0; i < drop.length; i++) { k = nearestIdx(g, drop[i].x, drop[i].y); if (k >= 0) g.splice(k, 1); }
     for (i = 0; i < pins.length; i++) { k = nearestIdx(g, pins[i].x, pins[i].y); if (k >= 0) g.splice(k, 1); }
     return g;
   }
+  function lowest(g) { var i, k = 0; for (i = 1; i < g.length; i++) if (g[i].w < g[k].w || (g[i].w === g[k].w && g[i].spot > g[k].spot)) k = i; return k; }
   // keep ids from the last result: the same spot keeps its guess; the rest move to the nearest new spot and slide there
   function carry(g, prev, team, now) {
     var old = (prev && prev[team]) || [], used = [], i, j, d, bd, bj, n = 0, id = 1;
@@ -101,23 +109,31 @@
 
   function guess(DATA, F, o) {
     o = o || {};
-    var fd = DATA && DATA[o.fieldId], idx = spotIndex(F), n = o.n || 5, ps = Array.isArray(o.players) ? o.players : [];
+    var fd = DATA && DATA[o.fieldId], idx = spotIndex(F), n = finite(o.n) && o.n >= 0 ? Math.round(o.n) : 5, ps = Array.isArray(o.players) ? o.players : [];
     var res = { them: [], us: [], zones: null, sec: o.sec || 0, profile: o.profile === 'team' ? 'team' : 'rec' };
-    if (!fd) { res.zones = { them: zoneCount(F, [], []), us: zoneCount(F, [], []) }; return res; }
-    o = { fieldId: o.fieldId, sec: o.sec, profile: res.profile, n: n, me: o.me, alive: o.alive, prev: o.prev, now: o.now || 0, players: ps };
-    var outT = 0, outU = 0, seenT = [], seenU = [], i, p;
+    // nothing to guess: no research for this field, nobody a side, or the point has not started (before the horn)
+    if (!fd || !n || (finite(o.sec) && o.sec < 0)) { res.zones = { them: zoneCount(F, [], []), us: zoneCount(F, [], []) }; return res; }
+    o = { fieldId: o.fieldId, sec: o.sec, profile: res.profile, n: n, me: o.me, alive: o.alive, prev: o.prev, now: o.now || 0, players: ps, outs: o.outs };
+    var outT = [], outU = [], seenT = [], seenU = [], blindT = 0, blindU = 0, i, p, aliveT, aliveU;
     for (i = 0; i < ps.length; i++) {
-      p = ps[i]; if (!p || !finite(p.x) || !finite(p.y)) continue;
-      if (p.team === 'them') { if (p.out) outT++; else seenT.push(p); }
-      else if (p.team === 'us' && !p.me) { if (p.out) outU++; else seenU.push(p); }
+      p = ps[i]; if (!p || (p.team !== 'them' && p.team !== 'us') || (p.team === 'us' && p.me)) continue;
+      if (!finite(p.x) || !finite(p.y)) { if (p.out) { if (p.team === 'them') blindT++; else blindU++; } continue; }   // a spotless out
+      if (p.team === 'them') { if (p.out) outT.push(p); else seenT.push(p); }
+      else { if (p.out) outU.push(p); else seenU.push(p); }
     }
-    var aliveT = n - outT, aliveU = n - outU;                   // his team: n with him
-    if (o.alive && finite(o.alive.them) && o.alive.them >= 0) aliveT = Math.min(n, Math.round(o.alive.them));   // a called count wins
-    if (o.alive && finite(o.alive.us) && o.alive.us >= 1) aliveU = Math.min(n, Math.round(o.alive.us));
-    seenT = seenT.slice(0, Math.max(0, aliveT)); seenU = seenU.slice(0, Math.max(0, aliveU - 1));
-    res.them = side(fd, F, idx, o, 'them', aliveT, seenT, []);
+    if (o.outs && finite(o.outs.them) && o.outs.them > 0) blindT += Math.round(o.outs.them);
+    if (o.outs && finite(o.outs.us) && o.outs.us > 0) blindU += Math.round(o.outs.us);
+    aliveT = n - outT.length - blindT; aliveU = n - outU.length - blindU;     // his team: n with him
+    // a called count wins (0 too): it already counts every out, so the outs only say WHICH guesses go
+    if (o.alive && finite(o.alive.them) && o.alive.them >= 0) { aliveT = Math.min(n, Math.round(o.alive.them)); blindT = 0; }
+    if (o.alive && finite(o.alive.us) && o.alive.us >= 0) { aliveU = Math.min(n, Math.round(o.alive.us)); blindU = 0; }
+    aliveT = Math.max(0, aliveT); aliveU = Math.max(0, aliveU);
+    // the outs at a spot take the guess there: so many more are drawn first, and those go (never more than there are)
+    outT = outT.slice(0, Math.max(0, n - aliveT)); outU = outU.slice(0, Math.max(0, n - aliveU));
+    seenT = seenT.slice(0, aliveT); seenU = seenU.slice(0, Math.max(0, aliveU - 1));
+    res.them = side(fd, F, idx, o, 'them', aliveT + blindT, seenT, [], outT, blindT);
     var me = o.me && finite(o.me.x) && finite(o.me.y) ? o.me : (idx.BASE || { x: 0, y: 80 });
-    res.us = side(fd, F, idx, o, 'us', aliveU, seenU, [me]);  // the guess nearest him is him
+    res.us = aliveU > 0 ? side(fd, F, idx, o, 'us', aliveU + blindU, seenU, [me], outU, blindU) : [];   // the guess nearest him is him
     carry(res.them, o.prev, 'them', o.now); carry(res.us, o.prev, 'us', o.now);
     res.zones = { them: zoneCount(F, res.them, seenT), us: zoneCount(F, res.us, seenU) };
     return res;
@@ -216,7 +232,7 @@
   }
 
   var FLOW = { guess: guess, at: at, lanes: lanes, los: los, zoneOf: zoneOf, table: table, allocate: allocate,
-    SHOW_W: SHOW_W, TIGHT_FT: TIGHT_FT, SLIDE_MS: SLIDE_MS, VERSION: '0.1' };
+    SHOW_W: SHOW_W, TIGHT_FT: TIGHT_FT, SLIDE_MS: SLIDE_MS, VERSION: '0.1.1' };
   if (typeof module !== 'undefined' && module.exports) module.exports = FLOW;
   if (typeof window !== 'undefined') window.FLOW = FLOW;
 })(this);

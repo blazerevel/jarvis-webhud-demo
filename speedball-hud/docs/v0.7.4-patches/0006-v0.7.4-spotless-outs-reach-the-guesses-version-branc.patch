@@ -1,0 +1,284 @@
+From 0ed8d73655ada8ec78f82a7eca4ea163459035c4 Mon Sep 17 00:00:00 2001
+From: merge <x@x>
+Date: Sat, 19 Dec 2026 00:22:35 +0000
+Subject: [PATCH 6/6] v0.7.4: spotless outs reach the guesses; version, branch
+ README, checksums
+
+---
+ BRANCH-README.md         | 23 ++++++++++++++++
+ SHA256SUMS               | 57 ++++++++++++++++++++++++++++++----------
+ package.json             |  2 +-
+ public/hud.html          | 16 ++++++++++-
+ tests/test_merge_v074.js | 31 ++++++++++++++++++++++
+ 5 files changed, 113 insertions(+), 16 deletions(-)
+ create mode 100644 tests/test_merge_v074.js
+
+diff --git a/BRANCH-README.md b/BRANCH-README.md
+index 679d4d7..df8be57 100644
+--- a/BRANCH-README.md
++++ b/BRANCH-README.md
+@@ -1,3 +1,26 @@
++# Speedball HUD v0.7.4 (candidate, unreviewed)
++
++A separate copy of v0.7 (0.7.3) with the fixes from an independent stress test (19 Dec 2026). **Do not merge** before
++Blaze's Grok reviewer has read it; v0.7 is untouched. Nothing has been pushed or published. Nothing has run on the glasses.
++
++What changed, in short:
++- **Voice:** the sound-alike step can no longer swap our/their, mark a "no one on ..." or "clear ...", turn "I'm good" into
++  YOU'RE OUT, or fire a command. New point / switch sides need "Jarvis" in the same breath. Fresh test sets: wrong marks
++  3-4 % -> 0-1 %, false marks 3-4 % -> 0 %, right 75 % -> 87-89 %.
++- **GPS (opt-in ?gps=1):** end switch is a full mirror and "switch sides" is absolute; re-zero no longer takes his
++  start-box spot for drift or learns a GPS jump; "I'm in X" holds until GPS clearly disagrees for 5 s; "?" whenever unsure.
++- **Lens:** lane hints cached (10 ms -> 0.6 ms per frame); mic recovers after a cold start or a 503 (MIC WAIT) instead of
++  NO MIC for the session; one slow ping no longer blanks the map; callouts and new point are retried; HEARD shows the
++  callout as marked, never cut, and clears at new point; guesses start 8 s after new point; dotted guess rings; no overlaps.
++- **Server:** a crashing speech helper no longer kills the server; helper restarts on crash or hang; opt-in HUD_KEY locks
++  the room (unset = open, with a warning); callout log never served; 413 body limits; SSE caps.
++
++Tests: `tests/test_voice_v074.js`, `test_gps_v074.js`, `test_flow_v074.js`, `test_client_v074.js`, `test_server_v074.js`,
++`test_merge_v074.js`, plus `tests/stress_server.js` and `tests/gpssim/`. Run with `NODE_PATH=/opt/node-tools/node_modules
++ASR=off` on a machine without the speech model.
++
++---
++
+ # Speedball HUD v0.7 (candidate, unreviewed)
+ 
+ A separate copy of v0.6 (0.6.2). **Do not merge** before Blaze's Grok reviewer has read it; v0.6 and v0.5 are untouched.
+diff --git a/SHA256SUMS b/SHA256SUMS
+index 8143618..2af3c28 100644
+--- a/SHA256SUMS
++++ b/SHA256SUMS
+@@ -1,5 +1,5 @@
+ b0328b33c05825fddeac5ab88e999d6dbed00551c55af72419ab9a14efaa0145  ./.gitignore
+-ce97b6c0311b17504fd358f7887fba88bbc2ad131446737b26b35c73f44ff0de  ./BRANCH-README.md
++d81f522502eacd134b072206d9ecce23c43ff9e93dc68d23ea2b0df72a56168d  ./BRANCH-README.md
+ 3e5b4b0cbefe795834625b1ed7b5f0808a1a95dc31e5a0dee84f576a02c5b165  ./README.md
+ 1ed37c51b0ca2582e997ca755e66b8e6edf6f44fcb76545f3d8de36e831b1ad5  ./SHA256SUMS.v0.4
+ bb50afaf06966671ebe9b545f6eb80df5aafcdd4329bcc1d55ffe324583b48b2  ./asr/asr_sidecar.py
+@@ -21,20 +21,27 @@ f2919e87164c67fb9cc85120d5cea734b39d179b953f8dc4eb965dfb6c3488c2  ./docs/WALK-MA
+ c534c99aaa9c709550f5f5a46013e1cdb6f3126b4de793054a923b8b0060bd93  ./docs/before-and-now.png
+ a064378ee1f513ce5a2fc3a4d7fb22e8f0d0b1f8ec120d9dfadb8d9298d120b2  ./docs/v0.2-to-v0.3.diff
+ 3a3be3cce6c05dbcda52a32c788949a8c9ee75dbd342728daae1a42327e047c5  ./docs/v0.6-lens.png
+-cc22f1423a3625a05ede0adfce396adc56297a0b56e735724a6786ae870603ce  ./package.json
+-cc3e1f6513aa8f51c285e181c70cb2044d680f0e3650b72d4f6fc142539b09bf  ./public/asrfix.js
+-085af2e7158cf8fd747a252e27ebae844c5a04dcc833bceb26eb9206e5304590  ./public/callouts.js
++823660b005b0281f68305d10307704abcaa4465fccd22f0f2a2a908c209cc88e  ./logs/planted_bugs-2026-12-17-v0.5.log
++631d0199a48b00f4013ea8f450524f25dd7c28e9af87cef8542f37931d346582  ./logs/planted_callouts-2026-12-17-v0.5.log
++a64596f2cc049eee87fb19e77bae71d8e1d49d3eddd464ecd9b76902282d4261  ./logs/planted_callouts-2026-12-18-v0.6.1.log
++bb173c09f98c9e8dbc323492d9a9779842a3ce1e33fc45c79cfe67e693d2469a  ./logs/planted_callouts-2026-12-18-v0.6.log
++6843170d8b6805c96f50444c14b154439d86bbb9e4b45199822de7c4f7c64380  ./logs/planted_voice-2026-12-17-v0.5.log
++a5ffa272b9182f5306f11d8cc9ef4afb12a83df078820046279c320aa0161d83  ./logs/test_lens_rules-2026-12-17-v0.5.log
++69d6ca02babc76b9ec1b7d928ab5dca0b8fb0521d90462da908e64768ea3f461  ./logs/test_regression-2026-12-17-v0.5.log
++e069a71df85b02ca4bac0e3e467b637121fef8b432c67214b6a24edc4c7cc493  ./package.json
++c25773ad4ad15421fe29b23884cb00a6630080d1f54c3555a7f272d5731d5268  ./public/asrfix.js
++047be9f5946c4f72feb3a71e290dc71b814233025f0485870bebd99639021aa2  ./public/callouts.js
+ 12bffeda2a07d493394956c48073f8594d5ee06198aa384aeb23f35e077cb0cf  ./public/camtest.html
+ 88370eff4258d81bed04c8e6a37ad47d76d5595a3c0964975207dafb08630394  ./public/check.html
+ 78c3ce62acc642e0083d96ecedbe1443121387da15692e51d77a06bcc17f268e  ./public/check2.html
+-812a30e03fc8000506fb5886780e3e498b2a98eaa49a171a83ba6bf6a234670e  ./public/ears.js
+-e58d5e90f6f16b19fe562edcf37810dcf069357f0c892d85c772aa1637fda773  ./public/field.js
++71a0f0348d4558b7c280f11c2fec0117de96acf2bbb259af6a72c54160d6972e  ./public/ears.js
++ce3554de62d94452a2222171e9898d24733f80710e76207d5839644a00d2779f  ./public/field.js
+ 9efaff407ff67ac811f15aa8da8fcceea04e10f417f2a6e64315d92055a6e1ef  ./public/fields.js
+-f98ae5dbf70161c9580b32da9147696e815e19a381460deaffadbd79ca8d5fc8  ./public/flow.js
++305c5e00b84c87c0c8c7630ca002f9f05b278bd96a4dcde186cec932e4becaec  ./public/flow.js
+ 3249124777fb45b55e0ca75a0779802ac5e118c165b12aa0b489ee954de974b9  ./public/flowdata.js
+-406281bc0734914fc5fb138c3ca5a0607467d5ffe78a4fc1cf93eea66e3716ea  ./public/gpsmagnet.js
++8fb5a0a82e3ebba030257123a773d0c6fbb391ccbf49b002d316d16f3674ece0  ./public/gpsmagnet.js
+ 21f9c3ead1d3d6d426c0e3008ddf6dc5053867cb3c06a41cff9f957c65088f9d  ./public/guide.html
+-bd76108249a66dcb5a78df0b6aee4109a5ec660683eabfdcb030ef12b55317b1  ./public/hud.html
++03d2ce226dd77f2e7d0349071340f727564aa2e3c40e69bbfd36d622aae53ad8  ./public/hud.html
+ 54e82bdf1ff280ea8c5a041662ae678d098252371c57d63a2a9cd9ba2cc9b325  ./public/index.html
+ e9cf365f17cd5a4b68b03f7ca4a7f3e93843b9664dd6fc23684ab3bc37ea7fd1  ./public/layout.html
+ 03148222a7a4b8d5b35250d1bec2a1dcb723dd66fdb48968ab6cf93c67b85098  ./public/layoutedit.js
+@@ -45,11 +52,12 @@ c3cc13fe0a34a0493700cf454e5e83ca5574987d9b141d12acb6f47e574625cf  ./public/walk.
+ 19dad891ff9bfee3ee38242eb7923579ab2afba9dee571566380afd56e8c1a2f  ./public/walkmap.js
+ c62d4b537614202dab9f1e6d7d24f2a625088bcb636dfcb7a7aab2f7d4802e16  ./scripts/build_flowdata.py
+ 8dd6abae3ad4f217e57abdd2c478648753976051f29c604575b094a6c30df2e1  ./scripts/fake_ping.js
+-0c66e47f966984d99b904b67cb1ec210e5c806fe9ec73fb305c765a573463d8e  ./server.js
++131ab12d193ba61177c150e414280b6fd5ab28e3527b2f8c80627dbea29b8a88  ./server.js
+ bd61a1c7d8c6f08e017e447f380cbf938f7de65e73e6a7dc3d4cdb50fbdb2168  ./tests/doubles/callouts.js
++d30b0ed6a910b8159f90509dfd4c6701f67acdac265f506b1f916f9d2b13b774  ./tests/doubles/fake_asr_sidecar.py
+ 808c885f67ef60cdbffec69fa14f02f999eee3eae49cdc440932a91f3bda1b67  ./tests/doubles/fields.js
+ fc295d11c8569cfd120243b1574035ca2cea635a12e154ba5a7262d53acc95e1  ./tests/doubles/voice.js
+-b7484b8fa9bed886e30c33e792d8ddeab74d788b8de1ebe103c38edbf031d77e  ./tests/fixtures/callouts.json
++ac5f4d3cb812c3c2b102851ca364aeb2e59d0776c9b7eac5e161eaa5d44bd51c  ./tests/fixtures/callouts.json
+ c017d48ea332416e11d48cc8d470a668aca5b8167bc55ef078b1e0b6542c546f  ./tests/fixtures/ears/index.json
+ 31f94a5650e5b7f94e16c3afa49d5caec7246ba727eb3fc4b929164cfae12892  ./tests/fixtures/ears/utt0.wav
+ 023059e18399a701391580009ab9b73ae1056e437a3ff4c054bc61220fe89191  ./tests/fixtures/ears/utt1.wav
+@@ -77,6 +85,18 @@ c88a2d73f0d59fe7e7ff7396ff8e8ec5e27fa6d930591bd12dad4a51db0c7506  ./tests/fixtur
+ d5a728753410c216f6ccc52ff7fd6956fc7b96065a4974a2f0f54cf2e23c25e3  ./tests/fixtures/v03-lens/hudlib.py
+ 57f5d7b1d199aa751d18c46c99b3ed43b8df5710dfe7e80fb7a675d9109af9f6  ./tests/fixtures/v03-lens/reprolib.py
+ ab752c3d6def38e1b6bac6bf9cb5ecb33368076e807bbeb435015bcabea05d7f  ./tests/fixtures/voice-queue.json
++8db6c95842e0d5afca1526923c2d040fca525468437792bd3defa6a079c2531e  ./tests/gpssim/compare.js
++165b1c5326e47da32dac527e7e94f57ffdfabc870c53fb74cdde9ba3c7839599  ./tests/gpssim/lib.js
++fb803754f23879ea6508770be0402b74b801260c473dc59895df81758ffc979e  ./tests/gpssim/repro_edge.js
++200904b171a75368812d9b194bd2a8688f0b71536a5b9247b7058ec36ad36f10  ./tests/gpssim/repro_ends.js
++ca89855bc21b5df7401915c61422afe8d9b8381326c604a40daa144970aadd65  ./tests/gpssim/repro_flow.js
++cccab90a96d8bd26c96072c33ee36ef0407cbe23bb56dd05da52978d9ed5d0ce  ./tests/gpssim/repro_home.js
++9ec8a1dd9f3eec275e3ac3dca594dd666999f31f7fa09e7feb39e7605eaf5c34  ./tests/gpssim/repro_reach.js
++b86959eaa2c79f456cb3c78d3dc8eedd995d9b8f47a1b4d0b8435fb5f2e1ab11  ./tests/gpssim/repro_rezero.js
++1e024d8e6b32550913f4a29bc7ab390df1c1dedb1331ae30dbd3b1efc44b07cf  ./tests/gpssim/repro_startbox.js
++d2330b794a78390b934f6b29a540ca64301fe2a66881731a949f2aa39511d7d4  ./tests/gpssim/run_all.sh
++b70ef6e5e002146add3713b3f3bbd67d49b64913988bab9467435bdfd5d30ff8  ./tests/gpssim/sim.js
++d27620f177126d5484d3dddafbd0687fe2fac85a3aa749ada01168510fd448da  ./tests/gpssim/sim_claim.js
+ 27236475b5bf3725f1a208eefbae9e90dd525bb90d44954e85490f8858ecf521  ./tests/hudlib.py
+ 1e34f1c810725fc6a14f0d90d495d65189a46eaf4331e412d6bb53d3d3941aa0  ./tests/lead_server.js
+ 8524a3a69174e6f4693dc3d5f764d43da750789d5a7cb0517b64d5c41bb91868  ./tests/lens_harness/README.md
+@@ -88,6 +108,7 @@ a26c74a486b03291627a8610d5dcde8fab5b42fc5c09ad263cdef501ce17d662  ./tests/lens_h
+ 0d5d7968938a023dc787b9c6e183f1f224948c652f5e965d416d672a157533be  ./tests/lens_harness/e2e/sunol_camera.png
+ 295993fa267cdc1fe8938e15ae939621e5f10dcabe7912532b4d2f677d5632f2  ./tests/lens_harness/e2e_glance.js
+ f68a664c3367d340a5e6ef99b1eb398e7cf8c5acf3a750c8a72ceb45174d3629  ./tests/lens_harness/fakedom.js
++45966bd6940465b2d759c85991f01c9054bdfe47cc3859008ff0b677e8988a3d  ./tests/lens_harness/hlib074.js
+ c5ed7a3e41d52bd2b775ef272551933be2d799fabfb3f02abf5e8bfbdca8f511  ./tests/lens_harness/live/maui_incoming.png
+ ac134dac91c145c4432f45b4de993113ca5cbf49e821a4e57f7abab21967c240  ./tests/lens_harness/live/maui_live.png
+ 231a72da13b0e62fa37b93d6f70fae0d45f3e256ec11c7819bf818ad9b164a8e  ./tests/lens_harness/live/maui_nolink.png
+@@ -116,6 +137,7 @@ ece7f919cc3ac980b4a95dfb7443c4bc9e2bae753f427ae778a985f312d3491f  ./tests/lens_h
+ a7ce288ef51c9f797d8032dfa8cf29f9c4f7ae2081bf703a920968c436d33ba7  ./tests/lens_harness/pings/sunol_right_new.png
+ 74a39af0ee5050e962ca1d186ee225ae74e89145be5576b9368bae9a4762e28f  ./tests/lens_harness/pings/sunol_right_open.png
+ d6fa66bdb4abf18137bd923541f809af950e17ee9a698bb4019d5cba50d598c7  ./tests/lens_harness/recorder.js
++3d36e3fa1e7c4d99fc03b1a6cde341c9e512b4be67026c17213ce4cbce8c69da  ./tests/lens_harness/stubcanvas.js
+ a366235c914764c715b7e3abc4c6fb37e2e44c7f42085755bc3b9af3fc011b07  ./tests/lens_harness/v06rules.js
+ 720afba0f329d3b4c0815ae51331ce2e308d277e07b1678a6a5d3a2acda8bcbc  ./tests/measure_paints.py
+ 63c836a1511716f3f3459b709b09d723160bd29d47619415357a912585ee1016  ./tests/pairs.py
+@@ -149,12 +171,14 @@ f09ed548666780a141cb1b79d5fede94d8ccabdd933be49456c572652a2db990  ./tests/reprol
+ 174edd493f5bd69fedc750bfd2bba098de976f3f327e461be25a2e23e2591d62  ./tests/review-v03/repro_14_shot_said_again.py
+ 129da0e3ff71ec95ee2747f74fb462035963de3c48c5ec321968f881aa10c384  ./tests/run_with_v03_lens.sh
+ 15f69ecc701e06a42495ca4aaf11fa14e7b05a5bef431656cdf217d70a55599d  ./tests/shots.py
+-eb6e38b29a1fa9dfa5e86d41d7bcb66950c3d0b12f59667a97df41faa72038af  ./tests/test_callouts.js
+-cbf84f1f697a24cf405e36e796ffed1e72a563295a9243d3d150a6881f35cfbe  ./tests/test_callouts_server.js
++9d090386b3f27d1191b331b65d04caad45a2dc699c8b8ece57b84dc822cc84fc  ./tests/stress_server.js
++902fbdfc32dc2f9ab7247f574ca8f1214fe27188f36fdddcb0ab92ca73d46caf  ./tests/test_callouts.js
++4fc56cb47729eda8dfdf16514117f3995540fa6f5c93b7028d5bc6b17f061321  ./tests/test_callouts_server.js
+ 7df28fd36f3fe0c83692d60a57d028487dcf65a6761d47cf9a417d94ecaaa331  ./tests/test_callouts_server.py
+ 97176c6bfe958b80ce4703f1499c0bfdc27b7a166427f27687b63726a6c9f4f0  ./tests/test_camera_page.py
+ f6c0e2e54151c8d934f95532f8550bc00e9b2509cb8989e5eca06ec3d606ff4a  ./tests/test_check2.js
+ d5aff5e50f521af9e87ff4bc5a4666d41ec20bce352fd22bf9c45e337b4a8c93  ./tests/test_check_page.py
++6c0017a22ec82ffd9f5fc119f10aecf45d4ca8f2e30ea11f29a568c7f7f2563c  ./tests/test_client_v074.js
+ f110d93c8bf4b9cbd7d7c9c321e2023ec7ab5708289814b87fcce81c232212ca  ./tests/test_ears.js
+ 4dd3c9e261821b7e5e349119059eadc220ffb6795530119032b404f95060ae97  ./tests/test_ears_alt.js
+ f876c58ccf213d70320733edc2be5d4d444a08efead6897594cb0971ee40fb46  ./tests/test_ears_gunfire.js
+@@ -164,14 +188,19 @@ f8bad1cc683652b3748f391cc79f61620691493adce71f136abc8d104686c05a  ./tests/test_e
+ 846d82d68357d994795451df7a60ad896ce1c9b8194f636fd9429629edf7ffa6  ./tests/test_field_solo.js
+ c9340ee3375291e69771c3dcef4b50c27475d3ef0a5fcdecb02ecd7191ed84e7  ./tests/test_fields.js
+ d041c43727ad2c81c8b042cf377699486840dccea7a57ed7d53b4e0b836af48e  ./tests/test_flow.js
++05995b70927bbac750027677449923d81c01e409010d8e56603e50274244a9f8  ./tests/test_flow_v074.js
+ 8cce17517cee4d6226e0bc681015a67a4205dc7834963c64418d64127b8ccf0f  ./tests/test_glance.js
+-07ae7a4d19227bc0dc04af5d55cd41afba74c556215bc35f8cb3ce2fdfcf2ca1  ./tests/test_gpsmagnet.js
++829abe1afb6d751cd74a1198eaffaeea875a88388ade2f17c436d9cad5f38c11  ./tests/test_gps_v074.js
++dae5835f1881582a509fc70f419b4d10a0dd61a7801ad6d85f7665b5af0edd3b  ./tests/test_gpsmagnet.js
+ dac88361d5c687c78831ddb975f7fd05b358d620ae698af8ef1360cc7eec88a6  ./tests/test_guide.js
+ 0b7c9cf1f7be209872ca99394db22e563aa0e98bfc597bbdada4d925692792e7  ./tests/test_lens_rules.py
+ 61aeff9869878b1e9e6afe5d6834f3bcce30ffd6efe09d1a83391cf23e7da337  ./tests/test_lens_v06.js
++542374b96446cced6394a9561ea1de6ddcf4ea4013b87b697f51670d100831e4  ./tests/test_merge_v074.js
+ 02342f0e46bc6d861ed93383faef571ec43f60ebc9edbc49205c20f30455bcf9  ./tests/test_pings.js
+ 69dfbc9de7bf8af673f0f17ece56bc25b51691ae38cf6ddc36169c4f7efc4898  ./tests/test_regression.py
++09684008b3d049c09865f159b1a5ba575386b73b1f83896441098486014c13c1  ./tests/test_server_v074.js
+ 59547de8b8d2c880751ae8cc82966889b2ba3d9e0f5308da5fdaa7016089316d  ./tests/test_voice.js
++a7645b05310db336e38c8b0147f1970d1445836e13c600a8ce3bcf7774ae0a73  ./tests/test_voice_v074.js
+ 71cc4f9d7330cf65551967dfd7bd2b0ee0d4fa15623107d06f253e4a97189366  ./tests/test_walk_page.py
+ 729a8ed6737ff64e530d09152a6cc0445755b4d51b91b14dadf273b5efdb76e9  ./tests/test_walkmap.js
+ d2771ca4699f44fc5c94eca2f85f1ca1c3e8c0e4fca39580c4d0c4588e409d7a  ./tests/voice_queue_cases.js
+diff --git a/package.json b/package.json
+index 050ade3..14cd397 100644
+--- a/package.json
++++ b/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "speedball-hud",
+-  "version": "0.7.3",
++  "version": "0.7.4",
+   "private": true,
+   "description": "Heading-up speedball minimap for Meta Ray-Ban Display glasses, with a sideline spotter page and a tiny team server.",
+   "main": "server.js",
+diff --git a/public/hud.html b/public/hud.html
+index 702bb6e..dcf6786 100644
+--- a/public/hud.html
++++ b/public/hud.html
+@@ -988,6 +988,7 @@ body{display:grid;place-items:center}
+     var ev = [{ t: 'me', spot: 'BASE', x: BASE.x, y: BASE.y }];
+     track = null; undoStack = []; countKeptAt = 0; mem.leftUntil = 0;
+     lastCall.text = ''; lastCall.at = 0; lastCall.show = '';    // v0.7.4: last point's HEARD goes with it
++    FSO.length = 0;
+     pointCmdAt = t; pointLatched = false;                       // v0.7.4: the point is on 8 s from now, or at his first callout (see pointOn)
+     camClear();                                                 // camera pings (v0.6): a new point clears them
+     flowReset();                                                // flow (v0.7-flow): guesses start again from the break
+@@ -1054,6 +1055,7 @@ body{display:grid;place-items:center}
+       else if (applyCall(res.events, t)) {
+         said = res.say; shown = res.show; color = eventColor(res.events[0]); ok = true;
+         lastCall.text = callText(text, res.events); lastCall.at = Date.now(); lastCall.team = color === C.teamText; lastCall.show = lensText(shown, 40);
++        flowSpotless(res.events, t);                              // v0.7.4: "one out" with no spot lowers the guesses for this point
+       }
+     } else if (kind === 'question') {
+       if (res.question === 'repeat') {
+@@ -2748,17 +2750,29 @@ body{display:grid;place-items:center}
+     if (!at) at = BEH.at[s.bi + (enemy ? 'e' : 'u')] = spotBy(b, enemy ? -1 : 1, MARK_ROOM, MARK_GAP, 3);
+     return at;
+   }
++  // v0.7.4: spotless outs ("one out", "he's out") of this point. No mark records them, so the guesses are told here.
++  var FSO = [];
++  function flowSpotless(evs, t) {
++    for (var i = 0; i < evs.length; i++) if (evs[i] && evs[i].t === 'out' && !evs[i].spot && (evs[i].team === 'them' || evs[i].team === 'us')) FSO.push({ team: evs[i].team, at: t });
++    if (FSO.length > 20) FSO.splice(0, FSO.length - 20);
++  }
++  function flowOuts() {
++    var o = { us: 0, them: 0 }, i;
++    for (i = 0; i < FSO.length; i++) if (FSO[i].at >= FLW.t0 - 5000) o[FSO[i].team]++;
++    return o;
++  }
+   function flowPrep(st, t, me, mx, my, nAll, between) {
+     var i, q, a, at, from, x, y, team, sig, sec, key, zs = {}, z, cand, s, seen = [], fx, fy;
+     FLW.G.length = 0; FLW.L.length = 0;
+     flowStart(st, t, between);
+     if (!FLOWM || !FLOWD || !field || !FLOWD[field.id] || view === 'tac' || between || (!FLW.guesses && !FLW.lanes)) { FLW.res = FLW.guesses ? FLW.res : null; return; }
+     sig = flowPlayers(st); sec = flowSec(t) || 0;
++    var fo = flowOuts(); sig += '|o' + fo.us + ',' + fo.them;
+     key = Math.floor(sec * 4) + '|' + sig + '|' + layoutVer + '|' + FLW.profile + '|' + (me ? me.spot + Math.round(me.x) + ',' + Math.round(me.y) : '') + '|' + (FLW.lanes ? 1 : 0);
+     if (key !== FLW.key) {
+       FLW.key = key;
+       try {
+-        FLW.res = FLOWM.guess(FLOWD, F, { fieldId: field.id, sec: sec, profile: FLW.profile, n: 5, players: FPS, me: me, alive: st.alive, prev: FLW.res, now: t });
++        FLW.res = FLOWM.guess(FLOWD, F, { fieldId: field.id, sec: sec, profile: FLW.profile, n: 5, players: FPS, me: me, alive: st.alive, prev: FLW.res, now: t, outs: fo });
+         for (i = 0; i < FPS.length; i++) if (FPS[i].team === 'them' && !FPS[i].out && t - (FPS[i].seenAt || 0) < GHOST_MS) seen.push(FPS[i]);
+         FLW.lanesF = FLW.lanes ? FLOWM.lanes(FLOWD, F, { fieldId: field.id, me: me, sightings: seen, guesses: FLW.res.them, max: 2 }) : [];
+       } catch (e) { modFail('flow', e); FLW.res = null; FLW.lanesF = []; }
+diff --git a/tests/test_merge_v074.js b/tests/test_merge_v074.js
+new file mode 100644
+index 0000000..c4f9176
+--- /dev/null
++++ b/tests/test_merge_v074.js
+@@ -0,0 +1,31 @@
++// v0.7.4 merge check: a spotless out ("one out", "he's out") said this point removes one enemy guess on the lens,
++// and the count goes away with the next "new point". Fake page, no canvas, no network.
++'use strict';
++const { livePage } = require('./lens_harness/hlib074.js');
++let total = 0, fails = 0;
++function check(name, ok, info) { total++; if (!ok) fails++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); }
++async function hb(p, ms, every = 1000, step = 100) { for (let t = 0; t < ms; t += every) { p.beat(); await p.advance(every, step); } }
++async function sayQuiet(p, text) {
++  for (let k = 0; k < 4; k++) {
++    for (let i = 0; i < 200 && !p.H.quiet(); i++) { p.beat(); await p.advance(100, 100); }
++    const r = p.H.hear(text); if (!(r && (r.held || r.echo))) return r;
++    p.beat(); await p.advance(1000, 100);
++  }
++}
++const enemies = (d) => (d.guesses || []).filter((g) => /them|enemy|red/i.test(JSON.stringify(g))).length;
++(async () => {
++  for (const fid of ['maui', 'sunol']) {
++    const p = await livePage(fid);
++    const BASE = p.spot('BASE');
++    p.send({ players: [], me: { x: BASE.x, y: BASE.y, spot: 'BASE' }, point: null }); await hb(p, 2000);
++    await sayQuiet(p, 'jarvis new point'); await hb(p, 12000);
++    const d0 = p.H.paintAt({ state: undefined, spotter: false }), e0 = enemies(d0), a0 = (d0.guesses || []).length;
++    await sayQuiet(p, 'one out'); await hb(p, 2000);
++    const d1 = p.H.paintAt({ state: undefined, spotter: false }), e1 = enemies(d1), a1 = (d1.guesses || []).length;
++    check(fid + ': "one out" with no spot removes one guess this point', (e0 > 0 ? e1 === e0 - 1 : a1 === a0 - 1), { e0, e1, a0, a1 });
++    await sayQuiet(p, 'jarvis new point'); await hb(p, 12000);
++    const d2 = p.H.paintAt({ state: undefined, spotter: false }), a2 = (d2.guesses || []).length;
++    check(fid + ': the next "new point" forgets it (guesses back)', a2 === a0, { a0, a2 });
++  }
++  console.log('TOTAL ' + (total - fails) + ' / ' + total); process.exit(fails ? 1 : 0);
++})().catch((e) => { console.error(e); process.exit(1); });
+-- 
+2.43.0
+

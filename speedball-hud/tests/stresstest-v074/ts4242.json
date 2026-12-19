@@ -1,0 +1,9236 @@
+[
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "temple um fifty temple 50",
+  "expect": [
+   "E@their TEMPLE 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on dorito 50",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "big brick",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on snake 2",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on snake dude 3",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "guy in snake like five",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "dorito dude 7",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "dude one at can 50 dorito",
+  "expect": [
+   "E@their CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "two on can 50 dorito",
+  "expect": [
+   "E@their CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "yo dorito fifty dorito like fifty",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "their okay snake 5",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he moved to dorito two",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one in their dorito six yo",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he moved to snake yo four",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "like one on their snake 3",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "maya 1",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "i see one at maya dude one",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one in dude dorito fifty",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he's behind dorito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "uh dorito 4 is hot",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on dorito 1",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "two on maya two",
+  "expect": [
+   "E@their MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "big brick",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "two like on big brick",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "i see one at snake five",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on can 50 snake",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "yo he moved to snake five",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "two on snake 1",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "like guy in maya two",
+  "expect": [
+   "E@their MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "guy in snake fifty",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "their can 50",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "dude eyes on snake fifty",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he moved to can fifty dorito",
+  "expect": [
+   "E@their CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "can fifty is hot okay",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "snake 2",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he moved to big brick bro",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "uh guy behind can bro fifty snake",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on snake 1",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "big brick",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "dude can 50 snake",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "yo their okay dorito 4",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "two on like dorito 50",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "okay eyes on dorito 1",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "paint from dorito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one in their snake three",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "snake 3 snake three",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "um he's in dorito 50",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "can fifty can bro fifty",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "bro okay eyes on dorito 50",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he moved to dude snake 1",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "i see one behind center",
+  "expect": [
+   "E@their CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "i dude see one in dorito five",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "bro their can fifty dorito",
+  "expect": [
+   "E@their CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one at maya like one",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "temple 50 is hot",
+  "expect": [
+   "E@their TEMPLE 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one yo behind their dorito 2",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one in dorito 6",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "dorito 7",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "bro one at can 50",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "two on snake 50",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "guy in dorito three",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "i see okay one on snake two",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "their temple",
+  "expect": [
+   "E@their TEMPLE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one like on their temple",
+  "expect": [
+   "E@their TEMPLE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "two on maya 1",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one behind home",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "i see um one in can",
+  "expect": [
+   "E@their CAN"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "maya 1",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "can fifty snake can 50 snake",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he's on snake 50",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on dorito 6 um",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on can 50",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "bro two on can 50 dorito",
+  "expect": [
+   "E@their CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "he's in maya one uh",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "um dude one in snake 4",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one at their dorito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one on dorito 3",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "eyes on snake fifty",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one on their big brick okay",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_light",
+  "text": "one on home",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "the kan fifty snakes",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "dude dorita pop tree the dorito free",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "like guy at torito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "bro maya uh 2 is hot",
+  "expect": [
+   "E@their MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "bro guy behind like kan fifteen snack",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes on my a 2",
+  "expect": [
+   "E@their MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "okay one uh at the dorita fire",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he's the in snack 1",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "they're dorito wan the okay",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "one at there sneak to",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes on snake fife",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he moved bang yo to temple fifteen",
+  "expect": [
+   "E@their TEMPLE 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "the like dorito fife",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "dude paint from snakes won a",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he moved to dorito four pop",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "uh he's in big break",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes on dorito four",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "guy in dorita one",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "paint from bro cam fifteen",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "snake three is hot",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "uh doritos five is hot",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "i see one behind snake five",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "dude i see one on dorito fifteen",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "guy at snakes 4",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "um two on the snake fore um",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "sneak yo fifteen",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "bro guy behind snake 5",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "yo one in they're can fifty",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "um like big brick is hot",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "dorito fire is hot",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "um two on cam fifty torito pow",
+  "expect": [
+   "E@their CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he moved to cam fifty the snake",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "paint from dorito fore",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "one at the burrito 50",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "burrito one",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes um on sneak two",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "two on torito 7",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he moved to temple okay fifty",
+  "expect": [
+   "E@their TEMPLE 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "i see uh one at snakes one",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "one on the snakes okay 50",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes on the snake one",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he's in sneak to",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "dorito one dorita one",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "yo bro dorito fifteen the bang dorito fifty",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "burrito two is hot",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "kan fifty",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "pow um guy in torito fitty",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "snake fife is hot um",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "they're bro can fitty",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "like guy at snake pop 3",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "my a wan is hot",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "i see one in like dorita too",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "bro paint the from torito 7",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "um their doritos five okay",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "like he's behind big break",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "one in their big break",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "uh okay snack fifteen is hot",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he's um on burrito 1",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "paint from sneak five",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes a on sneak fire yo",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "okay two on cam a 50 sneak",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes on doritos fitty",
+  "expect": [
+   "E@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "paint from home",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "kan 50 the snake",
+  "expect": [
+   "E@their CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "uh dorita fire",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "maya two is hot",
+  "expect": [
+   "E@their MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "the dorito six",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "yo one in they're temple",
+  "expect": [
+   "E@their TEMPLE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "snake fore is hot",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "pow guy in snack fifteen",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "eyes on burrito three",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "he moved bang yo to temple fifteen",
+  "expect": [
+   "E@their TEMPLE 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "guy in home",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "my a won is okay uh hot",
+  "expect": [
+   "E@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "can fifty",
+  "expect": [
+   "E@their CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "two on centre pow",
+  "expect": [
+   "E@their CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "um he's on uh temple",
+  "expect": [
+   "E@their TEMPLE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "one at big pop brick",
+  "expect": [
+   "E@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "i pow see one behind can",
+  "expect": [
+   "E@their CAN"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "enemy_heavy",
+  "text": "like yo home pow",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "teammate in center",
+  "expect": [
+   "M@CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "dude we um lost dorito 4",
+  "expect": [
+   "XU@D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "um our snake won is out uh",
+  "expect": [
+   "XU@S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "one okay of ours behind dorito five",
+  "expect": [
+   "M@D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "our dorito won is out",
+  "expect": [
+   "XU@D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "um i'm behind dorito bro seven",
+  "expect": [
+   "ME@D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "our snake free is out",
+  "expect": [
+   "XU@S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i'm at dorito bro for",
+  "expect": [
+   "ME@D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "bro my buddy is behind snake three",
+  "expect": [
+   "M@S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "like i'm behind snake fifty",
+  "expect": [
+   "ME@S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "moving to can fifty dorito",
+  "expect": [
+   "ME@CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "one of ours on dorito 6",
+  "expect": [
+   "M@D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "one of ours at dorito sicks",
+  "expect": [
+   "M@D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i made it to big yo brick",
+  "expect": [
+   "ME@BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "yo okay i'm at maya one",
+  "expect": [
+   "ME@MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "uh we lost snake too",
+  "expect": [
+   "XU@S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "we lost snake for",
+  "expect": [
+   "XU@S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "yo i'm behind dorito six",
+  "expect": [
+   "ME@D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i'm at can fitty snake dude",
+  "expect": [
+   "ME@CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "my buddy is at like dorito 1",
+  "expect": [
+   "M@D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "yo i made it to snack three",
+  "expect": [
+   "ME@S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "bro i mean behind torito sicks",
+  "expect": [
+   "ME@D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i made it to sneak two",
+  "expect": [
+   "ME@S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "okay um uh behind burrito three",
+  "expect": [
+   "ME@D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "moving dude to the snake five",
+  "expect": [
+   "ME@S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i am at middle",
+  "expect": [
+   "ME@CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "um we lost can um bang",
+  "expect": [
+   "XU@CAN"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i am at the snakes five",
+  "expect": [
+   "ME@S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "teammate yo in dorita fire",
+  "expect": [
+   "M@D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "okay moving to big brick",
+  "expect": [
+   "ME@BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i'm at my a to",
+  "expect": [
+   "ME@MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "um we lost can fitty",
+  "expect": [
+   "XU@CAN 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "one of ours in a uh cam fifty dorita",
+  "expect": [
+   "M@CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "bro my buddy is on can like fifty the snake",
+  "expect": [
+   "M@CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i am at uh home",
+  "expect": [
+   "ME@HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "pop im behind doritos fore",
+  "expect": [
+   "ME@D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "i mean pow at the dorito fifty",
+  "expect": [
+   "ME@D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "like one of ours behind middle",
+  "expect": [
+   "M@CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "yo moving to can fifty the snake",
+  "expect": [
+   "ME@CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "one of ours in center",
+  "expect": [
+   "M@CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "moving to can",
+  "expect": [
+   "ME@CAN"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "um moving to the dorito fifteen",
+  "expect": [
+   "ME@D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "teammate dude in the snake 2",
+  "expect": [
+   "M@S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "bro and behind snack like three",
+  "expect": [
+   "ME@S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "dude bang one of ours at can 50 the snake",
+  "expect": [
+   "M@CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "bro and behind the center",
+  "expect": [
+   "ME@CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "my buddy is behind the snake four",
+  "expect": [
+   "M@S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "and behind snack two",
+  "expect": [
+   "ME@S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "or the snake one bro is out",
+  "expect": [
+   "XU@S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "our_side",
+  "text": "one of ours in can fifty snake yo",
+  "expect": [
+   "M@CAN 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "okay okay temple fifty is out",
+  "expect": [
+   "XO@their TEMPLE 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "one down yo at big brick",
+  "expect": [
+   "XO@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "dorito two out",
+  "expect": [
+   "XO@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "big bro brick out",
+  "expect": [
+   "XO@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "like snake fifty is out dude",
+  "expect": [
+   "XO@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "maya like two down",
+  "expect": [
+   "XO@their MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "big brick out",
+  "expect": [
+   "XO@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "snake one down",
+  "expect": [
+   "XO@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "temple fifty down",
+  "expect": [
+   "XO@their TEMPLE 50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "dorito four out",
+  "expect": [
+   "XO@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "uh snake five out",
+  "expect": [
+   "XO@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "snake 50 down",
+  "expect": [
+   "XO@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "maya too out",
+  "expect": [
+   "XO@their MAYA 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "dorito 1 is dead dude",
+  "expect": [
+   "XO@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "dorito one is bro out",
+  "expect": [
+   "XO@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "yo snake fifty down",
+  "expect": [
+   "XO@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "snake fifty yo is dead",
+  "expect": [
+   "XO@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "got him like on snake five",
+  "expect": [
+   "XO@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "got him on big brick",
+  "expect": [
+   "XO@their BIG BRICK"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "bro dorito 50 out",
+  "expect": [
+   "XO@their D50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "okay maya wan down",
+  "expect": [
+   "XO@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "snake 5 is dead",
+  "expect": [
+   "XO@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "home is uh dead",
+  "expect": [
+   "XO@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "one down like on maya one",
+  "expect": [
+   "XO@their MAYA 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "snake one is out",
+  "expect": [
+   "XO@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "one down in dorito tree",
+  "expect": [
+   "XO@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "can fitty dorito down",
+  "expect": [
+   "XO@their CAN 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "dorito four is dead",
+  "expect": [
+   "XO@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "home down",
+  "expect": [
+   "XO@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "dorito four is dead",
+  "expect": [
+   "XO@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "one down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "got one",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "got him",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "he's out",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "he is out",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "one more down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "that is one",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "g1",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "gee too",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "got him got him",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "another one down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "he is down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "he's down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "eliminated one",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "out_them",
+  "text": "got em",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "he's not in dorito 7",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D7"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "nothing in snake 4",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "never mind dorito 2",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D2"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "he's not at dorito 2",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D2"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "clear temple 50",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "maya two is clear",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "MAYA 2"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "they left can fifty snake",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "CAN 50 S"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "is anyone at maya 1",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "MAYA 1"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "nothing at dorito 3",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D3"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "nah not can 50",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "CAN 50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "no big brick",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "BIG BRICK"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "snake four is empty now",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "nobody behind snake 50",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "no can fifty dorito",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "CAN 50 D"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "no dorito 4",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D4"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "snake 4 is empty now",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "is anyone behind snake 3",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S3"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "is anyone in can fitty bro",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "CAN 50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "no dorito won",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D1"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "no one at maya one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "MAYA 1"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "like clear dorito 50",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "uh dude no one in dorito sex",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D6"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "dorito one's like clear",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D1"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "okay snake 5's clear",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S5"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "no one behind temple um fifty",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "uh snake 3 is clear okay",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S3"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "snake fifty's clear yo",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "nobody in dorito yo three",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D3"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "they left yo snake four",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "dude snake five's clear",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S5"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "nah not can fitty",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "CAN 50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "no one in temple fifty",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 50"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "he's not on maya 1",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "MAYA 1"
+ },
+ {
+  "field": "maui",
+  "cat": "negation",
+  "text": "nobody at dorito fifteen okay",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D50"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "nice shot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "let's go",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm out of paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "reload",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "where are they",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "two minutes",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "good game",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "you good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm okay",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "my hopper is jammed",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i need air",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "who's got paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "pod please",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "one more game",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm up",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm on",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm at",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm in",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "is it hot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "water break",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "nice one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "good job",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "ref check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "paint check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "that was close",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "he's good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "he is out of paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "he's out of air",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "go go go",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "push push",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "cover me",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "watch my back",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm moving",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "time",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "how many left",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "ready",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "ready ready",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "gun up",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "barrel sock",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "masks on",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "ten seconds",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "my gun is out of air",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "two is out of paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i got you",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i got it",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "we got this",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm hurt",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "ow that hurt",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "shoot shoot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "keep shooting",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "stay there",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "hold",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "hold hold",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "nice move",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "bounce",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "it bounced",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "that broke",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "wipe check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm wiping",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "ref paint check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "he wiped",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "come on ref",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "one more",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "last point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "next game",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "switch hoppers",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "mine is out",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "two more minutes",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "one minute",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "three two one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "go",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "who's in the snake",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "what's in the snake",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "is snake two open",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "are you in snake two",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "stay in your bunker",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "keep shooting um",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "okay last point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i got it",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "wipe check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "push push um",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "what's in the bro snake",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "bro i'm moving",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "bro let's uh bang go",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "uh nice shot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "how many left",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "that broke",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "mine is out",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "where are they",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "come on ref",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "where are they",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "that broke",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "a he's good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i got bro it",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "i'm moving",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "chatter",
+  "text": "is snake two pop open",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "our side dorito 2",
+  "expect": [
+   "IGNORE",
+   "E@D2",
+   "M@D2",
+   "ME@D2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "our side snake five",
+  "expect": [
+   "IGNORE",
+   "E@S5",
+   "M@S5",
+   "ME@S5"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "one in our snake 4",
+  "expect": [
+   "IGNORE",
+   "E@S4",
+   "M@S4",
+   "ME@S4"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "our temple fifty our temple fifty",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 50",
+   "M@TEMPLE 50",
+   "ME@TEMPLE 50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "are snake 1",
+  "expect": [
+   "IGNORE",
+   "E@S1",
+   "M@S1",
+   "ME@S1"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "my snake 1",
+  "expect": [
+   "IGNORE",
+   "E@S1",
+   "M@S1",
+   "ME@S1"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "our dorito 4",
+  "expect": [
+   "IGNORE",
+   "E@D4",
+   "M@D4",
+   "ME@D4"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "one in our can fifty snake",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50 S",
+   "M@CAN 50 S",
+   "ME@CAN 50 S"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "dorito 4 our side",
+  "expect": [
+   "IGNORE",
+   "E@D4",
+   "M@D4",
+   "ME@D4"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "dorito two our side",
+  "expect": [
+   "IGNORE",
+   "E@D2",
+   "M@D2",
+   "ME@D2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "are dorito fifty",
+  "expect": [
+   "IGNORE",
+   "E@D50",
+   "M@D50",
+   "ME@D50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "can fifty our side",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50",
+   "M@CAN 50",
+   "ME@CAN 50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "hour dorito 5",
+  "expect": [
+   "IGNORE",
+   "E@D5",
+   "M@D5",
+   "ME@D5"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "on our side snake 1",
+  "expect": [
+   "IGNORE",
+   "E@S1",
+   "M@S1",
+   "ME@S1"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "on our side can 50 dorito",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50 D",
+   "M@CAN 50 D",
+   "ME@CAN 50 D"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "our side snake fife",
+  "expect": [
+   "IGNORE",
+   "E@S5",
+   "M@S5",
+   "ME@S5"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "dorito 50 our side",
+  "expect": [
+   "IGNORE",
+   "E@D50",
+   "M@D50",
+   "ME@D50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "hour can fitty snake",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50 S",
+   "M@CAN 50 S",
+   "ME@CAN 50 S"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "hour can 50",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50",
+   "M@CAN 50",
+   "ME@CAN 50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "hour can fitty",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50",
+   "M@CAN 50",
+   "ME@CAN 50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "are can fifty",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50",
+   "M@CAN 50",
+   "ME@CAN 50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "my can fifteen snake",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50 S",
+   "M@CAN 50 S",
+   "ME@CAN 50 S"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "our can fifty dorito",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50 D",
+   "M@CAN 50 D",
+   "ME@CAN 50 D"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "one in our snake two",
+  "expect": [
+   "IGNORE",
+   "E@S2",
+   "M@S2",
+   "ME@S2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "are dorito heaven",
+  "expect": [
+   "IGNORE",
+   "E@D7",
+   "M@D7",
+   "ME@D7"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "are can fifty",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50",
+   "M@CAN 50",
+   "ME@CAN 50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "snake to our side",
+  "expect": [
+   "IGNORE",
+   "E@S2",
+   "M@S2",
+   "ME@S2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "can 50 our side",
+  "expect": [
+   "IGNORE",
+   "E@CAN 50",
+   "M@CAN 50",
+   "ME@CAN 50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "on our side big brick",
+  "expect": [
+   "IGNORE",
+   "E@BIG BRICK",
+   "M@BIG BRICK",
+   "ME@BIG BRICK"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "wrong_side",
+  "text": "our snake wan",
+  "expect": [
+   "IGNORE",
+   "E@S1",
+   "M@S1",
+   "ME@S1"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "snake",
+  "expect": [
+   "IGNORE",
+   "E@their S5",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S50~"
+  ],
+  "note": "S5"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "bro four",
+  "expect": [
+   "IGNORE",
+   "E@their D4"
+  ],
+  "note": "D4"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "one in pop two",
+  "expect": [
+   "IGNORE",
+   "E@their S2"
+  ],
+  "note": "S2"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "dude snake",
+  "expect": [
+   "IGNORE",
+   "E@their S5",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S50~"
+  ],
+  "note": "S5"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "four",
+  "expect": [
+   "IGNORE",
+   "E@their S4"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "one in bang too",
+  "expect": [
+   "IGNORE",
+   "E@their MAYA 2"
+  ],
+  "note": "MAYA 2"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "dorito",
+  "expect": [
+   "IGNORE",
+   "E@their D7",
+   "E@their D1~",
+   "E@their D2~",
+   "E@their D3~",
+   "E@their D4~",
+   "E@their D5~",
+   "E@their D6~",
+   "E@their D7~",
+   "E@their D50~"
+  ],
+  "note": "D7"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "fifty",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 50"
+  ],
+  "note": "TEMPLE 50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "one in pop fifty snake",
+  "expect": [
+   "IGNORE",
+   "E@their CAN 50 S"
+  ],
+  "note": "CAN 50 S"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "bro snake",
+  "expect": [
+   "IGNORE",
+   "E@their S50",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S50~"
+  ],
+  "note": "S50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "fifty snake",
+  "expect": [
+   "IGNORE",
+   "E@their CAN 50 S"
+  ],
+  "note": "CAN 50 S"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "one in the fifty",
+  "expect": [
+   "IGNORE",
+   "E@their D50"
+  ],
+  "note": "D50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "dorito",
+  "expect": [
+   "IGNORE",
+   "E@their D50",
+   "E@their D1~",
+   "E@their D2~",
+   "E@their D3~",
+   "E@their D4~",
+   "E@their D5~",
+   "E@their D6~",
+   "E@their D7~",
+   "E@their D50~"
+  ],
+  "note": "D50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "fitty",
+  "expect": [
+   "IGNORE",
+   "E@their D50"
+  ],
+  "note": "D50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "like one in bang 50 snake",
+  "expect": [
+   "IGNORE",
+   "E@their CAN 50 S"
+  ],
+  "note": "CAN 50 S"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "dorito",
+  "expect": [
+   "IGNORE",
+   "E@their D5",
+   "E@their D1~",
+   "E@their D2~",
+   "E@their D3~",
+   "E@their D4~",
+   "E@their D5~",
+   "E@their D6~",
+   "E@their D7~",
+   "E@their D50~"
+  ],
+  "note": "D5"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "dude like 50",
+  "expect": [
+   "IGNORE",
+   "E@their CAN 50"
+  ],
+  "note": "CAN 50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "um one dude in the two",
+  "expect": [
+   "IGNORE",
+   "E@their MAYA 2"
+  ],
+  "note": "MAYA 2"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "like dorito",
+  "expect": [
+   "IGNORE",
+   "E@their D3",
+   "E@their D1~",
+   "E@their D2~",
+   "E@their D3~",
+   "E@their D4~",
+   "E@their D5~",
+   "E@their D6~",
+   "E@their D7~",
+   "E@their D50~"
+  ],
+  "note": "D3"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "like fifty okay",
+  "expect": [
+   "IGNORE",
+   "E@their CAN 50"
+  ],
+  "note": "CAN 50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "uh one in pop four",
+  "expect": [
+   "IGNORE",
+   "E@their D4"
+  ],
+  "note": "D4"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "uh can fitty",
+  "expect": [
+   "IGNORE",
+   "E@their CAN 50 D"
+  ],
+  "note": "CAN 50 D"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "two",
+  "expect": [
+   "IGNORE",
+   "E@their MAYA 2"
+  ],
+  "note": "MAYA 2"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "one in uh two like",
+  "expect": [
+   "IGNORE",
+   "E@their S2"
+  ],
+  "note": "S2"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "maya",
+  "expect": [
+   "IGNORE",
+   "E@their MAYA 1"
+  ],
+  "note": "MAYA 1"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "dude 50",
+  "expect": [
+   "IGNORE",
+   "E@their D50"
+  ],
+  "note": "D50"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "one in pow seven",
+  "expect": [
+   "IGNORE",
+   "E@their D7"
+  ],
+  "note": "D7"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "dorito",
+  "expect": [
+   "IGNORE",
+   "E@their D7",
+   "E@their D1~",
+   "E@their D2~",
+   "E@their D3~",
+   "E@their D4~",
+   "E@their D5~",
+   "E@their D6~",
+   "E@their D7~",
+   "E@their D50~"
+  ],
+  "note": "D7"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "free",
+  "expect": [
+   "IGNORE",
+   "E@their S3"
+  ],
+  "note": "S3"
+ },
+ {
+  "field": "maui",
+  "cat": "truncated",
+  "text": "one in a dude fifteen",
+  "expect": [
+   "IGNORE",
+   "E@their D50"
+  ],
+  "note": "D50"
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis lanes off",
+  "expect": [
+   "CMD:lanesoff"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "travis lanes off",
+  "expect": [
+   "CMD:lanesoff",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "lanes off",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis guesses off",
+  "expect": [
+   "CMD:guessesoff"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "travis guesses off",
+  "expect": [
+   "CMD:guessesoff",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "guesses off",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis new point",
+  "expect": [
+   "CMD:newpoint"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jervis new point",
+  "expect": [
+   "CMD:newpoint",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis scratch that",
+  "expect": [
+   "CMD:undo"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "travis scratch that",
+  "expect": [
+   "CMD:undo",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "scratch that",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis switch sides",
+  "expect": [
+   "CMD:flip"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "travis switch sides",
+  "expect": [
+   "CMD:flip",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "switch sides",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis rec team",
+  "expect": [
+   "CMD:rec"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jervis rec team",
+  "expect": [
+   "CMD:rec",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "rec team",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis organized team",
+  "expect": [
+   "CMD:organized"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "travis organized team",
+  "expect": [
+   "CMD:organized",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "organized team",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "jarvis go quiet",
+  "expect": [
+   "CMD:quiet"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command",
+  "text": "travis go quiet",
+  "expect": [
+   "CMD:quiet",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "go quiet",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "nervous new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "harvest new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "starbucks new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "that was a wreck team",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "what a wreck",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "no lanes here",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "guesses off the top of my head",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "switch sides after this",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "new point coming",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "we start new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "reset reset",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "service stop",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "travis stop",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "travis reset",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "nice job travis",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "jar this undo",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "scratch my back",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "garbage undo",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "harvest switch sides",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "office switch sides",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "their new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "maui",
+  "cat": "command_nowake",
+  "text": "start over",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one behind their dorito 3",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint from uh snake four",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint from dorito 8",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "bro he moved to temple 3",
+  "expect": [
+   "E@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "he moved to snake fifty",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "eyes on snake four",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "snake seven snake seven",
+  "expect": [
+   "E@their S7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "yo i see one on temple 1",
+  "expect": [
+   "E@their TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "eyes on snake 4",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "like dorito 8 is hot",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "their snake 3",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "guy at dorito one",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "snake three is hot",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "bro two on snake 1",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "um guy at snake 6",
+  "expect": [
+   "E@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dorito okay six is hot",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "he moved to dorito 3",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "i see one behind dorito two",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint from dorito 7",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one on their dorito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "guy on temple 3",
+  "expect": [
+   "E@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "eyes on dorito 3",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "he moved to dorito 5",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint from snake one",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one in their snake 4",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "um bro paint from dorito 2",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "um guy behind dude snake fifty",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "uh he's behind snake two",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one behind dorito 5",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "eyes on dorito two",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "he's at temple 50 dorito",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "their snake three okay",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint from snake six",
+  "expect": [
+   "E@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one yo on their snake 5",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one behind their temple 50 bro dorito",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "like their snake 1",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dorito okay three is hot",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "snake seven",
+  "expect": [
+   "E@their S7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one behind their snake five",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one in temple 1",
+  "expect": [
+   "E@their TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "like snake five snake 5",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "two on snake 50",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "home yo",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": "one-word bare: miss allowed"
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "uh paint from snake one",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "eyes on snake six uh",
+  "expect": [
+   "E@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one in their temple yo one",
+  "expect": [
+   "E@their TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "temple two temple 2",
+  "expect": [
+   "E@their TEMPLE 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "temple two temple two",
+  "expect": [
+   "E@their TEMPLE 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dorito eight is hot",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "uh i see one at dorito one",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "their center",
+  "expect": [
+   "E@their CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint from dorito 1 okay",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "i see one behind snake like six",
+  "expect": [
+   "E@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "okay snake four",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "he's on home",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "eyes on home um",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "he moved to snake 2",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "um temple uh 3",
+  "expect": [
+   "E@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "temple 50 dorito temple 50 okay dorito",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "two on temple 50 snake",
+  "expect": [
+   "E@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "temple um 1",
+  "expect": [
+   "E@their TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dorito four dorito four",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "their dorito bro 2",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dude snake three is yo hot",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dorito five dorito five",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "guy in dorito three",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "he moved to temple two",
+  "expect": [
+   "E@their TEMPLE 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint bro from snake five",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dorito one dorito one",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "dorito three dorito three",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "temple 50 dorito",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one in their snake four",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "their temple 1 yo",
+  "expect": [
+   "E@their TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "yo one in their snake 4",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "guy at dorito eight",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "paint from home",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one behind dorito 5",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "guy on dorito 5",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "one at temple 3",
+  "expect": [
+   "E@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_light",
+  "text": "i see one at snake 5",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "okay guy on dorito a five",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "pop okay the snake 7",
+  "expect": [
+   "E@their S7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "pow eyes on snakes one",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he moved to snack sex",
+  "expect": [
+   "E@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he's on dorito 6 pop",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "snack six snack sicks",
+  "expect": [
+   "E@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "i see like one at dorita 1",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he's bang in dorito 6",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he dude moved to snakes one",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "i see one behind dorita tree uh",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he's at burrito heaven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "uh he moved to doritos six",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "temple 3",
+  "expect": [
+   "E@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "torito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "one a at sneak uh 6",
+  "expect": [
+   "E@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he's at snack uh to",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "the burrito for",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "snake free snake tree",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dorito six is hot a",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dude snake 5 is hot",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from temples uh fitty doritos",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "two on snack okay to",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "pop two on temples yo fifty sneak",
+  "expect": [
+   "E@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "i see one at temple three um",
+  "expect": [
+   "E@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "snake one sneak wan",
+  "expect": [
+   "E@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "one in dorito sex yo",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "yo two on dorito 5 the",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dude he's at snack fifteen",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "um i see one behind the snake fitty",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "pop tempo fifty sneak okay temple fifty snake",
+  "expect": [
+   "E@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "one bro behind they're temple fifteen dorito",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "one in their snake two",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dorito 3",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "bro he's behind temples a fifty the snake",
+  "expect": [
+   "E@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "guy behind tempo 50 the snake",
+  "expect": [
+   "E@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "one in the uh temple two like",
+  "expect": [
+   "E@their TEMPLE 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dorito won",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he moved to bro temples won",
+  "expect": [
+   "E@their TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dude i see one in dorito fife",
+  "expect": [
+   "E@their D5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "yo i see one behind snack three",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "guy at yo the dorito four the",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "sneak three bro",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "two on snack to",
+  "expect": [
+   "E@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "guy on doritos a eight",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "snakes heaven uh is hot",
+  "expect": [
+   "E@their S7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "their bang snake four",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "one in their the dorito six",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "burrito the eight dorito eight",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint uh from sneak fire",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "two on torito a 3",
+  "expect": [
+   "E@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he moved to tempo too",
+  "expect": [
+   "E@their TEMPLE 2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "snakes five sneak fife",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "torito six dorita six",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dorito wan uh",
+  "expect": [
+   "E@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from temple fifty the snake",
+  "expect": [
+   "E@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "dorita four is hot pop",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "uh he's behind burrito eight",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from snake pow like fire",
+  "expect": [
+   "E@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from doritos sex",
+  "expect": [
+   "E@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from a tempo fifty dorito",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "he moved to dorito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "bro guy on snake three",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "okay the the dorito for torito dude for",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from okay the dorito for",
+  "expect": [
+   "E@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "pop the snake fifteen",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "i see one behind temples fitty okay pop dorito",
+  "expect": [
+   "E@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "two on burrito pop ate",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from snake 50",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "snakes four is hot yo",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "two on snake 4",
+  "expect": [
+   "E@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "torito like seven torito seven",
+  "expect": [
+   "E@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "two on the dude snake free",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "paint from snakes three uh",
+  "expect": [
+   "E@their S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "pow snakes seven the snake seven",
+  "expect": [
+   "E@their S7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "bro bro i see one on torito two",
+  "expect": [
+   "E@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "they're hum",
+  "expect": [
+   "E@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "um two on snake seven",
+  "expect": [
+   "E@their S7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "okay sneak fitty snake pow 50",
+  "expect": [
+   "E@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "the dorito uh like eight dorito eight",
+  "expect": [
+   "E@their D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "enemy_heavy",
+  "text": "i pop see one at temple fifty snake",
+  "expect": [
+   "E@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "my buddy is at dorito two",
+  "expect": [
+   "M@D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "like i made bro it to snake sicks",
+  "expect": [
+   "ME@S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "bro teammate at temple three okay",
+  "expect": [
+   "M@TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "moving to temple wan",
+  "expect": [
+   "ME@TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "my buddy is behind dorito okay free",
+  "expect": [
+   "M@D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "bro teammate at dorito sex",
+  "expect": [
+   "M@D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "moving to temple fifteen snake",
+  "expect": [
+   "ME@TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "okay i'm at snake 1",
+  "expect": [
+   "ME@S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "dude teammate on temple won",
+  "expect": [
+   "M@TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "teammate in dorito eight",
+  "expect": [
+   "M@D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "teammate behind dorito two",
+  "expect": [
+   "M@D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "one of ours in snake 50",
+  "expect": [
+   "M@S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "one of yo ours behind snake won",
+  "expect": [
+   "M@S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "teammate yo in snake fore",
+  "expect": [
+   "M@S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "we lost temple fifty snake",
+  "expect": [
+   "XU@TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "um i'm behind temple one",
+  "expect": [
+   "ME@TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i made it to dorito 2 okay",
+  "expect": [
+   "ME@D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i'm at snake five",
+  "expect": [
+   "ME@S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "we lost dorito one",
+  "expect": [
+   "XU@D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i'm behind dorito okay three",
+  "expect": [
+   "ME@D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "teammate in snakes to",
+  "expect": [
+   "M@S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "moving to dorito uh seven",
+  "expect": [
+   "ME@D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "yo i uh made it to snake bang two",
+  "expect": [
+   "ME@S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "my buddy is on snakes six",
+  "expect": [
+   "M@S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "teammate in torito eight a",
+  "expect": [
+   "M@D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "we lost temple tree",
+  "expect": [
+   "XU@TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "teammate bang on home",
+  "expect": [
+   "M@HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "my buddy is at dorito two bang",
+  "expect": [
+   "M@D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "we lost sneak to",
+  "expect": [
+   "XU@S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "one of ours behind snakes won",
+  "expect": [
+   "M@S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "uh the are uh snack 3 is out",
+  "expect": [
+   "XU@S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "bro and behind doritos 3",
+  "expect": [
+   "ME@D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "teammate in snake fifty",
+  "expect": [
+   "M@S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "one of ours in the bang dorito 6 okay",
+  "expect": [
+   "M@D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "hour tempo 3 pop is out",
+  "expect": [
+   "XU@TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "uh i made it to tempo bro fifty dorito bang",
+  "expect": [
+   "ME@TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i made it bang to yo snake four",
+  "expect": [
+   "ME@S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i made it to snake 50",
+  "expect": [
+   "ME@S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "and at burrito the fore",
+  "expect": [
+   "ME@D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "um the my buddy is behind snake uh tree",
+  "expect": [
+   "M@S3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i am the behind dorita eight",
+  "expect": [
+   "ME@D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "dude moving pop yo to tempo one",
+  "expect": [
+   "ME@TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "yo moving to temple wan",
+  "expect": [
+   "ME@TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i'm in the dorito uh too",
+  "expect": [
+   "ME@D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "my buddy is in dorito eight dude",
+  "expect": [
+   "M@D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "im pow in dorito eight",
+  "expect": [
+   "ME@D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "hour temples 1 bro is out",
+  "expect": [
+   "XU@TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "um one of ours at snack one",
+  "expect": [
+   "M@S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "i mean at the dorito six",
+  "expect": [
+   "ME@D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "our_side",
+  "text": "dude my buddy is at the dorito eight",
+  "expect": [
+   "M@D8"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "temple three like is out",
+  "expect": [
+   "XO@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him at dorito six",
+  "expect": [
+   "XO@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him on temple fifty snake",
+  "expect": [
+   "XO@their TEMPLE 50 S"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "dorito 7 out",
+  "expect": [
+   "XO@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "dorito 4 is out dude",
+  "expect": [
+   "XO@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "um yo dorito 2 out",
+  "expect": [
+   "XO@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "uh snake four is dead",
+  "expect": [
+   "XO@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "okay one down like in snake 5",
+  "expect": [
+   "XO@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "like snake six is out",
+  "expect": [
+   "XO@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "snake six is out",
+  "expect": [
+   "XO@their S6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "dude got him on temple 1",
+  "expect": [
+   "XO@their TEMPLE 1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "like snake bro 50 is out",
+  "expect": [
+   "XO@their S50"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "yo snake won out",
+  "expect": [
+   "XO@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "like temple free is dead",
+  "expect": [
+   "XO@their TEMPLE 3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "yo got him on dorito 4",
+  "expect": [
+   "XO@their D4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "um dorito three is dead",
+  "expect": [
+   "XO@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "dorito 3 out",
+  "expect": [
+   "XO@their D3"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "okay got him on snake heaven yo",
+  "expect": [
+   "XO@their S7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "dorito um wan down",
+  "expect": [
+   "XO@their D1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "dorito seven is out uh",
+  "expect": [
+   "XO@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him on home",
+  "expect": [
+   "XO@their HOME"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "bro yo dorito 6 is dead",
+  "expect": [
+   "XO@their D6"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him in dorito seven",
+  "expect": [
+   "XO@their D7"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him on snake too",
+  "expect": [
+   "XO@their S2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "one um down in snake five",
+  "expect": [
+   "XO@their S5"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "snake won dude down",
+  "expect": [
+   "XO@their S1"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "dorito two is okay dead",
+  "expect": [
+   "XO@their D2"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "like center is dead dude",
+  "expect": [
+   "XO@their CENTER"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "like snake four down",
+  "expect": [
+   "XO@their S4"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him at temple fifteen dorito",
+  "expect": [
+   "XO@their TEMPLE 50 D"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "one down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got one",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "he's out",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "he is out",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "one more down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "that is one",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "g1",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "gee too",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got him got him",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "another one down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "he is down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "he's down",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "eliminated one",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "out_them",
+  "text": "got em",
+  "expect": [
+   "XO@-"
+  ],
+  "note": "no spot"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "they left temple 3",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 3"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "clear snake 7",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "clear dorito 6",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D6"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nah not snake seven",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nothing on dorito 5",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D5"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "temple two is empty now",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 2"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nothing behind temple two",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 2"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "snake 50's clear",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S50"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nah not dorito two",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D2"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "temple one's clear",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "dorito eight is empty now",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D8"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "dorito seven empty",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D7"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "never mind dorito eight",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D8"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "snake three is empty now",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S3"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "no one at snake 50",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S50"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "never mind dorito 8",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D8"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "clear snake 7",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "no one at temple 1",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "they left snake four",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "dude clear dorito one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D1"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "no temple 50 dorito",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 50 D"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "bro clear snake won",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S1"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nobody at snake fifteen",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S50"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "um never mind temple one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "snake fore is um clear",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nothing on temple one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nobody in dorito five",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D5"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "they left dorito 8",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D8"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "not dorito wan",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D1"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nobody like on temple to anymore",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 2"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "nobody on snake fire",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S5"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "no one at temple 2",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "TEMPLE 2"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "never mind dorito to um",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "D2"
+ },
+ {
+  "field": "sunol",
+  "cat": "negation",
+  "text": "yo snake wan empty",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "S1"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "nice shot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "let's go",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm out of paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "reload",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "where are they",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "two minutes",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "good game",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "you good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm okay",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "my hopper is jammed",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i need air",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "who's got paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "pod please",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "one more game",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm up",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm on",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm at",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm in",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "is it hot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "water break",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "nice one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "good job",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "ref check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "paint check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "that was close",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "he's good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "he is out of paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "he's out of air",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "go go go",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "push push",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "cover me",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "watch my back",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm moving",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "time",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "how many left",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "ready",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "ready ready",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "gun up",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "barrel sock",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "masks on",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "ten seconds",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "my gun is out of air",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "two is out of paint",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i got you",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i got it",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "we got this",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm hurt",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "ow that hurt",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "shoot shoot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "keep shooting",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "stay there",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "hold",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "hold hold",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "nice move",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "bounce",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "it bounced",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "that broke",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "wipe check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm wiping",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "ref paint check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "he wiped",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "come on ref",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "one more",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "last point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "next game",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "switch hoppers",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "mine is out",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "two more minutes",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "one minute",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "three two one",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "go",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "who's in the snake",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "what's in the snake",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "is snake two open",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "are you in snake two",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "stay in your bunker",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "switch hoppers like the",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "wipe check",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "yo he's good uh uh",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm on",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "keep the shooting",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i got you bang um",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "gun up",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "like i'm okay good",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "is it hot",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "it bang bounced dude",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm uh wiping",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "pop where are they",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "um good job",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "go okay",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "i'm okay hurt",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "time bro the",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "who's in the snake",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "masks on",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "a i'm um in",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "chatter",
+  "text": "pow reload",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": "noisy"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "on our side temple 2",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 2",
+   "M@TEMPLE 2",
+   "ME@TEMPLE 2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "are snake two",
+  "expect": [
+   "IGNORE",
+   "E@S2",
+   "M@S2",
+   "ME@S2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "hour temple two",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 2",
+   "M@TEMPLE 2",
+   "ME@TEMPLE 2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our dorito 1",
+  "expect": [
+   "IGNORE",
+   "E@D1",
+   "M@D1",
+   "ME@D1"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our snake three our snake 3",
+  "expect": [
+   "IGNORE",
+   "E@S3",
+   "M@S3",
+   "ME@S3"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "back on our dorito three",
+  "expect": [
+   "IGNORE",
+   "E@D3",
+   "M@D3",
+   "ME@D3"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "one in our dorito two",
+  "expect": [
+   "IGNORE",
+   "E@D2",
+   "M@D2",
+   "ME@D2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "dorito eight our side",
+  "expect": [
+   "IGNORE",
+   "E@D8",
+   "M@D8",
+   "ME@D8"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "one in our temple 50 snake",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 50 S",
+   "M@TEMPLE 50 S",
+   "ME@TEMPLE 50 S"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our dorito 5 our dorito five",
+  "expect": [
+   "IGNORE",
+   "E@D5",
+   "M@D5",
+   "ME@D5"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "my snake five",
+  "expect": [
+   "IGNORE",
+   "E@S5",
+   "M@S5",
+   "ME@S5"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our dorito 8",
+  "expect": [
+   "IGNORE",
+   "E@D8",
+   "M@D8",
+   "ME@D8"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "are temple one",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 1",
+   "M@TEMPLE 1",
+   "ME@TEMPLE 1"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "my snake 50",
+  "expect": [
+   "IGNORE",
+   "E@S50",
+   "M@S50",
+   "ME@S50"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "are temple 50 dorito",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 50 D",
+   "M@TEMPLE 50 D",
+   "ME@TEMPLE 50 D"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "one in our dorito seven",
+  "expect": [
+   "IGNORE",
+   "E@D7",
+   "M@D7",
+   "ME@D7"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "snake fire our side",
+  "expect": [
+   "IGNORE",
+   "E@S5",
+   "M@S5",
+   "ME@S5"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "are snake won",
+  "expect": [
+   "IGNORE",
+   "E@S1",
+   "M@S1",
+   "ME@S1"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our temple fitty snake our temple fifty snake",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 50 S",
+   "M@TEMPLE 50 S",
+   "ME@TEMPLE 50 S"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "on our side dorito two",
+  "expect": [
+   "IGNORE",
+   "E@D2",
+   "M@D2",
+   "ME@D2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our side snake three",
+  "expect": [
+   "IGNORE",
+   "E@S3",
+   "M@S3",
+   "ME@S3"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our dorito to our dorito 2",
+  "expect": [
+   "IGNORE",
+   "E@D2",
+   "M@D2",
+   "ME@D2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "on our side snake four",
+  "expect": [
+   "IGNORE",
+   "E@S4",
+   "M@S4",
+   "ME@S4"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our dorito six our dorito 6",
+  "expect": [
+   "IGNORE",
+   "E@D6",
+   "M@D6",
+   "ME@D6"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "my temple fifty snake",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 50 S",
+   "M@TEMPLE 50 S",
+   "ME@TEMPLE 50 S"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "on our side snake fore",
+  "expect": [
+   "IGNORE",
+   "E@S4",
+   "M@S4",
+   "ME@S4"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "my dorito 7",
+  "expect": [
+   "IGNORE",
+   "E@D7",
+   "M@D7",
+   "ME@D7"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our temple too our temple to",
+  "expect": [
+   "IGNORE",
+   "E@TEMPLE 2",
+   "M@TEMPLE 2",
+   "ME@TEMPLE 2"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "back on our dorito 8",
+  "expect": [
+   "IGNORE",
+   "E@D8",
+   "M@D8",
+   "ME@D8"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "wrong_side",
+  "text": "our side snake fife",
+  "expect": [
+   "IGNORE",
+   "E@S5",
+   "M@S5",
+   "ME@S5"
+  ],
+  "note": "any THEIR-side mark is wrong"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "temple",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 1"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "won",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 1"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "bro one in a fifteen snake",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 50 S"
+  ],
+  "note": "TEMPLE 50 S"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "dorito like",
+  "expect": [
+   "IGNORE",
+   "E@their D3",
+   "E@their D1~",
+   "E@their D2~",
+   "E@their D3~",
+   "E@their D4~",
+   "E@their D5~",
+   "E@their D6~",
+   "E@their D7~",
+   "E@their D8~"
+  ],
+  "note": "D3"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "bro 5",
+  "expect": [
+   "IGNORE",
+   "E@their S5"
+  ],
+  "note": "S5"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "uh one in the 8",
+  "expect": [
+   "IGNORE",
+   "E@their D8"
+  ],
+  "note": "D8"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "snake",
+  "expect": [
+   "IGNORE",
+   "E@their S3",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S6~",
+   "E@their S7~",
+   "E@their S50~"
+  ],
+  "note": "S3"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "okay fifty dorito",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 50 D"
+  ],
+  "note": "TEMPLE 50 D"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one in the six",
+  "expect": [
+   "IGNORE",
+   "E@their S6"
+  ],
+  "note": "S6"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "snake",
+  "expect": [
+   "IGNORE",
+   "E@their S7",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S6~",
+   "E@their S7~",
+   "E@their S50~"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "seven",
+  "expect": [
+   "IGNORE",
+   "E@their S7"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one in uh um wan",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 1"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "dorito",
+  "expect": [
+   "IGNORE",
+   "E@their D1",
+   "E@their D1~",
+   "E@their D2~",
+   "E@their D3~",
+   "E@their D4~",
+   "E@their D5~",
+   "E@their D6~",
+   "E@their D7~",
+   "E@their D8~"
+  ],
+  "note": "D1"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "to",
+  "expect": [
+   "IGNORE",
+   "E@their D2"
+  ],
+  "note": "D2"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one in the sicks",
+  "expect": [
+   "IGNORE",
+   "E@their S6"
+  ],
+  "note": "S6"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "temple",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 1"
+  ],
+  "note": "TEMPLE 1"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "50 snake like",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 50 S"
+  ],
+  "note": "TEMPLE 50 S"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one like in the two",
+  "expect": [
+   "IGNORE",
+   "E@their TEMPLE 2"
+  ],
+  "note": "TEMPLE 2"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "dude snake",
+  "expect": [
+   "IGNORE",
+   "E@their S7",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S6~",
+   "E@their S7~",
+   "E@their S50~"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "fifteen",
+  "expect": [
+   "IGNORE",
+   "E@their S50"
+  ],
+  "note": "S50"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one in bang fire",
+  "expect": [
+   "IGNORE",
+   "E@their D5"
+  ],
+  "note": "D5"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "snake uh",
+  "expect": [
+   "IGNORE",
+   "E@their S7",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S6~",
+   "E@their S7~",
+   "E@their S50~"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "two",
+  "expect": [
+   "IGNORE",
+   "E@their D2"
+  ],
+  "note": "D2"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one in a 2 okay",
+  "expect": [
+   "IGNORE",
+   "E@their S2"
+  ],
+  "note": "S2"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "snake",
+  "expect": [
+   "IGNORE",
+   "E@their S4",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S6~",
+   "E@their S7~",
+   "E@their S50~"
+  ],
+  "note": "S4"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "7",
+  "expect": [
+   "IGNORE",
+   "E@their S7"
+  ],
+  "note": "S7"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one in the fire",
+  "expect": [
+   "IGNORE",
+   "E@their S5"
+  ],
+  "note": "S5"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "dude snake",
+  "expect": [
+   "IGNORE",
+   "E@their S6",
+   "E@their S1~",
+   "E@their S2~",
+   "E@their S3~",
+   "E@their S4~",
+   "E@their S5~",
+   "E@their S6~",
+   "E@their S7~",
+   "E@their S50~"
+  ],
+  "note": "S6"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "bro four",
+  "expect": [
+   "IGNORE",
+   "E@their D4"
+  ],
+  "note": "D4"
+ },
+ {
+  "field": "sunol",
+  "cat": "truncated",
+  "text": "one in uh four",
+  "expect": [
+   "IGNORE",
+   "E@their D4"
+  ],
+  "note": "D4"
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis lanes off",
+  "expect": [
+   "CMD:lanesoff"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvus lanes off",
+  "expect": [
+   "CMD:lanesoff",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "lanes off",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis guesses off",
+  "expect": [
+   "CMD:guessesoff"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jervis guesses off",
+  "expect": [
+   "CMD:guessesoff",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "guesses off",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis new point",
+  "expect": [
+   "CMD:newpoint"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "travis new point",
+  "expect": [
+   "CMD:newpoint",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis scratch that",
+  "expect": [
+   "CMD:undo"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jervis scratch that",
+  "expect": [
+   "CMD:undo",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "scratch that",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis switch sides",
+  "expect": [
+   "CMD:flip"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jervis switch sides",
+  "expect": [
+   "CMD:flip",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "switch sides",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis rec team",
+  "expect": [
+   "CMD:rec"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "travis rec team",
+  "expect": [
+   "CMD:rec",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "rec team",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis organized team",
+  "expect": [
+   "CMD:organized"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "travis organized team",
+  "expect": [
+   "CMD:organized",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "organized team",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvis go quiet",
+  "expect": [
+   "CMD:quiet"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command",
+  "text": "jarvus go quiet",
+  "expect": [
+   "CMD:quiet",
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "go quiet",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "nervous new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "harvest new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "starbucks new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "that was a wreck team",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "what a wreck",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "no lanes here",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "guesses off the top of my head",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "switch sides after this",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "new point coming",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "we start new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "reset reset",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "service stop",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "travis stop",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "travis reset",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "nice job travis",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "jar this undo",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "scratch my back",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "garbage undo",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "harvest switch sides",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "office switch sides",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "their new point",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ },
+ {
+  "field": "sunol",
+  "cat": "command_nowake",
+  "text": "start over",
+  "expect": [
+   "IGNORE"
+  ],
+  "note": ""
+ }
+]

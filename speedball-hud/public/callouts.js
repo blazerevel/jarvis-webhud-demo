@@ -118,15 +118,19 @@
   }
 
   // The wake word, first thing in the utterance. Recognisers hear "Jarvis" in several ways; these few are accepted.
-  var WAKE = bag("jarvis jarvus jarvas jervis javis service travis java's javas");
+  // v0.7.4: "service" is no longer a wake word (it is an everyday word). "travis" is a teammate's name as often as a
+  // mishearing: it wakes Jarvis for a QUESTION only, never for a command (WEAK).
+  var WAKE = bag("jarvis jarvus jarvas jervis javis travis java's javas");
+  var WEAK = bag('travis');
   var WAKE2 = { 'jar vis': 1 };
   var HAIL = bag('hey ok okay yo hi hello oh alright so and um uh');
   function wakeEnd(raw) {   // -> index of the first word after the wake word, or -1
     var i = 0, n = 0, w;
+    wakeEnd.weak = false;
     while (raw[i] === ',') i++;
     while (HAIL[raw[i]] && n < 2) { i++; n++; while (raw[i] === ',') i++; }
     w = (raw[i] || '').replace(/^'+|'+$/g, '');
-    if (WAKE[w] || WAKE[w.replace(/'s$/, '')]) i++;
+    if (WAKE[w] || WAKE[w.replace(/'s$/, '')]) { i++; wakeEnd.weak = !!WEAK[w]; }
     else if (WAKE2[w + ' ' + (raw[i + 1] || '')]) i += 2;
     else return -1;
     while (raw[i] === ',') i++;
@@ -275,12 +279,13 @@
   // word or as heard at the end ("cake to", "temple won"; "three" and "fifty" are numbers to expand()), a side letter at
   // the end spelled out the way Jarvis says it ("center dorito", "beam snake") or as a letter ("center d", "center dee"),
   // a letter on its own as heard ("vee one"), and "the fifty wing" for "WING 50".
-  function nameForms(b) {
+  // no15: the field has a bunker numbered 15, so "fifteen" is not "fifty" there (v0.7.4: "can fifteen dorito" is CAN 50 D)
+  function nameForms(b, no15) {
     var parts = b.split(' '), keys = [''], m;
     if (parts.length < 2) return [];
     parts.forEach(function (p, i) {
       var last = i === parts.length - 1, n = Number(p), alts, nx = [];
-      if (/^\d+$/.test(p)) alts = last ? (NUM_HEARD[n] || [String(n)]) : n === 50 ? ['50', '5 0'] : [String(n)];
+      if (/^\d+$/.test(p)) alts = (last ? (NUM_HEARD[n] || [String(n)]) : n === 50 ? ['50', '5 0'] : [String(n)]).concat(n === 50 && !no15 ? ['15'] : []);
       else if (last && p === 'D') alts = DORITO_WORDS.concat(DORITO_LETTERS);
       else if (last && p === 'S') alts = SNAKE_WORDS.concat(SNAKE_LETTERS);
       else if (/^[A-Z]$/.test(p)) alts = LETTER[p.toLowerCase()] || [p.toLowerCase()];
@@ -315,6 +320,9 @@
       if (!cur || pri < cur.pri) V.al[key] = { t: target, pri: pri, clash: false };
       else if (pri === cur.pri && cur.t !== target) cur.clash = true;
     }
+    var has15 = V.order.some(function (b) { return /(^|\D)15$/.test(b) || / 15( |$)/.test(b); });
+    // "fifty snake" is ambiguous where a name of several words ends in "50 S" ("TEMPLE 50 S" with the first word lost)
+    var tail50 = { S: V.order.some(function (b) { return / 50 S$/.test(b); }), D: V.order.some(function (b) { return / 50 D$/.test(b); }) };
     function ux(b) { var e = V.bases[b]; return (e.us || e.them).x; }
     function uy(b) { var e = V.bases[b]; return e.us ? e.us.y : -e.them.y; }
     V.order.forEach(function (b) {
@@ -322,15 +330,15 @@
       if (m) {   // a lane bunker: "snake fifty", "snake 50", "s fifty", "the fifty snake", "dorito to"
         var words = m[1] === 'S' ? SNAKE_WORDS : DORITO_WORDS, letters = m[1] === 'S' ? SNAKE_LETTERS : DORITO_LETTERS;
         var n = Number(m[2]), forms = (NUM_HEARD[n] || [String(n)]).slice();
-        if (n === 50 && !V.bases[m[1] + '15']) forms.push('15');     // "fifty" heard as "fifteen"
+        if (n === 50 && !has15) forms.push('15');     // "fifty" heard as "fifteen"
         forms.forEach(function (f) {
           words.concat(letters).forEach(function (w) { add(w + ' ' + f, b, 1); });
-          words.forEach(function (w) { add(w + ' side ' + f, b, 1); if (n === 50) { add(f + ' ' + w, b, 1); add(f + ' ' + w + ' side', b, 1); } });
+          words.forEach(function (w) { add(w + ' side ' + f, b, 1); if (n === 50 && !tail50[m[1]]) { add(f + ' ' + w, b, 1); add(f + ' ' + w + ' side', b, 1); } });
         });
         return;
       }
       add(b, b, 0);
-      nameForms(b).forEach(function (k) { add(k, b, 1); });
+      nameForms(b, has15).forEach(function (k) { add(k, b, 1); });
       (Object.prototype.hasOwnProperty.call(NAME_SYN, b) ? NAME_SYN[b] : []).forEach(function (k) { add(k, b, 1); });
       if (b === 'SC') SNAKE_WORDS.forEach(function (w) { add(w + ' corner', b, 1); add(w + ' side corner', b, 1); });
       if (b === 'DC') DORITO_WORDS.forEach(function (w) { add(w + ' corner', b, 1); add(w + ' side corner', b, 1); });
@@ -361,7 +369,7 @@
     if (!V.bases.HOME && V.bases.BASE) ['home', 'home base'].forEach(function (k) { add(k, 'BASE', 2); });
     var corners = V.order.filter(function (b) { return b === 'SC' || b === 'DC' || /\bCORNER\b/.test(b); });
     if (corners.length === 1) add('corner', corners[0], 2);
-    var fifties = V.order.filter(function (b) { return /50$/.test(b); });
+    var fifties = V.order.filter(function (b) { return /(^| )?50( |$)/.test(b); });      // v0.7.4: "TEMPLE 50 S" counts too
     if (fifties.length === 1) { add('50', fifties[0], 2); add('5 0', fifties[0], 2); }
     // unnamed twins ("CAN 1", "CAN 2"): "snake can", "dorito side can", "middle can" when only one sits on that side
     var stems = Object.create(null);
@@ -524,7 +532,8 @@
     'guy guys dude man men player players enemy enemies shooter kid kids paint ball balls air tank hopper pod pods gun marker mask goggles flag ref referee ' +
     'game point time lunch dinner food water car truck phone field bunker bunkers is are was were be been am do does did has have had can could would should ' +
     'may might must get got go going went come coming look see watch shoot shooting move moving push pushing run running stay staying hold holding keep let put ' +
-    'take make need want think know say said tell told mom dad one two all both some any each every other another enemy team teammate friendly mate buddy contact');
+    'take make need want think know say said tell told mom dad one two all both some any each every other another enemy team teammate friendly mate buddy contact ' +
+    'bro yo ok okay dude man like uh um so hey oh hi then just well now');      // v0.7.4: filler is not a teammate's name
   // Any of these anywhere means doubt, denial, the past or a question: not a callout.
   var DOUBT = bag('not no nobody never nothing none clear empty maybe if think guess probably might was were should would could or unless whether');
   // Jarvis' own words. Every line this module has Jarvis say holds one of them (or "copy that"), and the player never needs
@@ -729,6 +738,8 @@
     return sp.person || sp.q === 'them' ? hOuts(g, [sp], 0.85, 'them') : null;      // "got their snake", "got the snake fifty guy"; "I got snake" is a plan
   });
   p('(1|another|another 1) (down|gone|out|dead|eliminated|less|fewer)', gotOne);
+  // v0.7.4: "he's out", "he is down", "that guy is out": one more of theirs, no bunker (a count), never a guessed bunker
+  p('(he|she|that guy|their guy|that 1|this guy) [is|just|is now|just got|got] (out|down|dead|eliminated|hit|gone)', gotOne);
   p('that is (1|another|another 1) [down|gone|out|dead]', gotOne);
   p('[that is] N [down]', function (m, g, str) { var n = Number(m[1]); return n >= 2 && n <= 9 && /that|down/.test(str) ? tally(n, 0.7) : null; });      // "two down", "that's two"; never a number alone
   p('(1|another|another 1) (down|gone|out|dead|eliminated) (in|at|on|behind|by|near|inside|from) S', function (m, g) { return hOuts(g, [spotAt(g, m[1])], 0.9); });
@@ -833,7 +844,8 @@
   }
 
   var LEAD = [['heads', 'up'], ['watch', 'out'], ['look', 'out'], ['watch', 'it'], ['oh', 'shit'], ['holy', 'shit'], ['come', 'on'], ['hey'], ['yo'], ['oh'],
-    ['ok'], ['yeah'], ['guys'], ['team'], ['boys'], ['careful'], ['damn'], ['shit'], ['fuck'], ['copy'], [',']];      // not "and ...": it hangs on a sentence nobody heard
+    ['ok'], ['yeah'], ['guys'], ['team'], ['boys'], ['careful'], ['damn'], ['shit'], ['fuck'], ['copy'], [','],
+    ['dude'], ['bro'], ['like'], ['and'], ['uh'], ['um'], ['so'], ['okay']];      // v0.7.4: filler first ("dude their snake two")
   var TRAIL = [['i', 'cannot', 'move'], ['cannot', 'move'], ['right', 'now'], ['over', 'there'], ['come', 'on'], ['help', 'me'], ['watch', 'out'], ['heads', 'up'],
     ['guys'], ['team'], ['boys'], ['man'], ['bro'], ['dude'], ['please'], ['copy'], ['over'], ['damn'], ['shit'], ['ok'], ['yeah'], ['now'], ['again'], ['help'],
     ['careful'], [',']];
@@ -1026,19 +1038,23 @@
   }
   function parse(text, ctx) {
     ctx = ctx || {};
-    var nz = normalise(text), now = Number(ctx.now) || 0, w = wakeEnd(nz.raw), woke = w >= 0;
+    var nz = normalise(text), now = Number(ctx.now) || 0, w = wakeEnd(nz.raw), woke = w >= 0, weak = woke && wakeEnd.weak;
     var tokens = expand(woke ? nz.raw.slice(w) : nz.raw), words = tokens.filter(function (t) { return t !== ','; });
     var heard = (woke ? 'jarvis ' : '') + words.join(' '), mates = Object.create(null), qc, c, wd;
     function res(kind, o) {
       o = o || {};
       return { kind: kind, events: o.events || [], question: o.question || null, command: o.command || null, heard: heard.trim(),
-        say: o.say || '', show: fit(o.show || ''), confidence: kind === 'none' ? 0 : Math.round((o.confidence || 0) * 100) / 100, wake: !!o.wake };
+        say: o.say || '', show: fit(o.show || ''), confidence: kind === 'none' ? 0 : Math.round((o.confidence || 0) * 100) / 100, wake: !!o.wake,
+        wokeHere: woke && !weak };
     }
     if (woke && !words.length) return res('none', { wake: true });       // "Jarvis" alone: the question may follow (ctx.wakeAt)
     if (woke || (fin(ctx.wakeAt) && now - ctx.wakeAt >= 0 && now - ctx.wakeAt <= WAKE_HOLD_MS)) {
       qc = askOrOrder(words);
       if (qc && qc.kind === 'question') return res('question', { question: qc.what, confidence: 0.95 });
-      if (qc) return res('command', { command: qc.what, say: ORDER_SAY[qc.what][0], show: ORDER_SAY[qc.what][1], confidence: 0.95 });
+      // v0.7.4: a command needs a full wake word ("travis" wakes questions only), and switching sides or a new point / reset
+      // needs it in the SAME breath: the 6 s carry-over after a lone "Jarvis" never wipes or flips the map.
+      if (qc && !weak && (woke || (qc.what !== 'newpoint' && qc.what !== 'flip')))
+        return res('command', { command: qc.what, say: ORDER_SAY[qc.what][0], show: ORDER_SAY[qc.what][1], confidence: 0.95 });
     }
     if (nz.asked) return res('none');                                     // a question to a teammate is never a callout
     if (jarvisSaid(words)) return res('none');                            // the microphones heard Jarvis, not him

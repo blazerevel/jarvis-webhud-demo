@@ -117,70 +117,159 @@
   }
 
   // ---------- browser glue ----------
-  // opt: {base: '' (server path prefix), ear: id, muted(), onText(text, meta), onState(state, detail)}
-  // state: starting | on | denied | none (no microphone API) | noserver (the server has no speech) | error | off
+  // opt: {base: '' (server path prefix), ear: id, muted(), onText(text, meta), onState(state, detail), live}
+  // state: starting | on | wait (v0.7.4, live only: the server's speech is not ready yet, or the audio stopped; it is
+  //        tried again by itself) | denied | none (no microphone API) | noserver (the server has no speech) | error | off
+  // opt.live (v0.7.4, the HUD): a server that is still starting, a 503, or audio that stops coming is waited out and
+  // tried again (5 s, then up to 15 s apart) instead of giving up for good; an utterance whose words come back more than
+  // 5 s after he stopped saying it is dropped (an old callout must not be marked as fresh); every request gives up
+  // after 6 s. meta.saidAt is when he started saying it (Date.now() clock).
+  var PERM = { off: 1, 'no python': 1, 'no model': 1 };                // what GET /ears says when it will never have speech
+  var REQ_MS = 6000, STALE_MS = 5000, AUDIO_GAP_MS = 4000, WAITS = [5000, 5000, 10000, 15000];
   function start(opt) {
-    var h = { state: 'starting', stop: stop, finish: finish, stream: null, ctx: null, node: null, src: null, sending: Promise.resolve(), lastMs: 0, talking: function () { return cut.talking(); } };
-    var cut = makeCutter(opt.cutter), rs = null, dead = false, base = opt.base || '';
-    function set(s, d) { if (dead && s !== 'off') return; h.state = s; try { opt.onState && opt.onState(s, d); } catch (_) {} }
-    function stop() {
-      dead = true;
-      try { h.node && h.node.disconnect(); } catch (_) {} try { h.src && h.src.disconnect(); } catch (_) {}
-      try { h.stream && h.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
-      try { h.ctx && h.ctx.close(); } catch (_) {}
-      set('off');
+    var h = { state: 'starting', stop: stop, finish: finish, stream: null, ctx: null, node: null, src: null, sending: Promise.resolve(), lastMs: 0,
+      talking: function () { return cut.talking(); }, dropped: 0, timeouts: 0, restarts: 0, checks: 0, ready: null };
+    var cut = makeCutter(opt.cutter), rs = null, dead = false, base = opt.base || '', live = !!opt.live, utt = {};
+    var ST = typeof root.setTimeout === 'function' ? function (f, ms) { return root.setTimeout(f, ms); } : null;
+    var CT = typeof root.clearTimeout === 'function' ? function (k) { root.clearTimeout(k); } : function () {};
+    var readyTimer = 0, readyN = 0, dogTimer = 0, audioAt = 0, audioOn = false, flowing = false, capturing = false, capTimer = 0, capN = 0, checking = false;
+    function now() { return Date.now(); }
+    function set(s, d) { if (dead && s !== 'off') return; if (h.state === s && s === 'wait' && h.detail === d) return; h.state = s; h.detail = d; try { opt.onState && opt.onState(s, d); } catch (_) {} }
+    function clearTimers() { CT(readyTimer); readyTimer = 0; CT(capTimer); capTimer = 0; if (dogTimer && typeof root.clearInterval === 'function') root.clearInterval(dogTimer); dogTimer = 0; }
+    function release() {
+      var n = h.node, s = h.src, st = h.stream, c = h.ctx;
+      h.node = h.src = h.stream = h.ctx = null; audioOn = false; flowing = false;
+      for (var k in utt) if (!utt[k].endAt) { utt[k].dead = true; delete utt[k]; }   // cut off mid-word: never finished
+      try { n && (n.onaudioprocess = null); } catch (_) {}
+      try { n && n.disconnect(); } catch (_) {} try { s && s.disconnect(); } catch (_) {}
+      try { st && st.getTracks().forEach(function (t) { t.onended = null; t.stop(); }); } catch (_) {}
+      try { c && (c.onstatechange = null); c && c.close(); } catch (_) {}
     }
+    function stop() { dead = true; clearTimers(); release(); set('off'); }
     // stop listening, but send what he was saying first (push to talk let go)
     function finish() {
       var pieces = cut.flush(), i;
       for (i = 0; i < pieces.length; i++) post(pieces[i]);
       h.sending.then(stop, stop);
     }
+    // ready again (or for the first time): back to 'on' once the audio runs too
+    function markReady() {
+      h.ready = true; readyN = 0; CT(readyTimer); readyTimer = 0;
+      if ((h.state === 'starting' && audioOn) || (h.state === 'wait' && flowing)) set('on');   // the audio is running too
+    }
+    function notReady(why) {
+      h.ready = false;
+      if (!live) { set('noserver', why); return; }
+      set('wait', why || 'not ready');
+      if (!readyTimer && ST && !dead) { readyTimer = ST(function () { readyTimer = 0; checkReady(); }, WAITS[Math.min(readyN, WAITS.length - 1)]); readyN++; }
+    }
+    function poke() { if (live && !dead && !checking && !readyTimer) checkReady(); }   // something failed: is the server's speech still there?
+    function checkReady() {
+      if (dead) return;
+      h.checks++; checking = true;
+      var f = timed(base + 'ears', null);
+      f.then(function (r) { return r.json(); }).then(function (j) {
+        checking = false;
+        if (dead) return;
+        if (j && j.ok) { markReady(); return; }
+        var e = j && j.error ? String(j.error) : 'not ready';
+        if (PERM[e]) { h.ready = false; set('noserver', e); return; }      // never: the lens falls back or says NO MIC
+        notReady(e);
+      }).catch(function () { checking = false; if (!dead && live) notReady('no answer'); });
+    }
+    // a request that gives up after 6 s (so one stalled upload cannot hold every later one back)
+    function timed(url, init) {
+      var ctl = null, k = 0, p;
+      try { ctl = typeof root.AbortController === 'function' ? new root.AbortController() : null; } catch (_) { ctl = null; }
+      if (ctl) { init = init || {}; init.signal = ctl.signal; }
+      p = init ? fetch(url, init) : fetch(url);
+      if (!ST) return p;
+      return new Promise(function (res, rej) {
+        k = ST(function () { h.timeouts++; try { ctl && ctl.abort(); } catch (_) {} rej(new Error('timeout')); }, REQ_MS);
+        p.then(function (r) { CT(k); res(r); }, function (e) { CT(k); rej(e); });
+      });
+    }
     function post(p) {
       var url = base + 'ears?ear=' + encodeURIComponent(opt.ear + '-' + p.id) + '&seq=' + p.seq + '&end=' + (p.end ? 1 : 0) + '&enc=mulaw&rate=16000';
-      var body = mulaw(p.samples), t0 = Date.now();
+      var body = mulaw(p.samples), t0 = now(), u = utt[p.id];
+      if (!u) {                                                   // the first piece: when he started talking (the 0.3 s kept from before it aside)
+        u = utt[p.id] = { saidAt: t0 - Math.max(0, p.frames * 20 - 300), endAt: 0, dead: live && h.ready === false };
+        if (u.dead) h.dropped++;
+      }
+      if (p.end) u.endAt = t0;
+      p.capAt = t0;
       h.sending = h.sending.then(function () {
         if (dead) return;
-        return fetch(url, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: body })
+        if (u.dead || (live && now() - p.capAt > STALE_MS)) { if (!u.dead) h.dropped++; u.dead = true; if (p.end) delete utt[p.id]; return; }   // too old to matter by now
+        return timed(url, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: body })
           .then(function (r) {
-            if (r.status === 503) { set('noserver'); return null; }
-            if (!p.end || !r.ok) return null;
+            if (r.status === 503) { u.dead = true; notReady('not ready'); return null; }
+            if (!r.ok) { u.dead = true; return null; }            // 409 out of order, 504 slow, ...: this utterance is lost
+            if (live && h.ready === null) markReady();
+            if (!p.end) return null;
             return r.json();
           })
           .then(function (j) {
-            if (!j || dead) return;
-            h.lastMs = Date.now() - t0;
-            if (j.text || j.alt) try { opt.onText && opt.onText(j.text || '', { ms: h.lastMs, asrMs: j.asrMs, alt: j.alt || '', db: p.db }); } catch (_) {}   // alt: v0.7.1; db: flow v0.7 (how loud, dBFS)
+            if (p.end) delete utt[p.id];
+            if (!j || dead || u.dead) return;
+            h.lastMs = now() - t0;
+            if (live && now() - u.endAt > STALE_MS) { h.dropped++; return; }   // the words came back too late: not a fresh callout
+            if (j.text || j.alt) try { opt.onText && opt.onText(j.text || '', { ms: h.lastMs, asrMs: j.asrMs, alt: j.alt || '', db: p.db, saidAt: u.saidAt }); } catch (_) {}   // alt: v0.7.1; db: flow v0.7 (how loud, dBFS)
           })
-          .catch(function () {});
+          .catch(function () { u.dead = true; if (p.end) delete utt[p.id]; poke(); });
       });
     }
     function feed(x) {
       if (dead) return;
+      audioAt = now();
+      if (!flowing) { flowing = true; capN = 0; if ((h.state === 'starting' || h.state === 'wait') && h.ready !== false) set('on'); }
       var y = rs(x), pieces = cut.push(y, !!(opt.muted && opt.muted())), i, e2 = 0;
       if (opt.onLevel) { for (i = 0; i < y.length; i++) e2 += y[i] * y[i]; try { opt.onLevel(10 * Math.log10(e2 / Math.max(1, y.length) + 1e-12)); } catch (_) {} }   // flow v0.7: check2's level meter
       for (i = 0; i < pieces.length; i++) post(pieces[i]);
     }
+    // live: the audio has stopped coming (the context was suspended, the microphone stalled with no 'ended'): open it again
+    function watchdog() {
+      if (dead || !audioOn || capturing) return;
+      if (now() - audioAt <= AUDIO_GAP_MS) return;
+      try { if (h.ctx && h.ctx.state !== 'running' && h.ctx.state !== 'closed') h.ctx.resume(); } catch (_) {}
+      h.restarts++; cut.cancel(); release(); set('wait', 'audio');
+      capture();
+    }
+    function capture() {
+      capturing = true;
+      navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        .then(function (stream) {
+          capturing = false;
+          if (dead) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+          var A = root.AudioContext || root.webkitAudioContext, ctx, src, node;
+          h.stream = stream; ctx = h.ctx = new A(); rs = makeResampler(ctx.sampleRate);
+          src = h.src = ctx.createMediaStreamSource(stream);
+          node = h.node = ctx.createScriptProcessor(4096, 1, 1);     // widest support; 4096 samples = 85 ms at 48 kHz
+          node.onaudioprocess = function (e) { if (h.node === node) feed(new Float32Array(e.inputBuffer.getChannelData(0))); };
+          src.connect(node); node.connect(ctx.destination);           // (outputs silence; needed for the callback to run)
+          if (ctx.state === 'suspended') try { ctx.resume(); } catch (_) {}
+          if (live) {
+            ctx.onstatechange = function () { if (h.ctx === ctx && !dead && (ctx.state === 'suspended' || ctx.state === 'interrupted')) try { ctx.resume(); } catch (_) {} };
+            audioOn = true; capN++; audioAt = now() + Math.min(capN - 1, 3) * 3000;   // the watchdog counts from now (a little longer after each restart)
+          }
+          if (h.state === 'starting' && (!live || h.ready !== false)) set('on');
+          stream.getAudioTracks().forEach(function (t) { t.onended = function () { if (!dead && h.stream === stream) set('error', 'mic ended'); }; });
+        })
+        .catch(function (e) {
+          capturing = false;
+          var denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+          if (live && !denied && h.restarts > 0 && ST && !dead) { set('wait', 'audio'); capTimer = ST(function () { capTimer = 0; if (!dead) capture(); }, WAITS[Math.min(capN++, WAITS.length - 1)]); return; }
+          set(denied ? 'denied' : 'error', e && e.name);
+        });
+    }
     if (!root.navigator || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { set('none'); return h; }
-    fetch(base + 'ears').then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) set('noserver', j && j.error); }).catch(function () {});
-    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-      .then(function (stream) {
-        if (dead) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-        var A = root.AudioContext || root.webkitAudioContext, ctx, src, node;
-        h.stream = stream; ctx = h.ctx = new A(); rs = makeResampler(ctx.sampleRate);
-        src = h.src = ctx.createMediaStreamSource(stream);
-        node = h.node = ctx.createScriptProcessor(4096, 1, 1);     // widest support; 4096 samples = 85 ms at 48 kHz
-        node.onaudioprocess = function (e) { feed(new Float32Array(e.inputBuffer.getChannelData(0))); };
-        src.connect(node); node.connect(ctx.destination);           // (outputs silence; needed for the callback to run)
-        if (ctx.state === 'suspended') ctx.resume();
-        if (h.state === 'starting') set('on');
-        stream.getAudioTracks().forEach(function (t) { t.onended = function () { if (!dead) set('error', 'mic ended'); }; });
-      })
-      .catch(function (e) { set(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'denied' : 'error', e && e.name); });
+    checkReady();
+    capture();
+    if (live && typeof root.setInterval === 'function') dogTimer = root.setInterval(watchdog, 1000);
     return h;
   }
 
-  var E = { VERSION: '0.7.2', RATE: RATE, makeCutter: makeCutter, mulaw: mulaw, makeResampler: makeResampler, start: start };
+  var E = { VERSION: '0.7.4', RATE: RATE, makeCutter: makeCutter, mulaw: mulaw, makeResampler: makeResampler, start: start };
   if (typeof module !== 'undefined' && module.exports) module.exports = E;
   if (typeof window !== 'undefined') window.EARS = E;
 })(typeof window !== 'undefined' ? window : this);

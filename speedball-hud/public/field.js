@@ -298,15 +298,30 @@
   // A position that is not a bunker's (GPS, or any rough x, y) is snapped to the nearest bunker's spot, never to open
   // field. It moves to another bunker only once that one has been clearly nearer (by MARGIN feet) for HOLD_MS without a
   // break: GPS that wanders a few feet does not make the marker jump. reset() puts it on the base (start of a point).
+  // v0.7.4: "without a break" now also means without a gap in the fixes: a dropout longer than GAP_MS starts the wait
+  // again, so one fix after a dropout never moves the marker. feed(x, y, t, exclude): exclude names a spot that is not a
+  // choice right now (the GPS magnet keeps BASE and HOME, 3.5 ft apart, as one place).
   function magnet(opt) {
     opt = opt || {};
-    var HOLD_MS = opt.holdMs || 2000, MARGIN = opt.margin == null ? 3 : opt.margin, side = opt.side || 'us';
-    var m = { cur: null, cand: null, since: 0 };
+    var HOLD_MS = opt.holdMs || 2000, MARGIN = opt.margin == null ? 3 : opt.margin, side = opt.side || 'us', GAP_MS = opt.gapMs || 2500;
+    var m = { cur: null, cand: null, since: 0, lastT: null };
     function spot(name) { for (var i = 0; i < F.SPOTS.length; i++) if (F.SPOTS[i].name === name) return F.SPOTS[i]; return null; }
-    m.reset = function () { m.cur = spot('BASE'); m.cand = null; m.since = 0; return m.cur; };
-    m.feed = function (x, y, t) {
+    function nearest(x, y, exclude) {
+      if (!exclude) return nearestSpot(x, y, null, side);
+      var best = null, bd = Infinity;
+      F.SPOTS.forEach(function (s) {
+        if ((side && s.side !== side) || s.name === exclude) return;
+        var d = Math.hypot(s.x - x, s.y - y);
+        if (d < bd) { bd = d; best = s; }
+      });
+      return best ? { name: best.name, x: best.x, y: best.y, side: best.side, d: bd } : null;
+    }
+    m.reset = function () { m.cur = spot('BASE'); m.cand = null; m.since = 0; m.lastT = null; return m.cur; };
+    m.feed = function (x, y, t, exclude) {
       if (!(isFinite(x) && isFinite(y))) return m.cur;
-      var best = nearestSpot(x, y, null, side), now;
+      if (m.cand && m.lastT != null && isFinite(t) && t - m.lastT > GAP_MS) m.cand = null;   // a dropout: the wait starts again
+      if (isFinite(t)) m.lastT = t;
+      var best = nearest(x, y, exclude), now;
       if (!best) return m.cur;
       if (!m.cur || !spot(m.cur.name)) { m.cur = spot(best.name); m.cand = null; return m.cur; }
       if (best.name === m.cur.name) { m.cand = null; return m.cur; }

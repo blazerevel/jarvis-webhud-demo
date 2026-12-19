@@ -230,7 +230,7 @@ async function main() {
   r = await request('POST', '/state?room=b32', JSON.stringify({ state: { players: [], note: 'x'.repeat(30000) } }), true);
   check('... a 30 KB body is still taken', r.status === 204, r.status);
   r = await call('b', Array.from({ length: 5000 }, () => ({ t: 'enemy', spot: 'their S99' })));
-  check('5000 junk events in one post: refused', r.status === 400 || r.status === 0, r.status);
+  check('5000 junk events in one post: refused', r.status === 400 || r.status === 413 || r.status === 0, r.status);
   const lines = [];
   for (const target of ['//', '//?rsd', '/\\\\', '//x:99999/', '//a|b']) lines.push(target + ' -> ' + ((await rawLine(target)).split('\r\n')[0] || '(nothing)'));
   check('a malformed request line ("//", "/\\\\", "//x:99999/" ...) gets 400 and the server stays up', lines.every((l) => / 400 /.test(l)) && (await request('GET', '/time')).status === 200, lines);

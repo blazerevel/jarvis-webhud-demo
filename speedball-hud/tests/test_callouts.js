@@ -292,6 +292,9 @@ const POS_SHOT = [
   ["their D1 still has me", "SH their D1"]
 ];
 const POS_OUT = [
+  ["he's out", "O them"],      // v0.7.4: one more of theirs out, no bunker (was: nothing)
+  ["he is down", "O them"],
+  ["she's out", "O them"],
   ["snake fifty is out", "O them their S50"],
   ["snake fifty's out", "O them their S50"],
   ["D2 is out", "O them their D2"],
@@ -829,7 +832,7 @@ const WAKE = [
   ["ok Jarvis quiet", "K quiet"],
   ["okay jarvis, time check", "Q time"],
   ["yo jarvis where do I go", "Q go"],
-  ["service who's left", "Q who"],
+  ["service who's left", "NONE"],      // v0.7.4: "service" is no longer a wake word
   ["jar vis who's left", "Q who"],
   ["travis who's left", "Q who"],
   ["java's who's left", "Q who"],
@@ -845,7 +848,7 @@ const WAKE = [
   ["Jarvis I'm in D2", "ME D2"],
   ["jarvis got one", "O them"],
   ["jarvis three left", "C - 3"],
-  ["service pinned from snake fifty", "SH their S50"],
+  ["service pinned from snake fifty", "NONE"],      // v0.7.4: "service" is no longer a wake word (and is not a callout word)
 ];
 // Whose side a bunker name means: an enemy callout means THEIR side, "I'm in" / a teammate / "we lost" mean OUR side,
 // and a spoken "our" / "their" always wins. (Many of these are in the tables above too; here they stand side by side.)
@@ -895,7 +898,7 @@ const NEGATIVE = [
   "who is playing snake", "are you playing dorito", "what about the snake", "snake fifty?", "is he in snake one?", "did you get him",
   "did you see that", "what's the count", "how much time", "quiet", "tactical", "repeat", "undo", "scratch that", "new point", "full field",
   "ring view", "reset", "time", "time check", "ten seconds", "ten second warning", "three two one go", "one two three", "one", "two", "three",
-  "fifty", "five", "50", "fifty fifty", "1 2 3", "hit", "out", "down", "dead", "clear", "all clear", "he's down", "he's out", "she's out",
+  "fifty", "five", "50", "fifty fifty", "1 2 3", "hit", "out", "down", "dead", "clear", "all clear", 
   "they're out", "home", "center", "middle", "corner", "base", "cake", "tree", "brick", "can", "temple", "mt", "the middle", "the corner",
   "snake three", "snake nine", "snake four", "dorito seven", "dorito nine", "S4", "D9", "D7", "snake 51", "snake five", "one in snake three",
   "guy at dorito nine", "snake is clear", "snake fifty is clear", "dorito side is clear", "clear snake", "nobody in the snake", "nobody at home",
@@ -1091,7 +1094,7 @@ section('what parse() hands back besides the events');
 (function () {
   const P1 = (u) => C.parse(u, { F, state: null, now: NOW });
   check('heard: the words in one spelling ("Snake Fifty!" -> "snake 50", "I\'m in D2." -> "i am in d 2")', P1('Snake Fifty!').heard === 'snake 50' && P1("I'm in D2.").heard === 'i am in d 2', [P1('Snake Fifty!').heard, P1("I'm in D2.").heard]);
-  check('heard: the wake word is written "jarvis" however it was heard', P1("service, who's left?").heard === 'jarvis who is left' && P1('Jar vis quiet').heard === 'jarvis quiet', P1("service, who's left?").heard);
+  check('heard: the wake word is written "jarvis" however it was heard', P1("jarvus, who's left?").heard === 'jarvis who is left' && P1('Jar vis quiet').heard === 'jarvis quiet', P1("jarvus, who's left?").heard);
   check('heard is filled in even when nothing was understood', P1('what a lovely day').heard === 'what a lovely day' && P1('what a lovely day').kind === 'none');
   const c = (u) => P1(u).confidence;
   check('confidence: a full callout (' + c('one in snake one') + ') above a bare name (' + c('snake one') + ') above an everyday word with a marker (' + c('one at home') + ') above a side-level guess (' + c('one in the snake') + ')',
@@ -2125,7 +2128,7 @@ section('vocabulary(F): at most 100 phrases, most useful first, to prime a speec
 
 // ---------- fixtures: the same vectors, language-neutral, for a later Swift port ----------
 section('fixtures (tests/fixtures/callouts.json)');
-const WAKE_WORDS = ['jarvis', 'jarvus', 'jarvas', 'jervis', 'javis', 'service', 'travis', "java's", 'javas', 'jar vis'];
+const WAKE_WORDS = ['jarvis', 'jarvus', 'jarvas', 'jervis', 'javis', 'travis', "java's", 'javas', 'jar vis'];      // v0.7.4: not "service"
 check('the accepted wake words are exactly: ' + WAKE_WORDS.join(', '), same(C.WAKE_WORDS.slice().sort(), WAKE_WORDS.slice().sort()), C.WAKE_WORDS);
 const FIX_FIELDS = { template: F, custom: FC, maui: FM, sunol: FS };
 const FIX_LAYOUTS = { template: F.TEMPLATE, custom: CUSTOM, maui: FIELDS_JS.maui.layout, sunol: SUNOL_MIRROR };

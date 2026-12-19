@@ -21,11 +21,16 @@
 // Camera: POST /pings?room=X (phone -> lenses, SSE 'pings') · POST /glance?room=X (glasses -> phone, SSE 'glance'), v0.6
 // Ears:   GET /ears {ok, model} · POST /ears?ear=ID&seq=N&end=0|1&enc=mulaw|s16&rate=R  (body: raw audio)  -> on end:
 //         200 {text, ms}. Speech to text on this server (asr/asr_sidecar.py, free Moonshine model), v0.7
+// Key (v0.7.4, opt-in): with HUD_KEY=secret (or a comma list) every write and every read of the game (POST anything,
+//         GET /events /state /layout) needs the key: header X-HUD-Key, ?key=, or the hudkey cookie, which the server sets
+//         the first time it sees a good ?key= (so /hud?key=secret once is enough for that browser). Without HUD_KEY anyone
+//         who knows the address can change his room, and the server says so at start. Pages, /time and GET /ears stay open.
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUB = path.join(__dirname, 'public');
@@ -37,7 +42,33 @@ const ROUTES = { '/': 'index.html', '/hud': 'hud.html', '/spotter': 'spotter.htm
 const MAX_ROOMS = 200;        // rooms are made by name: without a limit anyone can fill the memory and the saved file
 const MAX_BODY = 32768;       // a full game state or an 80-piece layout is about 6 KB
 const MAX_QUEUE = 1 << 20;    // bytes waiting for one live client that has stopped reading; past this the client is dropped
+const MAX_CLIENTS = Number(process.env.HUD_MAX_CLIENTS) || 1000;          // live SSE clients, all rooms (each costs a socket)
+const MAX_ROOM_CLIENTS = Number(process.env.HUD_MAX_ROOM_CLIENTS) || 300; // in one room (his room has 1-3 in real use)
+const DATA_DIR = path.dirname(path.resolve(DATA));     // never served over HTTP (rooms.json, callouts.jsonl)
 const rooms = new Map();
+let nClients = 0;
+
+// ---------- key (v0.7.4, opt-in) ----------
+const KEYS = String(process.env.HUD_KEY || '').split(',').map((k) => k.trim()).filter(Boolean);
+const hash = (k) => crypto.createHash('sha256').update(String(k)).digest();
+const KEY_HASHES = KEYS.map(hash);
+function keyOk(k) { if (!k || typeof k !== 'string' || k.length > 200) return false; const h = hash(k); return KEY_HASHES.some((x) => crypto.timingSafeEqual(x, h)); }
+function cookieKey(req) {
+  const m = /(?:^|;\s*)hudkey=([^;]*)/.exec(String(req.headers.cookie || ''));
+  try { return m ? decodeURIComponent(m[1]) : ''; } catch (_) { return ''; }
+}
+// true when no key is set, or the request carries a good one. A good ?key= also leaves the cookie, so the page's own
+// fetches and EventSource (same site) carry it from then on without knowing it.
+function authed(req, res, url) {
+  if (!KEYS.length) return true;
+  const q = url.searchParams.get('key');
+  if (q && keyOk(q)) {
+    const https = req.socket.encrypted || /^https/i.test(String(req.headers['x-forwarded-proto'] || ''));
+    res.setHeader('Set-Cookie', 'hudkey=' + encodeURIComponent(q) + '; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict' + (https ? '; Secure' : ''));
+    return true;
+  }
+  return keyOk(req.headers['x-hud-key']) || keyOk(cookieKey(req));
+}
 const NO_ROOM = { state: null, layout: null, spotterAt: 0, lead: null };
 
 function roomId(name) { return (String(name || 'main').replace(/[^\w-]/g, '') || 'main').slice(0, 32); }
@@ -95,8 +126,12 @@ function write() {
   if (writing) { again = true; return; }
   writing = true;
   const tmp = DATA + '.tmp', told = waiting; waiting = [];
-  const done = () => { writing = false; told.forEach((f) => { try { f(); } catch (_) {} }); if (again) { again = false; write(); } };
-  fs.mkdir(path.dirname(DATA), { recursive: true }, () => fs.writeFile(tmp, snapshot(), (err) => { if (err) done(); else fs.rename(tmp, DATA, done); }));
+  const done = (err) => {
+    writing = false;
+    if (err && !write.warned) { write.warned = true; console.error('WARNING: cannot save rooms to ' + DATA + ': ' + err.message); }
+    told.forEach((f) => { try { f(err || null); } catch (_) {} }); if (again) { again = false; write(); }
+  };
+  fs.mkdir(path.dirname(DATA), { recursive: true }, () => fs.writeFile(tmp, snapshot(), (err) => { if (err) done(err); else fs.rename(tmp, DATA, done); }));
 }
 // Game state: at most 1.5 s behind, also while taps keep coming. A field layout (now = true): at once, and the editor is
 // answered only once the write is done: "saved" means saved.
@@ -283,14 +318,34 @@ function send(res, code, body, type) {
   res.writeHead(code, { 'Content-Type': type || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(body);
 }
-function readJson(req, cb) {
-  let body = '';
-  req.setEncoding('utf8');      // decoded as one stream: a character split across two network chunks stays whole
-  req.on('data', (c) => { body += c; if (body.length > MAX_BODY) req.destroy(); });
-  req.on('end', () => {
+// A body too big: answered 413 (not a bare reset), the rest is thrown away unread, and the socket is closed soon after.
+function tooBig(req, res) {
+  // The rest is read and thrown away first, and then answered: a sender still writing would not see an early answer. But
+  // for 2 s at most: then it is answered anyway and cut off.
+  let done = false;
+  const answer = (cut) => {
+    if (done) return; done = true; clearTimeout(t);
+    if (!res.headersSent) { if (cut) res.setHeader('Connection', 'close'); send(res, 413, 'too big'); }
+    if (cut) res.once('finish', () => req.destroy());
+  };
+  const t = setTimeout(() => answer(true), 2000); t.unref();
+  req.removeAllListeners('data'); req.on('data', () => {}); req.once('end', () => answer(false)); req.once('close', () => answer(true));
+  req.resume();
+}
+// Read a whole body of at most limit bytes: cb(Buffer). Content-Length over the limit is refused before a byte is read.
+function readBody(req, res, limit, cb) {
+  if (Number(req.headers['content-length']) > limit) return tooBig(req, res);
+  const parts = []; let size = 0, over = false;
+  req.on('data', (c) => { if (over) return; size += c.length; if (size > limit) { over = true; parts.length = 0; tooBig(req, res); return; } parts.push(c); });
+  req.on('end', () => { if (!over) cb(Buffer.concat(parts)); });
+  req.on('error', () => {});
+}
+function readJson(req, res, cb) {
+  // decoded once, whole: a character split across two network chunks stays whole
+  readBody(req, res, MAX_BODY, (buf) => {
     let msg = null;
-    try { msg = JSON.parse(body); } catch (_) {}
-    try { cb(msg); } catch (_) { try { cb(null); } catch (_) {} }
+    try { msg = JSON.parse(buf.toString('utf8')); } catch (_) {}
+    try { cb(msg); } catch (_) { try { if (!res.headersSent) cb(null); } catch (_) {} }
   });
 }
 
@@ -308,7 +363,7 @@ function logCall(rm, call, events, extra) {
     const line = JSON.stringify(Object.assign({ ts: Date.now(), at: fin(call.at) ? call.at : null, room: str(rm && rm.name, 32),
       field: str(call.field, 16) || (rm && rm.layout && str(rm.layout.name, 40)) || '', pointSec: fin(call.pointSec) && call.pointSec >= 0 && call.pointSec < 86400 ? Math.round(call.pointSec * 10) / 10 : null,
       said: str(call.said, 200), events: events || [] }, extra || {})) + '\n';
-    fs.mkdirSync(path.dirname(CALLOG), { recursive: true });
+    if (!logCall.dir) { fs.mkdirSync(path.dirname(CALLOG), { recursive: true }); logCall.dir = true; }
     fs.appendFile(CALLOG, line, () => {});
     callogSize += Buffer.byteLength(line);
   } catch (_) {}
@@ -409,13 +464,9 @@ function cleanPings(b, serverNow) {
 // 'event' to everyone in the room. Shared by /pings and /glance (v0.6).
 function camPost(req, res, name, clean, event, what, key) {
   if (req.method !== 'POST') return send(res, 405, 'method not allowed');
-  let body = '', over = false;
-  req.setEncoding('utf8');
-  req.on('data', (c) => { if (over) return; body += c; if (body.length > MAX_BODY) { over = true; body = ''; res.once('finish', () => req.destroy()); send(res, 413, 'too big'); } });
-  req.on('end', () => {
-    if (over) return;
+  readBody(req, res, MAX_BODY, (buf) => {
     let b = null;
-    try { b = JSON.parse(body); } catch (_) {}
+    try { b = JSON.parse(buf.toString('utf8')); } catch (_) {}
     const msg = clean(b, Date.now());
     if (!msg) return send(res, 400, 'bad ' + what);
     const rm = room(name); if (!rm) return send(res, 503, 'too many rooms');
@@ -454,27 +505,62 @@ function postGlance(req, res, name) { return camPost(req, res, name, cleanGlance
 // model missing, see asr/setup.sh): GET /ears says ok:false and the HUD falls back to the browser's own recogniser.
 const { spawn } = require('child_process');
 const EAR_MAX_BYTES = 16000 * 2 * 8, EAR_CHUNK_MAX = 65536, EAR_IDLE_MS = 10000;
-const EARS = { proc: null, ready: false, model: '', error: 'starting', buf: '', wait: new Map(), n: 0, utt: new Map() };
+// v0.7.4: bounded and self-healing. At most EAR_MAX_UTT utterances being received at once (the oldest is dropped), at most
+// EAR_QUEUE_MAX waiting for the helper (more: 429, try again), every answer within EAR_TIMEOUT_MS (504), and a helper that
+// has said nothing for that long while it had work is killed and started again, as is one that died (1 s, 2 s, 4 s … 30 s).
+// While the model loads (a cold start, a restart), a post waits for it up to EAR_START_WAIT_MS (15 s), then gets 503 {starting: true} with
+// Retry-After; GET /ears waits the same and then says {ok: false, starting: true}.
+const EAR_MAX_UTT = Number(process.env.ASR_MAX_UTT) || 24, EAR_QUEUE_MAX = Number(process.env.ASR_QUEUE_MAX) || 8;
+const EAR_TIMEOUT_MS = Number(process.env.ASR_TIMEOUT_MS) || 6000, EAR_START_WAIT_MS = Number(process.env.ASR_START_WAIT_MS) || 15000;
+const EAR_LOAD_MS = Number(process.env.ASR_LOAD_MS) || 180000;      // a helper not ready after this long is started again
+const SIDECAR = process.env.ASR_SIDECAR || path.join(__dirname, 'asr', 'asr_sidecar.py');
+const EARS = { proc: null, ready: false, model: '', error: 'starting', buf: '', wait: new Map(), n: 0, utt: new Map(),
+  lastOut: 0, readyAt: 0, restarts: 0, final: false, retry: null, onReady: new Set() };
+const earsStarting = () => !EARS.ready && !EARS.final && process.env.ASR !== 'off';
+function earsReadyNow() { EARS.onReady.forEach((f) => { try { f(); } catch (_) {} }); EARS.onReady.clear(); }
 function earsStart() {
-  if (process.env.ASR === 'off') { EARS.error = 'off'; return; }
+  EARS.retry = null;
+  if (process.env.ASR === 'off') { EARS.error = 'off'; EARS.final = true; return; }
+  EARS.ready = false; EARS.error = EARS.restarts ? 'restarting' : 'starting'; EARS.buf = '';
   let p;
   try {
-    p = spawn(process.env.ASR_PYTHON || 'python3', [path.join(__dirname, 'asr', 'asr_sidecar.py')], { stdio: ['pipe', 'pipe', 'ignore'] });
-  } catch (e) { EARS.error = 'no python'; return; }
+    p = spawn(process.env.ASR_PYTHON || 'python3', [SIDECAR], { stdio: ['pipe', 'pipe', 'ignore'] });
+  } catch (e) { EARS.error = 'no python'; EARS.final = true; earsReadyNow(); return; }
   EARS.proc = p;
-  p.on('error', () => { EARS.ready = false; EARS.error = 'no python'; EARS.proc = null; });
-  p.on('exit', () => {
-    EARS.ready = false; EARS.proc = null; if (!EARS.error || EARS.error === 'starting') EARS.error = 'stopped';
+  const load = setTimeout(() => { if (EARS.proc === p && !EARS.ready) { try { p.kill('SIGKILL'); } catch (_) {} } }, EAR_LOAD_MS);
+  load.unref();
+  let gone = false;
+  const down = (why) => {
+    if (gone) return; gone = true; clearTimeout(load);
+    if (EARS.proc === p) EARS.proc = null;
+    const was = EARS.ready; EARS.ready = false;
     EARS.wait.forEach((cb) => cb({ error: 'stopped' })); EARS.wait.clear();
-  });
+    if (why === 'no python') { EARS.error = 'no python'; EARS.final = true; }
+    if (EARS.final) { earsReadyNow(); return; }       // no model, no python: nothing to restart; the HUD falls back
+    // died or was killed: start again, sooner if it had been running fine for a minute
+    if (was && Date.now() - EARS.readyAt > 60000) EARS.restarts = 0;
+    const ms = Math.min(30000, 1000 * Math.pow(2, EARS.restarts++));
+    EARS.error = 'restarting';
+    EARS.retry = setTimeout(earsStart, ms); EARS.retry.unref();
+  };
+  p.on('error', (e) => down(e && e.code === 'ENOENT' ? 'no python' : 'error'));
+  p.on('exit', () => down('exit'));
+  p.stdin.on('error', () => {});      // a write into a helper that just died: EPIPE, handled by 'exit', never a server crash
+  p.stdout.on('error', () => {});
   p.stdout.setEncoding('utf8');
   p.stdout.on('data', (d) => {
+    EARS.lastOut = Date.now();
     EARS.buf += d;
+    if (EARS.buf.length > 1 << 20) EARS.buf = EARS.buf.slice(-65536);      // a helper printing junk without newlines
     let i;
     while ((i = EARS.buf.indexOf('\n')) >= 0) {
       const line = EARS.buf.slice(0, i); EARS.buf = EARS.buf.slice(i + 1);
       let m = null; try { m = JSON.parse(line); } catch (_) { continue; }
-      if (m && m.ready !== undefined) { EARS.ready = !!m.ready; EARS.model = String(m.model || ''); EARS.error = m.ready ? '' : String(m.error || 'no model'); continue; }
+      if (m && m.ready !== undefined) {
+        EARS.ready = !!m.ready; EARS.model = String(m.model || '').slice(0, 80); EARS.error = m.ready ? '' : String(m.error || 'no model').slice(0, 300);
+        if (m.ready) EARS.readyAt = Date.now(); else EARS.final = true;       // no model: it will not get better by itself
+        clearTimeout(load); earsReadyNow(); continue;
+      }
       const cb = m && EARS.wait.get(m.id);
       if (cb) { EARS.wait.delete(m.id); cb(m); }
     }
@@ -489,55 +575,104 @@ function earsDecode(buf, enc) {
   return buf.length % 2 ? buf.subarray(0, buf.length - 1) : buf;
 }
 setInterval(() => { const now = Date.now(); EARS.utt.forEach((u, k) => { if (now - u.at > EAR_IDLE_MS) EARS.utt.delete(k); }); }, 5000).unref();
+const jsonOut = (res, code, o, retry) => { if (retry) res.setHeader('Retry-After', String(retry)); send(res, code, JSON.stringify(o), 'application/json'); };
+// Wait (at most ms) for the helper to finish loading; then cb().
+function whenReady(ms, cb) {
+  if (!earsStarting() || EARS.onReady.size >= 64) return cb();
+  let done = false; const go = () => { if (done) return; done = true; clearTimeout(t); EARS.onReady.delete(go); cb(); };
+  const t = setTimeout(go, ms); EARS.onReady.add(go);
+}
+function earsNotReady(res) {
+  if (earsStarting()) return jsonOut(res, 503, { ok: false, starting: true, error: EARS.error || 'starting' }, 2);
+  return jsonOut(res, 503, { ok: false, error: EARS.error || 'not ready' });
+}
+function getEars(req, res) {
+  whenReady(EAR_START_WAIT_MS, () => {
+    if (res.destroyed) return;
+    const o = { ok: EARS.ready, model: EARS.model, error: EARS.error };
+    if (earsStarting()) { o.starting = true; res.setHeader('Retry-After', '2'); }
+    send(res, 200, JSON.stringify(o), 'application/json');
+  });
+}
 function postEars(req, res, url) {
   const ear = String(url.searchParams.get('ear') || '').replace(/[^\w-]/g, '').slice(0, 40);
   const seq = Number(url.searchParams.get('seq')), end = url.searchParams.get('end') === '1';
   const enc = url.searchParams.get('enc') === 's16' ? 's16' : 'mulaw', rate = Number(url.searchParams.get('rate')) || 16000;
   if (!ear || !Number.isInteger(seq) || seq < 0 || [8000, 16000].indexOf(rate) < 0) return send(res, 400, 'bad ears');
-  if (!EARS.ready) return send(res, 503, JSON.stringify({ ok: false, error: EARS.error || 'not ready' }), 'application/json');
-  const parts = []; let size = 0, over = false;
-  req.on('data', (c) => { if (over) return; size += c.length; if (size > EAR_CHUNK_MAX) { over = true; res.once('finish', () => req.destroy()); send(res, 413, 'too big'); return; } parts.push(c); });
-  req.on('end', () => {
-    if (over) return;
+  if (EARS.final || process.env.ASR === 'off') return earsNotReady(res);
+  readBody(req, res, EAR_CHUNK_MAX, (body) => whenReady(EAR_START_WAIT_MS, () => {
+    if (res.destroyed) return;
+    if (!EARS.ready) return earsNotReady(res);
     let u = EARS.utt.get(ear);
-    if (seq === 0) { u = { parts: [], bytes: 0, next: 0, at: 0 }; EARS.utt.set(ear, u); }
+    if (seq === 0) {
+      u = { parts: [], bytes: 0, next: 0, at: 0, lastLen: -1 };
+      EARS.utt.delete(ear); EARS.utt.set(ear, u);
+      while (EARS.utt.size > EAR_MAX_UTT) EARS.utt.delete(EARS.utt.keys().next().value);     // the oldest goes
+    }
+    // the same piece twice (a page that sent it again after a lost answer): taken once, answered as before
+    if (u && seq === u.next - 1 && seq > 0 && !end && body.length === u.lastLen) { u.at = Date.now(); return send(res, 204, ''); }
     if (!u || seq !== u.next) { EARS.utt.delete(ear); return send(res, 409, 'out of order'); }
-    const pcm = earsDecode(Buffer.concat(parts), enc);
-    u.next++; u.at = Date.now();
+    const pcm = earsDecode(body, enc);
+    u.next++; u.at = Date.now(); u.lastLen = body.length;
     if (u.bytes + pcm.length <= EAR_MAX_BYTES) { u.parts.push(pcm); u.bytes += pcm.length; }   // past 8 s: the rest is dropped
     if (!end) return send(res, 204, '');
     EARS.utt.delete(ear);
-    if (!EARS.proc || !EARS.ready) return send(res, 503, JSON.stringify({ ok: false, error: EARS.error || 'not ready' }), 'application/json');
-    const id = ear + '.' + (++EARS.n), t0 = Date.now();
-    const timer = setTimeout(() => { if (EARS.wait.delete(id)) send(res, 504, JSON.stringify({ ok: false, error: 'slow' }), 'application/json'); }, 6000);
+    if (!EARS.proc || !EARS.ready) return earsNotReady(res);
+    if (EARS.wait.size >= EAR_QUEUE_MAX) return jsonOut(res, 429, { ok: false, busy: true, error: 'busy' }, 1);
+    const id = ear + '.' + (++EARS.n), t0 = Date.now(), p = EARS.proc;
+    const timer = setTimeout(() => {
+      if (!EARS.wait.delete(id)) return;
+      jsonOut(res, 504, { ok: false, error: 'slow' });
+      // nothing at all from the helper since this went in: it is stuck, not busy. Kill it; it is started again.
+      if (EARS.proc === p && EARS.lastOut < t0) { try { p.kill('SIGKILL'); } catch (_) {} }
+    }, EAR_TIMEOUT_MS);
     EARS.wait.set(id, (m) => {
       clearTimeout(timer);
-      if (m.error) return send(res, 500, JSON.stringify({ ok: false, error: String(m.error).slice(0, 100) }), 'application/json');
+      // 500, not 503, also when the helper died under it: the v0.7.3 page takes any 503 as "no speech on this server" and
+      // stops sending for the day, while the helper is back in a second or two (posts meanwhile wait for it).
+      if (m.error) return jsonOut(res, 500, { ok: false, error: String(m.error).slice(0, 100), restarting: m.error === 'stopped' || undefined });
       send(res, 200, JSON.stringify({ ok: true, text: String(m.text || '').slice(0, 300), alt: typeof m.alt === 'string' ? m.alt.slice(0, 300) : undefined, ms: Date.now() - t0, asrMs: m.ms }), 'application/json');   // alt: v0.7.1 second reading
     });
-    try { EARS.proc.stdin.write(JSON.stringify({ id, rate, pcm: Buffer.concat(u.parts).toString('base64') }) + '\n'); }
-    catch (_) { EARS.wait.delete(id); clearTimeout(timer); send(res, 503, JSON.stringify({ ok: false, error: 'stopped' }), 'application/json'); }
-  });
+    try { p.stdin.write(JSON.stringify({ id, rate, pcm: Buffer.concat(u.parts).toString('base64') }) + '\n'); }
+    catch (_) { EARS.wait.delete(id); clearTimeout(timer); jsonOut(res, 500, { ok: false, error: 'stopped', restarting: true }); }
+  }));
 }
 // ---------- end of ears (v0.7) ----------
+
+// Routes that read or change the game: with HUD_KEY set they need the key (v0.7.4).
+const GUARDED_GET = new Set(['/events', '/state', '/layout']);
+function guarded(req, url) {
+  if (req.method === 'GET' || req.method === 'HEAD') return GUARDED_GET.has(url.pathname);
+  return url.pathname === '/state' || url.pathname === '/layout' || url.pathname === '/pings' || url.pathname === '/glance' || url.pathname === '/ears';
+}
+// A heartbeat every second for every live client (one timer for the whole server, one message per room): the HUD shows
+// NO SIGNAL after 3 s of silence. spotterAt = when a spotter last said "still here".
+setInterval(() => rooms.forEach((r) => { if (r.clients.size) broadcast(r, 'clock', beat(r)); }), 1000).unref();
 
 function handle(req, res) {
   let url;
   try { url = new URL(req.url, 'http://localhost'); } catch (_) { return send(res, 400, 'bad request'); }     // "//", "/\\", "//x:99999/" …
   const name = url.searchParams.get('room');
   const full = () => send(res, 503, 'too many rooms');
+  const authOk = authed(req, res, url);     // also leaves the key cookie when ?key= is good (pages too)
+  if (!authOk && guarded(req, url)) {
+    res.setHeader('Connection', 'close');
+    return send(res, 401, JSON.stringify({ ok: false, error: 'key' }), 'application/json');
+  }
 
   if (url.pathname === '/events' && req.method === 'GET') {
     const rm = room(name); if (!rm) return full();
+    if (nClients >= MAX_CLIENTS || rm.clients.size >= MAX_ROOM_CLIENTS) { res.setHeader('Retry-After', '5'); return send(res, 503, 'too many live clients'); }
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    if (req.socket.setNoDelay) req.socket.setNoDelay(true);
     res.write('retry: 2000\n\n');
     res.write(sse('layout', { layout: rm.layout }));
     res.write(sse(null, message(rm)));
-    rm.clients.add(res);
-    // A heartbeat every second: the HUD shows NO SIGNAL after 3 s of silence. spotterAt = when a spotter last said "still here".
-    const tick = setInterval(() => push(res, sse('clock', beat(rm))), 1000);
-    req.on('close', () => { clearInterval(tick); rm.clients.delete(res); });
+    rm.clients.add(res); nClients++;
+    let gone = false;
+    const bye = () => { if (gone) return; gone = true; if (rm.clients.delete(res)) nClients--; };
+    req.on('close', bye); res.on('close', bye); res.on('error', bye);
     return;
   }
   if (url.pathname === '/state' && req.method === 'GET') {
@@ -548,7 +683,7 @@ function handle(req, res) {
     return send(res, 200, JSON.stringify({ serverNow: Date.now() }), 'application/json');
   }
   if (url.pathname === '/state' && req.method === 'POST') {
-    return readJson(req, (msg) => {
+    return readJson(req, res, (msg) => {
       if (!msg) return send(res, 400, 'bad json');
       if (typeof msg !== 'object' || Array.isArray(msg)) return send(res, 400, 'bad message');
       const rm = room(name); if (!rm) return full();
@@ -559,7 +694,7 @@ function handle(req, res) {
     return send(res, 200, JSON.stringify({ layout: room(name, false).layout }), 'application/json');
   }
   if (url.pathname === '/layout' && req.method === 'POST') {
-    return readJson(req, (msg) => {
+    return readJson(req, res, (msg) => {
       if (!msg || !msg.layout || typeof msg.layout !== 'object' || !Array.isArray(msg.layout.pieces)) return send(res, 400, 'bad layout');
       const rm = room(name); if (!rm) return full();
       const lay = msg.layout, now = Date.now();
@@ -572,28 +707,43 @@ function handle(req, res) {
       } else lay.savedAt = now;
       rm.layout = lay;
       broadcast(rm, 'layout', { layout: rm.layout });
-      save(true, () => send(res, 200, JSON.stringify({ savedAt: lay.savedAt }), 'application/json'));     // on disk before "saved"
+      // on disk before "saved"; a disk that refuses the write is said (onDisk: false): the map is live, but not kept
+      save(true, (err) => send(res, 200, JSON.stringify(err ? { savedAt: lay.savedAt, onDisk: false } : { savedAt: lay.savedAt }), 'application/json'));
     });
   }
 
-  if (url.pathname === '/ears' && req.method === 'GET') return send(res, 200, JSON.stringify({ ok: EARS.ready, model: EARS.model, error: EARS.error }), 'application/json');
+  if (url.pathname === '/ears' && req.method === 'GET') return getEars(req, res);
   if (url.pathname === '/ears' && req.method === 'POST') return postEars(req, res, url);   // speech to text (v0.7)
   if (url.pathname === '/pings') return postPings(req, res, name);     // camera pings (v0.6)
   if (url.pathname === '/glance') return postGlance(req, res, name);   // camera glance (v0.6)
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
   const rel = ROUTES[url.pathname] || url.pathname.replace(/^\/+/, '');
   const file = path.normalize(path.join(PUB, rel));
-  if (!file.startsWith(PUB + path.sep)) return send(res, 404, 'not found');
+  if (!file.startsWith(PUB + path.sep) || hidden(file)) return send(res, 404, 'not found');
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'not found');
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(data);
+    // no-referrer: a page opened as /hud?key=… never hands its address (and the key) to another site
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer' });
+    res.end(req.method === 'HEAD' ? undefined : data);
   });
+}
+// Never over HTTP, wherever HUD_DATA points (even inside public/): the saved rooms, the callout log, temp and dot files.
+const DATA_UNDER_PUB = DATA_DIR !== PUB && DATA_DIR.startsWith(PUB + path.sep);   // a data folder inside public/: hidden whole
+function hidden(file) {
+  return (DATA_UNDER_PUB && file.startsWith(DATA_DIR + path.sep)) || /\.(jsonl|tmp|end)$/i.test(file) ||
+    path.basename(file) === path.basename(DATA) || path.basename(file).startsWith('.');
 }
 
 // One bad request must never take the server (and every lens' link) down.
 const server = http.createServer((req, res) => {
   try { handle(req, res); } catch (_) { try { send(res, 400, 'bad request'); } catch (_) { res.destroy(); } }
 });
+// A client that never finishes its headers or its body is cut off (an open SSE answer is not affected: these time the request).
+server.headersTimeout = 15000;
+server.requestTimeout = 30000;
+server.on('clientError', (err, sock) => { try { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else sock.destroy(); } catch (_) {} });
+// Last line of defence: an error nobody caught is logged and the link stays up (a crash = every lens dark for a cold start).
+process.on('uncaughtException', (e) => { try { console.error('uncaught: ' + (e && e.stack || e)); } catch (_) {} });
+if (!KEYS.length) console.warn('WARNING: HUD_KEY is not set: anyone who knows this address can post callouts, new points, layouts and pings to any room, and read them. Set HUD_KEY=<secret> and open /hud?key=<secret> once.');
 
 server.listen(PORT, '0.0.0.0', () => console.log('Speedball HUD team link on port ' + PORT + '  (/hud  /spotter  /editor)'));

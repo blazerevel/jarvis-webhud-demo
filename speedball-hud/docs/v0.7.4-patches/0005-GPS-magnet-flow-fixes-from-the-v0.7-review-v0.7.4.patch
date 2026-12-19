@@ -1,0 +1,2024 @@
+From e536b6d327ba2f590fb1f55638011534df2b3180 Mon Sep 17 00:00:00 2001
+From: fix-gps <x@x>
+Date: Sat, 19 Dec 2026 00:14:29 +0000
+Subject: [PATCH 5/6] GPS magnet + flow fixes from the v0.7 review (v0.7.4)
+
+gpsmagnet.js: ends switch is one absolute state (auto-detected end switch
+mirrors the field; setFlip sets, never toggles); re-zero only on a calm
+stand, start box not taken for drift (deadband + empirical-Bayes shrink,
+cap, jump rollback, fades between points, phone speed stops a stand);
+reach measured from the last fix used, jumps need 5 agreeing fixes;
+callouts hold until GPS is >max(12 m, 2x acc) away for 5 s; sure is
+false when stale/after dropout/jump/claim conflict/no acc and accounts
+for drift per axis; BASE/HOME one place; bad timestamps/acc handled;
+new point re-arms the re-zero.
+field.js magnet: candidate forgotten across a fix gap.
+flow.js: spotless outs, outs at a spot, no guesses before the horn,
+n=0 / count 0 respected. hud.html: future-stamped fixes, new point
+reset before every fix, speed passed, outs of earlier points ignored.
+Tests: tests/test_gps_v074.js, tests/test_flow_v074.js, tests/gpssim/.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ public/field.js                |  25 +-
+ public/flow.js                 |  54 +++--
+ public/gpsmagnet.js            | 420 +++++++++++++++++++++++++--------
+ public/hud.html                |  17 +-
+ tests/gpssim/compare.js        |  47 ++++
+ tests/gpssim/lib.js            | 123 ++++++++++
+ tests/gpssim/repro_edge.js     |  62 +++++
+ tests/gpssim/repro_ends.js     |  21 ++
+ tests/gpssim/repro_flow.js     |  78 ++++++
+ tests/gpssim/repro_home.js     |  16 ++
+ tests/gpssim/repro_reach.js    |  32 +++
+ tests/gpssim/repro_rezero.js   |  52 ++++
+ tests/gpssim/repro_startbox.js |  25 ++
+ tests/gpssim/run_all.sh        |   7 +
+ tests/gpssim/sim.js            | 125 ++++++++++
+ tests/gpssim/sim_claim.js      |  34 +++
+ tests/test_flow_v074.js        |  91 +++++++
+ tests/test_gps_v074.js         | 342 +++++++++++++++++++++++++++
+ tests/test_gpsmagnet.js        |  24 +-
+ 19 files changed, 1463 insertions(+), 132 deletions(-)
+ create mode 100644 tests/gpssim/compare.js
+ create mode 100644 tests/gpssim/lib.js
+ create mode 100644 tests/gpssim/repro_edge.js
+ create mode 100644 tests/gpssim/repro_ends.js
+ create mode 100644 tests/gpssim/repro_flow.js
+ create mode 100644 tests/gpssim/repro_home.js
+ create mode 100644 tests/gpssim/repro_reach.js
+ create mode 100644 tests/gpssim/repro_rezero.js
+ create mode 100644 tests/gpssim/repro_startbox.js
+ create mode 100755 tests/gpssim/run_all.sh
+ create mode 100644 tests/gpssim/sim.js
+ create mode 100644 tests/gpssim/sim_claim.js
+ create mode 100644 tests/test_flow_v074.js
+ create mode 100644 tests/test_gps_v074.js
+
+diff --git a/public/field.js b/public/field.js
+index e4b848e..49bbcdd 100644
+--- a/public/field.js
++++ b/public/field.js
+@@ -298,15 +298,30 @@
+   // A position that is not a bunker's (GPS, or any rough x, y) is snapped to the nearest bunker's spot, never to open
+   // field. It moves to another bunker only once that one has been clearly nearer (by MARGIN feet) for HOLD_MS without a
+   // break: GPS that wanders a few feet does not make the marker jump. reset() puts it on the base (start of a point).
++  // v0.7.4: "without a break" now also means without a gap in the fixes: a dropout longer than GAP_MS starts the wait
++  // again, so one fix after a dropout never moves the marker. feed(x, y, t, exclude): exclude names a spot that is not a
++  // choice right now (the GPS magnet keeps BASE and HOME, 3.5 ft apart, as one place).
+   function magnet(opt) {
+     opt = opt || {};
+-    var HOLD_MS = opt.holdMs || 2000, MARGIN = opt.margin == null ? 3 : opt.margin, side = opt.side || 'us';
+-    var m = { cur: null, cand: null, since: 0 };
++    var HOLD_MS = opt.holdMs || 2000, MARGIN = opt.margin == null ? 3 : opt.margin, side = opt.side || 'us', GAP_MS = opt.gapMs || 2500;
++    var m = { cur: null, cand: null, since: 0, lastT: null };
+     function spot(name) { for (var i = 0; i < F.SPOTS.length; i++) if (F.SPOTS[i].name === name) return F.SPOTS[i]; return null; }
+-    m.reset = function () { m.cur = spot('BASE'); m.cand = null; m.since = 0; return m.cur; };
+-    m.feed = function (x, y, t) {
++    function nearest(x, y, exclude) {
++      if (!exclude) return nearestSpot(x, y, null, side);
++      var best = null, bd = Infinity;
++      F.SPOTS.forEach(function (s) {
++        if ((side && s.side !== side) || s.name === exclude) return;
++        var d = Math.hypot(s.x - x, s.y - y);
++        if (d < bd) { bd = d; best = s; }
++      });
++      return best ? { name: best.name, x: best.x, y: best.y, side: best.side, d: bd } : null;
++    }
++    m.reset = function () { m.cur = spot('BASE'); m.cand = null; m.since = 0; m.lastT = null; return m.cur; };
++    m.feed = function (x, y, t, exclude) {
+       if (!(isFinite(x) && isFinite(y))) return m.cur;
+-      var best = nearestSpot(x, y, null, side), now;
++      if (m.cand && m.lastT != null && isFinite(t) && t - m.lastT > GAP_MS) m.cand = null;   // a dropout: the wait starts again
++      if (isFinite(t)) m.lastT = t;
++      var best = nearest(x, y, exclude), now;
+       if (!best) return m.cur;
+       if (!m.cur || !spot(m.cur.name)) { m.cur = spot(best.name); m.cand = null; return m.cur; }
+       if (best.name === m.cur.name) { m.cand = null; return m.cur; }
+diff --git a/public/flow.js b/public/flow.js
+index 4b502fb..06f683b 100644
+--- a/public/flow.js
++++ b/public/flow.js
+@@ -1,14 +1,17 @@
+ /* Flow (v0.7-flow): expected positions ("guesses") and lane hints, from the flow research (public/flowdata.js).
+    GUESSES ARE NOT SIGHTINGS. They come from research priors (written sources + a simulation on the true-size maps,
+    mostly low / medium confidence) and are only there so the map is not empty when nobody calls. Real callouts always
+-   win: an "out" removes one guess of that side, a called position pins one player there and removes the nearest guess.
++   win: an "out" removes one guess of that side (v0.7.4: the guess at or nearest the spot called out; a spotless "one out"
++   the least likely guess of that side), a called position pins one player there and removes the nearest guess.
+ 
+    Pure: loads in a browser (window.FLOW) and in Node (require). Frame as public/fields.js: feet, origin at the field
+    centre, x+ dorito side, y+ toward OUR base. F is the loaded field (window.FIELD: BUNKERS, SPOTS).
+ 
+    FLOW.guess(DATA, F, o) -> { them: [guess], us: [guess], zones: {them: {S, C, D}, us: {...}}, sec }
+-     o: { fieldId, sec (seconds since the point started), profile 'rec' | 'team', n (players a side, 5),
+-          players: [{id, team 'us'|'them', x, y, spot, out, seenAt}], me: {x, y, spot}, alive: {us, them} (optional),
++     o: { fieldId, sec (seconds since the point started; below 0, before the horn: no guesses), profile 'rec' | 'team',
++          n (players a side, 5; 0 is 0), players: [{id, team 'us'|'them', x, y, spot, out, seenAt}] (an out with no x, y is a
++          spotless out), outs: {us, them} (optional: spotless outs this point, "one out", that no mark records),
++          me: {x, y, spot}, alive: {us, them} (optional; a called count wins, 0 included),
+           prev: the last result (keeps each guess's id and slides it to its new spot) , now (ms, for the slide) }
+      guess: { id, team, spot, x, y, zone 'S'|'C'|'D', w (expected bodies there, 0..2), sure: w >= SHOW_W
+               (a spot guess; else only a zone guess), conf 'low'|'medium', fx, fy, movedAt }
+@@ -65,18 +68,23 @@
+   }
+   function confOf(fd, spot, profile) { var c = fd.conf[spot]; return (c && c[profile === 'team' ? 'team' : 'rec']) || 'low'; }
+ 
+-  function side(fd, F, idx, o, team, nAlive, pins, drop) {
++  // nAlive bodies of this side, minus the guesses at the spots called out (outsAt: one guess each, the one at or nearest
++  // the spot), minus spotless outs (the least likely guesses), minus the guesses nearest drop (him) and pins (sightings).
++  function side(fd, F, idx, o, team, nAlive, pins, drop, outsAt, spotless) {
+     var tab = table(fd, o.profile, o.n, o.sec), cap = (fd.cap || {})[o.profile === 'team' ? 'team' : 'rec'] || 2;
+-    var al = allocate(tab, Math.max(0, nAlive), cap), g = [], i, s, a, k;
++    var al = allocate(tab, Math.max(0, nAlive + outsAt.length), cap), g = [], i, s, a, k;
+     for (i = 0; i < al.length; i++) {
+       a = al[i]; s = idx[team === 'them' ? 'their ' + a.spot : a.spot];
+       if (!s) continue;                                        // a spot the loaded map does not have (an edited map)
+       g.push({ team: team, spot: s.name, x: s.x, y: s.y, w: Math.round(Math.min(2, a.w) * 100) / 100, sure: a.w >= SHOW_W, zone: zoneOf(F, s.x), conf: confOf(fd, a.spot, o.profile) });
+     }
++    for (i = 0; i < outsAt.length; i++) { k = nearestIdx(g, outsAt[i].x, outsAt[i].y); if (k >= 0) g.splice(k, 1); }
++    for (i = 0; i < spotless && g.length; i++) { k = lowest(g); g.splice(k, 1); }
+     for (i = 0; i < drop.length; i++) { k = nearestIdx(g, drop[i].x, drop[i].y); if (k >= 0) g.splice(k, 1); }
+     for (i = 0; i < pins.length; i++) { k = nearestIdx(g, pins[i].x, pins[i].y); if (k >= 0) g.splice(k, 1); }
+     return g;
+   }
++  function lowest(g) { var i, k = 0; for (i = 1; i < g.length; i++) if (g[i].w < g[k].w || (g[i].w === g[k].w && g[i].spot > g[k].spot)) k = i; return k; }
+   // keep ids from the last result: the same spot keeps its guess; the rest move to the nearest new spot and slide there
+   function carry(g, prev, team, now) {
+     var old = (prev && prev[team]) || [], used = [], i, j, d, bd, bj, n = 0, id = 1;
+@@ -101,23 +109,31 @@
+ 
+   function guess(DATA, F, o) {
+     o = o || {};
+-    var fd = DATA && DATA[o.fieldId], idx = spotIndex(F), n = o.n || 5, ps = Array.isArray(o.players) ? o.players : [];
++    var fd = DATA && DATA[o.fieldId], idx = spotIndex(F), n = finite(o.n) && o.n >= 0 ? Math.round(o.n) : 5, ps = Array.isArray(o.players) ? o.players : [];
+     var res = { them: [], us: [], zones: null, sec: o.sec || 0, profile: o.profile === 'team' ? 'team' : 'rec' };
+-    if (!fd) { res.zones = { them: zoneCount(F, [], []), us: zoneCount(F, [], []) }; return res; }
+-    o = { fieldId: o.fieldId, sec: o.sec, profile: res.profile, n: n, me: o.me, alive: o.alive, prev: o.prev, now: o.now || 0, players: ps };
+-    var outT = 0, outU = 0, seenT = [], seenU = [], i, p;
++    // nothing to guess: no research for this field, nobody a side, or the point has not started (before the horn)
++    if (!fd || !n || (finite(o.sec) && o.sec < 0)) { res.zones = { them: zoneCount(F, [], []), us: zoneCount(F, [], []) }; return res; }
++    o = { fieldId: o.fieldId, sec: o.sec, profile: res.profile, n: n, me: o.me, alive: o.alive, prev: o.prev, now: o.now || 0, players: ps, outs: o.outs };
++    var outT = [], outU = [], seenT = [], seenU = [], blindT = 0, blindU = 0, i, p, aliveT, aliveU;
+     for (i = 0; i < ps.length; i++) {
+-      p = ps[i]; if (!p || !finite(p.x) || !finite(p.y)) continue;
+-      if (p.team === 'them') { if (p.out) outT++; else seenT.push(p); }
+-      else if (p.team === 'us' && !p.me) { if (p.out) outU++; else seenU.push(p); }
++      p = ps[i]; if (!p || (p.team !== 'them' && p.team !== 'us') || (p.team === 'us' && p.me)) continue;
++      if (!finite(p.x) || !finite(p.y)) { if (p.out) { if (p.team === 'them') blindT++; else blindU++; } continue; }   // a spotless out
++      if (p.team === 'them') { if (p.out) outT.push(p); else seenT.push(p); }
++      else { if (p.out) outU.push(p); else seenU.push(p); }
+     }
+-    var aliveT = n - outT, aliveU = n - outU;                   // his team: n with him
+-    if (o.alive && finite(o.alive.them) && o.alive.them >= 0) aliveT = Math.min(n, Math.round(o.alive.them));   // a called count wins
+-    if (o.alive && finite(o.alive.us) && o.alive.us >= 1) aliveU = Math.min(n, Math.round(o.alive.us));
+-    seenT = seenT.slice(0, Math.max(0, aliveT)); seenU = seenU.slice(0, Math.max(0, aliveU - 1));
+-    res.them = side(fd, F, idx, o, 'them', aliveT, seenT, []);
++    if (o.outs && finite(o.outs.them) && o.outs.them > 0) blindT += Math.round(o.outs.them);
++    if (o.outs && finite(o.outs.us) && o.outs.us > 0) blindU += Math.round(o.outs.us);
++    aliveT = n - outT.length - blindT; aliveU = n - outU.length - blindU;     // his team: n with him
++    // a called count wins (0 too): it already counts every out, so the outs only say WHICH guesses go
++    if (o.alive && finite(o.alive.them) && o.alive.them >= 0) { aliveT = Math.min(n, Math.round(o.alive.them)); blindT = 0; }
++    if (o.alive && finite(o.alive.us) && o.alive.us >= 0) { aliveU = Math.min(n, Math.round(o.alive.us)); blindU = 0; }
++    aliveT = Math.max(0, aliveT); aliveU = Math.max(0, aliveU);
++    // the outs at a spot take the guess there: so many more are drawn first, and those go (never more than there are)
++    outT = outT.slice(0, Math.max(0, n - aliveT)); outU = outU.slice(0, Math.max(0, n - aliveU));
++    seenT = seenT.slice(0, aliveT); seenU = seenU.slice(0, Math.max(0, aliveU - 1));
++    res.them = side(fd, F, idx, o, 'them', aliveT + blindT, seenT, [], outT, blindT);
+     var me = o.me && finite(o.me.x) && finite(o.me.y) ? o.me : (idx.BASE || { x: 0, y: 80 });
+-    res.us = side(fd, F, idx, o, 'us', aliveU, seenU, [me]);  // the guess nearest him is him
++    res.us = aliveU > 0 ? side(fd, F, idx, o, 'us', aliveU + blindU, seenU, [me], outU, blindU) : [];   // the guess nearest him is him
+     carry(res.them, o.prev, 'them', o.now); carry(res.us, o.prev, 'us', o.now);
+     res.zones = { them: zoneCount(F, res.them, seenT), us: zoneCount(F, res.us, seenU) };
+     return res;
+@@ -216,7 +232,7 @@
+   }
+ 
+   var FLOW = { guess: guess, at: at, lanes: lanes, los: los, zoneOf: zoneOf, table: table, allocate: allocate,
+-    SHOW_W: SHOW_W, TIGHT_FT: TIGHT_FT, SLIDE_MS: SLIDE_MS, VERSION: '0.1' };
++    SHOW_W: SHOW_W, TIGHT_FT: TIGHT_FT, SLIDE_MS: SLIDE_MS, VERSION: '0.1.1' };
+   if (typeof module !== 'undefined' && module.exports) module.exports = FLOW;
+   if (typeof window !== 'undefined') window.FLOW = FLOW;
+ })(this);
+diff --git a/public/gpsmagnet.js b/public/gpsmagnet.js
+index d0888df..dcf0d98 100644
+--- a/public/gpsmagnet.js
++++ b/public/gpsmagnet.js
+@@ -4,21 +4,37 @@
+ 
+    His rules: the marker always sits behind the nearest bunker (never in open field); it moves only once GPS has
+    clearly favoured another bunker for a couple of seconds; every point starts on the base ("like magnets"). A spoken
+-   "I'm in X" wins: GPS moves him off X only if it then clearly favours another bunker for the whole hold again.
++   "I'm in X" wins (v0.7.4: it holds until GPS shows him clearly and steadily far from X, a new callout or a new point).
+ 
+    The field frame comes from two held stops: our base, then their base (walkmap.js averages each hold). The base-to-base
+    line gives the centre, the direction and the measured length. Which side is the dorito side follows the HUD's own
+-   side setting (flip): flip = false means the snake is on his left when he faces their base from his own, so field
+-   x+ (dorito) is on his right. A constant GPS offset cancels, because the frame is built from places he stood.
++   side setting (flip) at calibration: flip = false means the snake is on his left when he faces their base from his own,
++   so field x+ (dorito) is on his right. A constant GPS offset cancels, because the frame is built from places he stood.
+    Units: GPS in degrees, the local plane in metres (walkmap.project), the field in feet as in field.js.
+ 
+    v0.7, because a phone's GPS error is mostly a slow drift (5-15 ft that wanders over minutes), not noise:
+-   - re-zero at every point: while he stands still on the base before the horn, the gap between where GPS puts him and
+-     the base is learnt and taken off every fix of that point (at most 40 ft; never learnt while he moves).
+-   - reach limit: the marker never jumps to a bunker he could not have run to since it last moved (25 ft/s + 15 ft).
+-   - after "I'm in X" GPS must favour another bunker twice as clearly for 15 s.
+-   - sure: status().sure is false when the fix is weak, the point was not re-zeroed and the fix is not sharp, or he is
+-     between two bunkers; the lens then shows the spot with a "?". */
++   - re-zero at every point: while he stands calmly on the base before the horn, the gap between where GPS puts him and
++     the base tells the drift, and it is taken off every fix of that point.
++   - reach limit, after "I'm in X", sure: see v0.7.4.
++
++   v0.7.4 (review fixes; tests/test_gps_v074.js, numbers from tests/gpssim/compare.js):
++   - ends: the end he plays from is one absolute state. setFlip() sets it from the HUD's side setting only when that
++     setting changes, and never toggles it; an end switch GPS finds by itself mirrors the field across the 50 (base AND
++     snake side), it no longer turns it round (snake and dorito were swapped).
++   - re-zero: only a calm stand (5 s, no trend, no jump) at the base counts; his own place in the start box (±12 ft
++     across, a few ft along) is not taken for drift; what is taken is shrunk by how big the drift has shown itself to be
++     and capped; a stand that turns out to be a GPS jump is taken back; a gap from an earlier point fades, it is not
++     carried on. Re-zero on is never worse than off in the simulations (start box ±12 ft and walking in included).
++   - reach: a fix further than a sprint since the last fix USED (not since the marker moved) is a jump and is not used;
++     only 5 fixes in a row that agree with each other move him that far.
++   - a dropout: nothing from before it is mixed in, the magnet's wait starts again (one fix after it moves nothing).
++   - sure: false for a fix older than 2 s, right after a dropout or a jump, while his callout and GPS disagree, without
++     the phone's ± figure, and unless the next bunker is clearly further for how far off GPS may be (noise AND drift).
++   - BASE and HOME (3.5 ft apart on some maps) are one place: BASE until he has left the base this point, then HOME.
++   - bad input: a fix stamped in the future is taken as when it came; no ± figure is taken as ±8 m; times in seconds are
++     turned into ms; a clock that steps back or is off is followed, fixes are not dropped for ever.
++   - a new point (reset) is NEW POINT, not the horn: he may still be out on the field; the re-zero waits until he is back
++     and standing at the base. */
+ (function (root) {
+   'use strict';
+ 
+@@ -38,16 +54,45 @@
+     baseZone: 30,          // ends: on the base marker but standing within 30 ft of THEIR base...
+     baseFar: 60,           // ...and at least 60 ft further from ours...
+     swapMs: 2500,          // ...for 2.5 s: the teams have switched ends
+-    zeroMs: 4000, zeroFixes: 5,   // v0.7 re-zero: still on the base this long, with this many fixes, before the gap is learnt
+-    zeroStill: 12,         // "still": half the fixes within this many feet of their middle
+-    zeroDead: 3,           // feet of gap ignored (soft: a 15 ft gap is taken as 12 ft)
+-    zeroPrior: 2,          // the gap counts fully only with many fixes: n / (n + 2) of it is taken
+-    zeroMax: 40,           // a gap bigger than this is not taken (he was not on the base, or the calibration is off)
+-    reachFtS: 25, reachFt: 15,   // reach limit: a sprint, plus slack
+-    claimMs: 15000         // after "I'm in X": GPS needs twice the margin this long
++    // v0.7.4 re-zero: only while he stands CALMLY at the base (no trend in the fixes, spread within the phone's figure)
++    // for zeroMs with zeroFixes fixes; only the part of the gap beyond his possible place in the start box is taken.
++    zeroMs: 5000, zeroFixes: 5, zeroWinMs: 12000,
++    zeroStill: 12,         // "calm": the fixes' spread (per axis) within this many feet, or 1.6 x the phone's figure
++    zeroV: 1.5,            // ...and no walk: the fixes' trend under this many ft/s (or what their noise cannot tell apart)
++    zeroVK: 2,             // ...(the noise part: this many sigmas of the trend the fixes can show)
++    zeroSpeed: 0.8,        // m/s: the phone's own speed above this is walking, not standing (when the phone gives a speed)
++    zeroCalmN: 3,          // ...and calm on this many fixes in a row before anything is learnt
++    zeroGate: 45,          // only fixes within this many feet of the base spot count as "at the base"
++    zeroJumpFt: 25,        // a fix this far (or 2.5 x the phone's figure) from the others: a jump, the stand starts over
++    zeroDeadX: 9,          // the start box: this much of the gap across the field is taken as his own place in it...
++    zeroDeadY: 3,          // ...and this much along it (he stands at the back line)
++    zeroDeadAdapt: true,   // ...less of it once the stands show a drift bigger than zeroDrift
++    zeroBoxX: 12,          // ...and beyond that, across the field he may still be anywhere ±12 ft (shrinks what is taken)
++    zeroDrift: 8, zeroDriftN: 1,   // drift before any stand has shown it: about 8 ft per axis, worth one stand
++    zeroMax: 40,           // a gap bigger than this is not taken (he was not on the base, or the calibration is off). <= 0: no re-zero
++    zeroCap: 25,           // the most that is ever taken off
++    zeroTau: 120000,       // a gap learnt in an earlier point fades with this time constant (ms); it is not verified any more
++    reachFtS: 25, reachFt: 15, reachAccK: 1.5,   // reach: a sprint since the last fix used, plus slack, plus the fix's own spread
++    jumpFixes: 5,          // ...a jump is believed only when this many fixes in a row (5 s) agree with each other
++    gapMs: 2500,           // no fix used for this long: a dropout (the wait starts again; nothing is sure until sureFixes fixes)
++    claimFarM: 12, claimAccK: 2, claimMs: 5000,   // "I'm in X" holds until GPS is further than max(12 m, 2 x ±) from X for 5 s
++    skewMs: 1000,          // a fix stamped more than this in the future: taken as when it came
++    orderMs: 700,          // a fix stamped before the last one, coming this soon after it: out of order, dropped
++    defAcc: 8,             // no ± figure (or 0): taken as ±8 m
++    homeFt: 8,             // BASE and HOME closer than this are one place (see cluster())
++    baseNearFt: 20, leaveFt: 30,   // seen at the base: within 20 ft; left it (the breakout): beyond 30 ft for holdMs
++    recMs: 6000,           // the last fixes over this time show how much they scatter (for sure)
++    sureK: 2.1,            // sure: the next bunker is at least this many sigmas further than his own
++    sureBias: 11, sureBiasZ: 8,  // feet of drift GPS may still have per axis (along the field once re-zeroed: sureBiasZ; tuned on tests/gpssim)
++    sureBiasMin: 3, sureDK: 2.5,   // ...and no more than 2.5 x the drift the stands have shown (at least 3 ft)
++    sureAccK: 1.1,         // ...but never more than this x the phone's own figure (a ±1 m phone does not drift 11 ft)
++    sureMean: true,        // ...measured on the mean of the last fixes (recMs) when there are 4 or more
++    sureFixes: 3, sureAgeMs: 2000   // ...and only with this many fixes since a dropout, the last at most 2 s old
+   };
+ 
+   function num(v) { return typeof v === 'number' && isFinite(v); }
++  // a time in seconds since 1970 (1e9..1e11) is taken as seconds and turned into ms; small test clocks are left alone
++  function ms(v) { return num(v) && v >= 1e9 && v < 1e11 ? v * 1000 : v; }
+   function cfg(opt) { var c = {}, k; for (k in CFG) c[k] = opt && opt[k] !== undefined ? opt[k] : CFG[k]; return c; }
+   function median(a) { var b = a.slice().sort(function (x, y) { return x - y; }), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+   function spotByName(F, name) {
+@@ -90,12 +135,13 @@
+     var c = cfg(opt);
+     function Fm() { return opt.F || root.FIELD; }
+     function Wm() { return opt.W || root.WALKMAP; }
+-    var g = { cal: null, flip: !!opt.flip, swapped: false, mag: null, raw: [], win: [], last: null, lastAt: 0, step: null, hold: null,
++    var g = { cal: null, flip: !!opt.flip, swapped: false, mag: null, raw: [], win: [], rec: [], last: null, lastAt: 0, step: null, hold: null,
+       origin: null, stops: {}, far: 0, pos: null, events: [],
+-      bias: null, zero: null, zeroed: false, movedAt: 0, claimAt: 0, sure: false };
++      bias: null, zero: null, zeroed: false, claim: null, sure: false,
++      good: null, pend: [], useAt: null, useT: null, acq: 0, jumping: false, clk: 0, staleRun: null, phase: 'walk', seenBase: false, farSince: 0, dhist: [] };
+ 
+     function magnet() {
+-      if (!g.mag) g.mag = Fm().magnet({ holdMs: c.holdMs, margin: c.margin, side: 'us' });
++      if (!g.mag) g.mag = Fm().magnet({ holdMs: c.holdMs, margin: c.margin, side: 'us', gapMs: c.gapMs });
+       return g.mag;
+     }
+     // The spot the magnet is on, looked up again by name (a reloaded or flipped map has new spot objects).
+@@ -105,12 +151,16 @@
+       m.cur = s;
+       return s;
+     }
+-    // The frame for the end he plays from now: our base is the calibration's "us" stop, or "them" once ends switched.
++    // v0.7.4: the end he plays from is ONE absolute state (g.swapped). The calibration's side setting (cal.flip) says how
++    // the field lay from the end it was made at; from the other end the field is the mirror image across the 50: our
++    // base is the other stop AND the snake is on his other hand, so both turn together. (v0.7 took the hand from the
++    // HUD's flip, so an end switch found by GPS alone turned the field round instead of mirroring it: snake and dorito
++    // swapped.)
+     function frame() {
+       var cal = g.cal, U, T, h;
+       if (!cal) return null;
+       U = g.swapped ? cal.them : cal.us; T = g.swapped ? cal.us : cal.them;
+-      h = (g.flip ? -1 : 1) * (cal.mirror ? -1 : 1);
++      h = (cal.flip ? -1 : 1) * (g.swapped ? -1 : 1) * (cal.mirror ? -1 : 1);
+       return { ox: (U.e + T.e) / 2, oy: (U.n + T.n) / 2, theta: Math.atan2(U.n - T.n, U.e - T.e), h: h, lenM: Math.hypot(U.e - T.e, U.n - T.n) };
+     }
+     // A GPS fix -> field feet: across the field 1:1, along it stretched so that the two bases land on the map's base spots.
+@@ -121,21 +171,42 @@
+       q = Wm().toField(fr, p.e, p.n);
+       return { x: q.x, y: b.midY + q.y * b.len / (fr.lenM / FT) };
+     }
+-    function clearWin() { g.win = []; g.far = 0; g.bias = null; g.zero = null; g.zeroed = false; }
++    function clearWin() { g.win = []; g.rec = []; g.far = 0; g.pos = null; g.good = null; g.pend = []; g.acq = 0; g.jumping = false; }
++    // the frame turned (ends, mirror): nothing learnt in the old frame is kept
++    function frameChanged() { clearWin(); g.bias = null; g.zeroed = false; if (g.zero) g.zero = newZero(); g.claim = null; }
++    function newZero() { return { pts: [], alt: [], prev: null, calm: 0 }; }
++    // BASE and HOME: on some maps HOME's spot is 3.5 ft in front of the base, closer than any GPS can tell apart. They
++    // are one place: before he has been seen leaving the base this point it is BASE, after that it is HOME.
++    function cluster() {
++      var F = Fm(), B = spotByName(F, 'BASE'), H = spotByName(F, 'HOME');
++      return B && H && Math.hypot(B.x - H.x, B.y - H.y) <= c.homeFt ? { B: B, H: H } : null;
++    }
++    function inCluster(name) { return name === 'BASE' || name === 'HOME'; }
++    // the gap learnt at the base, as it stands at time t: full in the point it was learnt in; a gap from an earlier point
++    // is not verified any more and fades out (zeroTau), it is never carried on at full size.
++    function biasAt(t) {
++      if (!g.bias) return null;
++      if (g.zeroed) return g.bias;
++      var k = Math.exp(-Math.max(0, t - g.bias.at) / c.zeroTau);
++      if (k < 0.05) { g.bias = null; return null; }
++      return { x: g.bias.x * k, y: g.bias.y * k };
++    }
++    function accFtOf(list) { var a = median(list.map(function (q) { return q.acc; })); return (num(a) ? a : c.defAcc) / FT; }
+ 
+     g.toField = toField;
+     g.spot = function () { return curSpot(); };
+-    // The HUD's side setting. A change means he now plays from the other end ("switch sides"): our base becomes the
+-    // other stop. If that was only a correction (same end), the base check below puts the ends back at the next point.
++    // The HUD's side setting, an ABSOLUTE state: flip equal to the calibration's = the end it was made at, else the other
++    // end. Called with the same value again (the HUD calls it every tick) it changes nothing, so an end switch GPS found
++    // by itself stays; only a change of the setting sets the end, and it sets it, it never toggles it.
+     g.setFlip = function (flip) {
+       flip = !!flip;
+       if (flip === g.flip) return false;
+       g.flip = flip;
+-      if (g.cal) { g.swapped = !g.swapped; clearWin(); }
++      if (g.cal) { var sw = flip !== g.cal.flip; if (sw !== g.swapped) { g.swapped = sw; frameChanged(); } }
+       return true;
+     };
+     // The fallback: GPS has his left and right the wrong way round (he runs up the snake, the marker goes up the doritos).
+-    g.setMirror = function (on) { if (!g.cal) return false; g.cal.mirror = !!on; clearWin(); return true; };
++    g.setMirror = function (on) { if (!g.cal) return false; g.cal.mirror = !!on; frameChanged(); return true; };
+     // A kept calibration is used only if it still fits the map (the room's map may have been changed since).
+     g.load = function (cal) {
+       var b = bases(Fm());
+@@ -144,12 +215,12 @@
+       g.cal = { v: 1, origin: { lat: cal.origin.lat, lon: cal.origin.lon }, us: { e: cal.us.e, n: cal.us.n }, them: { e: cal.them.e, n: cal.them.n },
+         flip: !!cal.flip, mirror: !!cal.mirror };
+       g.swapped = g.flip !== g.cal.flip;                         // made from the other end: our base is the other stop
+-      clearWin();
++      frameChanged();
+       return true;
+     };
+     // What to keep (localStorage on the HUD side): always written as seen from the end it was made at.
+     g.calibration = function () { return g.cal ? JSON.parse(JSON.stringify(g.cal)) : null; };
+-    g.forget = function () { g.cal = null; g.swapped = false; clearWin(); };
++    g.forget = function () { g.cal = null; g.swapped = false; frameChanged(); };
+ 
+     // ---- calibration: two held stops ----
+     // calStart(): the steps begin (the old calibration stays in use until a new one is made). Then for each stop
+@@ -157,7 +228,7 @@
+     g.calStart = function () { g.step = 'us'; g.hold = null; g.stops = {}; g.origin = null; };
+     g.calBegin = function (which, t) {
+       if (which !== 'us' && which !== 'them') return false;
+-      g.step = which; g.hold = { start: t };
++      g.step = which; g.hold = { start: ms(t) };
+       return true;
+     };
+     g.calCancel = function () { g.step = null; g.hold = null; g.stops = {}; g.origin = null; };
+@@ -165,6 +236,7 @@
+     // (result.cal) or refused (result.why); either way the steps are over.
+     g.calTick = function (t) {
+       var W = Wm(), hs, r, res, which = g.step;
++      t = ms(t);
+       if (!which) return { step: null };
+       if (!g.hold) return { step: which, done: false, waiting: true };            // waiting for his tap
+       if (!g.origin) { var f0 = null; for (var i = 0; i < g.raw.length; i++) if (g.raw[i].t >= g.hold.start) { f0 = g.raw[i]; break; } if (f0) g.origin = { lat: f0.lat, lon: f0.lon }; }
+@@ -188,119 +260,273 @@
+       g.step = null; g.stops = {}; g.origin = null;
+       res.next = null; res.cal = made.ok; res.ratio = made.ratio; res.lenFt = made.lenFt; res.mapFt = made.mapFt;
+       if (!made.ok) { res.ok = false; res.why = made.why; return res; }
+-      g.cal = made.cal; g.swapped = false; clearWin(); magnet().reset();
++      g.cal = made.cal; g.swapped = false; frameChanged(); magnet().reset(); g.phase = 'walk'; g.seenBase = false; g.zero = newZero();
+       return res;
+     };
+ 
+     // ---- the point ----
+-    // start of a point: on the base. The re-zero starts again (the last point's gap is kept as the first guess).
+-    g.reset = function (t) { var keep = g.bias; clearWin(); g.bias = keep; g.zero = { pts: [], anchor: null, away: 0 }; g.movedAt = num(t) ? t : 0; g.claimAt = 0; return magnet().reset(); };
+-    // A callout put him at this spot: the magnet is there now, and GPS has to favour another bunker for a whole hold again.
++    // A new point: the marker is on the base. The HUD calls this at NEW POINT, not at the horn, so he may still be out on
++    // the field walking back: the marker follows GPS as usual, and the re-zero waits until he is back and standing calmly
++    // at the base. A gap learnt last point is not carried on as it was: it fades (biasAt).
++    g.reset = function (t) {
++      t = ms(t);
++      var keep = g.bias && g.zeroed && num(t) ? { x: g.bias.x, y: g.bias.y, at: t } : g.bias;
++      clearWin(); g.bias = keep; g.zeroed = false; g.zero = c.zeroMax > 0 ? newZero() : null;
++      g.claim = null; g.phase = 'walk'; g.seenBase = false; g.farSince = 0;
++      return magnet().reset();
++    };
++    // A callout put him at this spot ("I'm in X"). His word wins: the marker stays on X until GPS shows him clearly and
++    // steadily away from it (further than claimFarM metres and claimAccK x the phone's figure, for claimMs without a gap),
++    // or a new callout, or a new point.
+     g.override = function (name, t) {
+       var s = spotByName(Fm(), name), m = magnet();
++      t = ms(t);
+       if (!s) return null;
+       m.cur = s; m.cand = null; m.since = 0; g.far = 0;
+-      if (num(t)) { g.claimAt = t; g.movedAt = t; }
+-      if (g.zero && s.name !== 'BASE') g.zero = null;          // he said he left the base: stop learning the gap
++      g.claim = { name: s.name, at: num(t) ? t : null, away: 0 };
++      if (s.name !== 'BASE') { g.zero = null; g.phase = 'live'; g.seenBase = true; }   // he said he left the base: stop learning the gap
+       return s;
+     };
+ 
+     // ---- one fix ----
+-    // f: {lat, lon, acc (m, the phone's ± figure), t (ms, when the fix was taken)}; now: the time now (ms).
++    // f: {lat, lon, acc (m, the phone's ± figure), t (ms, when the fix was taken), speed (m/s, optional)}; now: the time now (ms).
+     // Returns the spot when the marker moved, else null.
+     g.fix = function (f, now) {
+-      var p, fr, m, before, s, best, here, accFt, mg, x, y, b, i, kept;
++      var p, m, before, s, best, here, accFt, mg, x, y, b, i, kept, t, accRaw, accU, q, bi, dt, lim, d, excl, cl;
+       if (!f || !num(f.lat) || !num(f.lon) || Math.abs(f.lat) > 90 || Math.abs(f.lon) > 180 || !num(f.t)) return null;
+-      now = num(now) ? now : f.t;
+-      if (now - f.t > c.staleMs) return null;                                    // old: a cached reading, or one that came late
+-      if (g.last && f.t <= g.last.t) return null;                                 // the same reading again, or out of order
+-      g.last = { lat: f.lat, lon: f.lon, acc: num(f.acc) && f.acc > 0 ? f.acc : NaN, t: f.t }; g.lastAt = now;
++      t = ms(f.t) + g.clk;
++      now = num(now) ? ms(now) : t;
++      if (t > now + c.skewMs && g.clk) { g.clk = 0; t = ms(f.t); }               // the fix clock was put right again
++      if (t > now + c.skewMs) t = now;                                            // stamped in the future (a clock ahead): when it came
++      if (now - t > c.staleMs) {
++        // old: a cached reading or one that came late... or a fix clock that is behind. Fixes that keep coming "old"
++        // while their own times move on with ours are a clock that is off: its offset is taken out, they are not dropped for ever.
++        var sr = g.staleRun;
++        if (sr && t > sr.t && Math.abs((t - sr.t) - (now - sr.now)) <= 1500) sr.n++; else sr = g.staleRun = { n: 1 };
++        sr.t = t; sr.now = now;
++        if (sr.n < 3) return null;
++        g.clk += now - t; t = now; g.staleRun = null;
++      } else g.staleRun = null;
++      if (g.last && t <= g.last.t) {
++        if (f.lat === g.last.lat && f.lon === g.last.lon && ms(f.t) === g.last.ft) return null;   // the same reading again
++        if (now - g.lastAt < c.orderMs) return null;                               // out of order, just behind a newer one
++        t = g.last.t + Math.max(1, now - g.lastAt);                                // the fix clock stepped back: counted from when it came
++      }
++      accRaw = num(f.acc) && f.acc > 0 ? f.acc : NaN;
++      accU = num(accRaw) ? accRaw : c.defAcc;                                      // no ± figure (some providers): taken as defAcc
++      g.last = { lat: f.lat, lon: f.lon, acc: accRaw, t: t, ft: ms(f.t) }; g.lastAt = now;
+       g.raw.push(g.last);
+-      while (g.raw.length && (g.raw.length > 120 || f.t - g.raw[0].t > 30000)) g.raw.shift();
++      while (g.raw.length && (g.raw.length > 120 || t - g.raw[0].t > 30000)) g.raw.shift();
+       if (g.step || !g.cal) return null;                                           // calibrating, or not yet calibrated: nothing moves
+-      if (!(g.last.acc <= c.maxAcc)) return null;                                  // too weak to trust (or no ± figure at all): he stays where he is
++      if (!(accU <= c.maxAcc)) { g.sure = false; return null; }                    // too weak to trust: he stays where he is
+       p = toField(f.lat, f.lon);
+       if (!p) return null;
+-      // v0.7 re-zero: on the base at the start of a point, standing still -> learn the gap; then take it off every fix.
+       b = bases(Fm());
+-      if (g.zero && b && curSpot().name === 'BASE') {
+-        var z = g.zero, mx, my, dev, gap, k;
+-        function mid() { mx = median(z.pts.map(function (q) { return q.x; })); my = median(z.pts.map(function (q) { return q.y; }));
+-          dev = median(z.pts.map(function (q) { return Math.hypot(q.x - mx, q.y - my); })); }
+-        if (!z.anchor) {
+-          // not yet standing: wait for three fixes close together (he may still be walking to the base)
+-          z.pts.push({ x: p.x, y: p.y, t: f.t }); z.pts = z.pts.filter(function (q) { return f.t - q.t <= 12000; });
+-          mid();
+-          if (dev > c.zeroStill) z.pts = z.pts.slice(-1);
+-          else if (z.pts.length >= 3) z.anchor = { x: mx, y: my };
+-        } else if (Math.hypot(p.x - z.anchor.x, p.y - z.anchor.y) > 1.5 * c.zeroStill) {
+-          // a fix away from where he stands: one is a wild fix, two in a row mean he has gone. Nothing more is learnt.
+-          if (++z.away >= 2) g.zero = null;
+-        } else {
+-          z.away = 0; z.pts.push({ x: p.x, y: p.y, t: f.t }); z.pts = z.pts.slice(-15);
+-          mid(); z.anchor = { x: mx, y: my };
+-          if (z.pts.length >= c.zeroFixes && f.t - z.pts[0].t >= c.zeroMs) {
+-            // the gap, shrunk toward none while there are few fixes (one wild median must not move the whole point)
+-            // and a few feet are left alone (that much is the fixes' own scatter, not a drift)
+-            gap = Math.hypot(mx - b.us.x, my - b.us.y);
+-            k = z.pts.length / (z.pts.length + c.zeroPrior) * Math.max(0, 1 - c.zeroDead / Math.max(gap, 1e-6));
+-            if (gap <= c.zeroMax) { g.bias = { x: (mx - b.us.x) * k, y: (my - b.us.y) * k }; g.zeroed = true; }
+-          }
+-        }
+-      } else if (g.zero && curSpot().name !== 'BASE') g.zero = null;                       // he left the base: the gap is fixed now
+-      if (g.bias) p = { x: p.x - g.bias.x, y: p.y - g.bias.y };
+-      g.win.push({ x: p.x, y: p.y, t: f.t, acc: g.last.acc });
+-      kept = []; for (i = 0; i < g.win.length; i++) if (f.t - g.win[i].t <= c.winMs) kept.push(g.win[i]);
++      // a gap in the fixes (dropout): a fresh start, nothing from before the gap is mixed in, and nothing is sure for a while
++      if (g.useT !== null && t - g.useT > c.gapMs) { g.win = []; g.rec = []; g.acq = 0; g.pend = []; if (g.claim) g.claim.away = 0; if (g.zero) { g.zero.pts = []; g.zero.alt = []; g.zero.calm = 0; } }
++      // v0.7 re-zero, on the raw position (before any gap is taken off)
++      if (g.zero && b) zeroStep(p, t, accU / FT, b, num(f.speed) && f.speed >= 0 ? f.speed : NaN);
++      bi = biasAt(t);
++      q = bi ? { x: p.x - bi.x, y: p.y - bi.y } : { x: p.x, y: p.y };
++      // reach: a fix further from where he was than a sprint since the last fix that was used (plus the fixes' own
++      // spread) is a GPS jump: it is not used. Only a run of fixes that agree with each other moves him that far.
++      g.jumping = false;
++      if (g.pos && g.good) {
++        dt = Math.max(0, (t - g.good.t) / 1000);
++        lim = c.reachFtS * dt + c.reachFt + c.reachAccK * accU / FT;
++        d = Math.hypot(q.x - g.pos.x, q.y - g.pos.y);
++        // while fixes are being thrown out as a jump, one that sits with them (nearer them than him) is the same jump, however
++        // long it lasts: the reach does not grow while GPS is away
++        if (g.pend.length && Math.hypot(q.x - g.pend[g.pend.length - 1].x, q.y - g.pend[g.pend.length - 1].y) < d) d = Infinity;
++        if (d > lim) {
++          var pd = g.pend, lp = pd[pd.length - 1];
++          if (lp && Math.hypot(q.x - lp.x, q.y - lp.y) > c.reachFtS * Math.max(0, (t - lp.t) / 1000) + c.reachFt + c.reachAccK * accU / FT) pd.length = 0;
++          pd.push({ x: q.x, y: q.y, t: t, acc: accU });
++          if (pd.length < c.jumpFixes) { g.jumping = true; g.sure = false; g.useAt = now; g.useT = t; return null; }
++          pd.pop(); g.win = pd.slice(-(c.win - 1)); g.rec = pd.slice(); g.pend = []; g.acq = pd.length;   // they agree: he really is there
++        } else g.pend = [];
++      }
++      g.useAt = now; g.useT = t; g.acq++;
++      g.win.push({ x: q.x, y: q.y, t: t, acc: accU });
++      kept = []; for (i = 0; i < g.win.length; i++) if (t - g.win[i].t <= c.winMs) kept.push(g.win[i]);
+       g.win = kept.slice(-c.win);
+-      x = median(g.win.map(function (q) { return q.x; })); y = median(g.win.map(function (q) { return q.y; }));
+-      g.pos = { x: x, y: y, t: f.t };
++      if (g.rec[g.rec.length - 1] !== g.win[g.win.length - 1]) g.rec.push(g.win[g.win.length - 1]);
++      g.rec = g.rec.filter(function (r) { return t - r.t <= c.recMs; }).slice(-8);
++      x = median(g.win.map(function (r) { return r.x; })); y = median(g.win.map(function (r) { return r.y; }));
++      g.pos = { x: x, y: y, t: t }; g.good = { x: q.x, y: q.y, t: t };
+       m = magnet(); before = curSpot();
+-      // Ends: on the base marker, yet clearly at THEIR base for a while: the teams switched ends (and the HUD was not told,
+-      // or was told after a side setting that was only a correction). Our base becomes the other stop.
+-      b = bases(Fm());
+-      if (b && before.name === 'BASE' && Math.hypot(x - b.them.x, y - b.them.y) <= c.baseZone &&
++      // Ends: on the base marker, yet clearly at THEIR base for a while: the teams switched ends (and the HUD was not told).
++      // He now plays from the other end: the field is mirrored across the 50 (our base is the other stop, the snake on
++      // his other hand). He stays on the base meanwhile.
++      if (b && before.name === 'BASE' && !g.claim && Math.hypot(x - b.them.x, y - b.them.y) <= c.baseZone &&
+           Math.hypot(x - b.us.x, y - b.us.y) - Math.hypot(x - b.them.x, y - b.them.y) >= c.baseFar) {
+-        if (!g.far) g.far = f.t;
+-        if (f.t - g.far >= c.swapMs) { g.swapped = !g.swapped; clearWin(); g.events.push({ t: 'ends', at: f.t }); }
+-        return null;                                                                // he stays on the base meanwhile
++        if (!g.far) g.far = t;
++        if (t - g.far >= c.swapMs) { g.swapped = !g.swapped; frameChanged(); g.events.push({ t: 'ends', at: t }); }
++        g.sure = false;
++        return null;
+       }
+       g.far = 0;
++      accFt = accFtOf(g.win);
++      // where in the point he is: seen back at the base after the new point, then gone from it (the breakout)
++      if (b) {
++        var dB = Math.hypot(x - b.us.x, y - b.us.y);
++        if (dB <= c.baseNearFt) g.seenBase = true;
++        if (g.phase !== 'live' && g.seenBase) {
++          if (dB > c.leaveFt) { if (!g.farSince) g.farSince = t; if (t - g.farSince >= c.holdMs) goLive(); } else g.farSince = 0;
++        }
++      }
++      cl = cluster();
++      excl = cl ? (g.phase === 'live' ? 'BASE' : 'HOME') : null;
++      // his callout holds until GPS shows him clearly and steadily away from it
++      if (g.claim) {
++        var cs = spotByName(Fm(), g.claim.name), farFt = Math.max(c.claimFarM / FT, c.claimAccK * accFt);
++        if (cs && Math.hypot(x - cs.x, y - cs.y) > farFt) { if (!g.claim.away) g.claim.away = t; if (t - g.claim.away >= c.claimMs) g.claim = null; }
++        else g.claim.away = 0;
++        if (g.claim && cs) { m.cur = cs; m.cand = null; m.lastT = t; sureNow(cs, x, y, accFt, excl); return cs.name !== before.name ? cs : null; }
++      }
+       // "Clearly": the other bunker must be nearer by the magnet's margin AND by a share of the phone's own ± figure.
+-      accFt = (num(g.last.acc) ? median(g.win.map(function (q) { return q.acc; })) : 5) / FT;
+       mg = Math.max(c.margin, c.marginK * accFt);
+-      if (g.claimAt && f.t - g.claimAt < c.claimMs) mg = Math.max(2 * mg, mg + 6);       // he said where he is
+-      best = Fm().nearestSpot(x, y, null, 'us');
++      best = nearestEx(x, y, excl);
+       here = Math.hypot(before.x - x, before.y - y);
+       if (best && best.name !== before.name && best.d + mg > here) { x = before.x; y = before.y; }   // not clearly: the magnet's wait starts over
+-      else if (best && best.name !== before.name && g.movedAt &&
+-          Math.hypot(best.x - before.x, best.y - before.y) > c.reachFtS * (f.t - g.movedAt) / 1000 + c.reachFt) { x = before.x; y = before.y; }   // too far to have run there yet
+-      s = m.feed(x, y, f.t);
++      s = m.feed(x, y, t, excl);
+       s = curSpot();
+-      if (s.name !== before.name) g.movedAt = f.t;
+-      else if (!g.movedAt) g.movedAt = f.t;
+-      // sure: a good fix, re-zeroed this point (or sharp, ±5 m or better), and near the bunker he is shown at
+-      g.sure = g.last.acc <= c.warnAcc && (g.zeroed || g.last.acc <= 5) && Math.hypot(g.pos.x - s.x, g.pos.y - s.y) <= Math.max(15, mg * 2) &&
+-        !(best && best.name !== s.name && best.d + c.margin > Math.hypot(g.pos.x - s.x, g.pos.y - s.y));
++      if (s.name !== before.name && g.phase !== 'live' && g.seenBase && !inCluster(s.name)) goLive();   // he broke out to a bunker
++      sureNow(s, g.pos.x, g.pos.y, accFt, excl);
+       return s.name !== before.name ? s : null;
+     };
++    // how big the drift has shown itself to be (per axis, feet squared): the along-the-field gaps of the stands so far
++    function driftVar() { var hs = 0, i; for (i = 0; i < g.dhist.length; i++) hs += g.dhist[i]; return (hs + c.zeroDriftN * c.zeroDrift * c.zeroDrift) / (g.dhist.length + c.zeroDriftN); }
++    function goLive() { if (g.zero && g.zeroed && num(g.zero.dnow)) { g.dhist.push(g.zero.dnow); if (g.dhist.length > 8) g.dhist.shift(); } g.phase = 'live'; g.zero = null; g.farSince = 0; }
++    function nearestEx(x, y, excl) {
++      var F = Fm(), best = null, bd = Infinity;
++      F.SPOTS.forEach(function (s) { if (s.side !== 'us' || s.name === excl) return; var d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = s; } });
++      return best ? { name: best.name, x: best.x, y: best.y, d: bd } : null;
++    }
++    // sure: GPS puts him at the bunker he is shown at, by a clear margin for how far off GPS may be now.
++    // Never sure: right after a dropout or a GPS jump, while his callout and GPS disagree, without the phone's ± figure.
++    function sureNow(s, x, y, accFt, excl) {
++      var F = Fm(), d1, d2 = Infinity, sAx, sc, sP, n = g.win.length, i, mx = 0, my = 0, v = 0, R = g.rec, nr = R.length, k;
++      sAx = accFt / 1.5;                                                            // the phone's figure, per axis
++      k = n >= 3 ? 0.45 : n === 2 ? 0.5 : 1;                                       // what the median of the window leaves of it
++      if (nr >= 4) {                                                                // what the fixes themselves show (a phone can claim better than it is)
++        for (i = 0; i < nr; i++) { mx += R[i].x; my += R[i].y; } mx /= nr; my /= nr;
++        for (i = 0; i < nr; i++) v += (R[i].x - mx) * (R[i].x - mx) + (R[i].y - my) * (R[i].y - my);
++        sc = Math.sqrt(v / (2 * (nr - 1)));
++        if (c.sureMean && sc <= Math.max(c.zeroStill, 1.6 * sAx)) { x = mx; y = my; k = 1 / nr; }   // standing still: their mean is sharper
++        if (sc > sAx) sAx = sc;
++      }
++      // how far off GPS may still be, per axis: the fixes' own noise (what the window leaves of it) plus the drift. A
++      // re-zero takes the drift out along the field; across it his place in the start box hides it, so it stays.
++      var w2 = sAx * sAx * k, dB = Math.min(c.sureBias, c.sureAccK * accFt, Math.max(c.sureBiasMin, c.sureDK * Math.sqrt(driftVar()))), bx = dB, by = g.zeroed ? Math.min(dB, c.sureBiasZ) : dB, ok = true;
++      d1 = Math.hypot(x - s.x, y - s.y);
++      F.SPOTS.forEach(function (o) {
++        if (!ok || o.side !== 'us' || o.name === s.name || o.name === excl || (inCluster(o.name) && inCluster(s.name))) return;
++        var dd = Math.hypot(o.x - x, o.y - y), L = Math.hypot(o.x - s.x, o.y - s.y) || 1, ux = (o.x - s.x) / L, uy = (o.y - s.y) / L;
++        if (dd - d1 < c.sureK * Math.sqrt(w2 + ux * ux * bx * bx + uy * uy * by * by)) ok = false;   // that bunker is not clearly further
++        if (dd < d2) d2 = dd;
++      });
++      sP = Math.sqrt(w2 + Math.max(bx, by) * Math.max(bx, by));
++      g.sure = !!(num(g.last.acc) && g.acq >= c.sureFixes && !g.jumping && ok && d1 <= Math.max(c.margin * 5, 2 * sP));
++      if (g.claim && nearestEx(x, y, excl).name !== s.name) g.sure = false;        // his word and GPS disagree
++      return g.sure;
++    }
++    // The re-zero: while he stands calmly at the base at the start of a point, what GPS says about where he stands tells
++    // how far it has drifted since calibration. Only what cannot be his own place in the start box is taken (below). A fix
++    // that jumps away from the others is left out; a stand that turns out to have been a jump is taken back; walking (a
++    // trend in the fixes, or the phone's own speed) is not standing.
++    function zeroStep(p, t, accFt, b, speed) {
++      var z = g.zero, pts, n, mx, my, gx, gy, dev;
++      if (g.claim && g.claim.name !== 'BASE') return;
++      // the phone's own speed (Doppler, when it gives one) says he is walking: a stand starts again once he stops
++      if (speed > c.zeroSpeed) { z.pts = []; z.alt = []; z.calm = 0; return; }
++      if (Math.hypot(p.x - b.us.x, p.y - b.us.y) > c.zeroGate || !inCluster(curSpot().name)) {
++        z.pts = []; z.alt = []; z.prev = null; z.calm = 0;                                    // he left the base area: what the stand taught stays
++        return;
++      }
++      pts = z.pts;
++      if (pts.length >= 3) {
++        mx = median(pts.map(function (r) { return r.x; })); my = median(pts.map(function (r) { return r.y; }));
++        if (Math.hypot(p.x - mx, p.y - my) > Math.max(c.zeroJumpFt, 2.5 * accFt)) {
++          // away from where he stood: a GPS jump (fixes come back), the breakout (they leave the base area), or the stand
++          // itself was a jump that has now ended (a new calm place, still at the base): then the stand is not trusted.
++          z.alt.push({ x: p.x, y: p.y, t: t });
++          var ax = median(z.alt.map(function (r) { return r.x; })), ay = median(z.alt.map(function (r) { return r.y; }));
++          if (z.alt.length >= 3 && z.alt.every(function (r) { return Math.hypot(r.x - ax, r.y - ay) <= Math.max(c.zeroJumpFt, 2.5 * accFt) / 2; }) &&
++              Math.hypot(ax - b.us.x, ay - b.us.y) < Math.hypot(mx - b.us.x, my - b.us.y)) {    // ...and nearer the base than the stand was
++            var alt = z.alt; restart(); g.zero.pts = alt;
++          }
++          return;
++        }
++        z.alt = [];
++      }
++      pts.push({ x: p.x, y: p.y, t: t });
++      z.pts = pts = pts.filter(function (r) { return t - r.t <= c.zeroWinMs; }).slice(-20);
++      // calm: no drift of the fixes in time (he is not walking) and no more spread than the phone's own figure allows,
++      // over the longest run of the latest fixes that is calm and lasts zeroMs (the walk up to the base is left out)
++      var cm = null, j;
++      for (j = 0; j + c.zeroFixes <= pts.length && t - pts[j].t >= c.zeroMs && !cm; j++) cm = calmOf(pts.slice(j), accFt);
++      if (!cm) { z.calm = 0; return; }
++      if (++z.calm < c.zeroCalmN) return;                                          // calm again and again, not once by chance
++      n = cm.n; mx = cm.mx; my = cm.my; dev = cm.dev;
++      g.seenBase = true;
++      gx = mx - b.us.x; gy = my - b.us.y;
++      if (Math.hypot(gx, gy) > c.zeroMax) return;                                   // that far: he is not on the base, or the calibration is off
++      // What can be drift: first his own place in the start box is left alone (the part of the gap within zeroDeadX ft
++      // across the field and zeroDeadY ft along it), then each axis is shrunk by how much of what is left can be drift:
++      // across the field his place in the box (±zeroBoxX ft) hides most of it, along the field (he stands at the back
++      // line) little does. How big the drift is comes from the along-the-field gaps of this and earlier stands, which show
++      // it almost bare (a phone that does not drift soon stops being corrected at all).
++      var nv = dev * dev / n, sx2 = c.zeroBoxX * c.zeroBoxX / 3, D, hs = 0, i2;
++      z.dnow = Math.max(0, gy * gy - nv);
++      for (i2 = 0; i2 < g.dhist.length; i2++) hs += g.dhist[i2];
++      D = (hs + z.dnow + c.zeroDriftN * c.zeroDrift * c.zeroDrift) / (g.dhist.length + 1 + c.zeroDriftN);
++      var dX = c.zeroDeadX * (c.zeroDeadAdapt ? sx2 / (sx2 + Math.max(0, D - c.zeroDrift * c.zeroDrift)) : 1);   // drift seen bigger than expected: less is left to the box
++      gx = Math.sign(gx) * Math.max(0, Math.abs(gx) - dX); gy = Math.sign(gy) * Math.max(0, Math.abs(gy) - c.zeroDeadY);
++      gx *= D / (D + sx2 + nv); gy *= D / (D + nv);
++      var mag = Math.hypot(gx, gy);
++      if (mag > c.zeroCap) { gx *= c.zeroCap / mag; gy *= c.zeroCap / mag; }
++      if (!z.prev) z.prev = { bias: g.bias, zeroed: g.zeroed };          // what to go back to if the stand turns out to be a jump
++      g.bias = { x: gx, y: gy, at: t }; g.zeroed = true;
++    }
++    function calmOf(pts, accFt) {
++      var n = pts.length, mx = 0, my = 0, tm = 0, vx = 0, vy = 0, sxx = 0, dev = 0, i, st, sAx;
++      for (i = 0; i < n; i++) { mx += pts[i].x; my += pts[i].y; tm += pts[i].t; } mx /= n; my /= n; tm /= n;
++      for (i = 0; i < n; i++) { st = (pts[i].t - tm) / 1000; vx += st * (pts[i].x - mx); vy += st * (pts[i].y - my); sxx += st * st; dev += (pts[i].x - mx) * (pts[i].x - mx) + (pts[i].y - my) * (pts[i].y - my); }
++      if (!(sxx > 0)) return null;
++      vx /= sxx; vy /= sxx; dev = Math.sqrt(dev / (2 * (n - 1)));
++      sAx = Math.max(accFt / 1.5, dev);
++      if (dev > Math.max(c.zeroStill, 1.6 * accFt / 1.5) || Math.hypot(vx, vy) > Math.max(c.zeroV, c.zeroVK * sAx / Math.sqrt(sxx))) return null;
++      return { n: n, mx: mx, my: my, dev: dev, span: pts[n - 1].t - pts[0].t };
++    }
++    // the stand was a jump: what it taught is taken back
++    function restart() {
++      var z = g.zero;
++      if (z.prev) { g.bias = z.prev.bias; g.zeroed = z.prev.zeroed; }
++      g.zero = newZero();
++    }
+ 
+     // What the lens shows. gps: none (no fix lately, or none yet) | poor (worse than ±15 m: not used) | weak (±8-15 m) | good
+     g.status = function (now) {
+-      var acc = g.last ? g.last.acc : NaN, gps;
++      var acc = g.last ? g.last.acc : NaN, gps, bi;
++      now = ms(now);
+       if (!g.last || now - g.lastAt > c.lostMs) gps = 'none';
+-      else if (!(acc <= c.maxAcc)) gps = 'poor';
+-      else if (acc > c.warnAcc) gps = 'weak';
++      else if (num(acc) && acc > c.maxAcc) gps = 'poor';
++      else if (num(acc) && acc > c.warnAcc) gps = 'weak';
+       else gps = 'good';
++      bi = g.bias ? (g.zeroed ? g.bias : biasAt(num(now) ? now : g.bias.at)) : null;
+       return { gps: gps, acc: num(acc) ? Math.round(acc) : null, ft: num(acc) ? Math.round(acc / FT) : null, calibrated: !!g.cal,
+         step: g.step, swapped: g.swapped, mirror: !!(g.cal && g.cal.mirror), spot: curSpot().name, pos: g.pos,
+-        sure: gps === 'good' && !!g.sure, zeroed: g.zeroed, gapFt: g.bias ? Math.round(Math.hypot(g.bias.x, g.bias.y)) : null };
++        sure: gps === 'good' && !!g.sure && g.useAt !== null && now - g.useAt <= c.sureAgeMs,
++        zeroed: g.zeroed, gapFt: bi ? Math.round(Math.hypot(bi.x, bi.y)) : null, claim: g.claim ? g.claim.name : null, phase: g.phase };
+     };
+     g.takeEvents = function () { var e = g.events; g.events = []; return e; };
+     if (opt.cal) g.load(opt.cal);
++    g.zero = c.zeroMax > 0 ? newZero() : null;
+     return g;
+   }
+ 
+-  var G = { VERSION: '0.7', CFG: CFG, create: create, calibrate: calibrate, validCal: validCal, bases: bases };
++  var G = { VERSION: '0.7.4', CFG: CFG, create: create, calibrate: calibrate, validCal: validCal, bases: bases };
+   if (typeof module !== 'undefined' && module.exports) module.exports = G;
+   if (typeof window !== 'undefined') window.GPSMAGNET = G;
+ })(typeof window !== 'undefined' ? window : this);
+diff --git a/public/hud.html b/public/hud.html
+index 0f82475..35503ba 100644
+--- a/public/hud.html
++++ b/public/hud.html
+@@ -2600,7 +2600,7 @@ body{display:grid;place-items:center}
+     for (i = 0; i < ps.length; i++) {
+       p = ps[i];
+       if (!p || typeof p !== 'object' || !pos(p.x) || !pos(p.y) || (p.team !== 'us' && p.team !== 'them')) continue;
+-      if (!p.out && (p.seenAt || 0) < FLW.t0 - 5000) continue;
++      if ((p.out ? (num(p.outAt) && p.outAt > 0 ? p.outAt : p.seenAt || 0) : (p.seenAt || 0)) < FLW.t0 - 5000) continue;   // v0.7.4: an out of an earlier point too
+       FPS.push(p); sig += p.id + (p.out ? 'x' : '') + (p.spot || '') + ';';
+     }
+     return sig;
+@@ -3393,11 +3393,21 @@ body{display:grid;place-items:center}
+   function gpsFix(p) {
+     var c = p && p.coords, wall = Date.now(), ts, s;
+     if (!gps.on || !gps.g || !c) return;
+-    ts = num(p.timestamp) && Math.abs(wall - p.timestamp) < 60000 ? p.timestamp : wall;   // a clock that is far off: when it came
++    // v0.7.4: a fix stamped ahead of the wall clock (more than 1 s) is taken as when it came, so it cannot hold back the
++    // fixes after it; one stamped far behind (a clock that is off) too. A stamp a little behind is kept (the magnet drops old ones).
++    ts = num(p.timestamp) && p.timestamp <= wall + 1000 && wall - p.timestamp < 60000 ? p.timestamp : wall;
+     gps.err = '';
+-    s = gps.g.fix({ lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: ts }, wall);
++    gpsPoint(gps.g, wall);                                      // a fix after NEW POINT belongs to the new point
++    s = gps.g.fix({ lat: c.latitude, lon: c.longitude, acc: c.accuracy, t: ts, speed: c.speed }, wall);   // speed: the phone's own (Doppler), when it gives one
+     if (s) gpsMove(s);
+   }
++  // v0.7.4: a new point resets the magnet even when it already showed BASE (so the re-zero starts again when he is back
++  // and standing at the base): this HUD's own NEW POINT, or a new point clock from the server. Checked before every fix too,
++  // so no fix of the old point can move him (and be posted) after NEW POINT.
++  function gpsPoint(g, wall) {
++    var k = (state && typeof state === 'object' && state.point && num(state.point.startedAt) ? state.point.startedAt : 0) + '|' + hideCallsBefore;
++    if (gps.pt !== k) { if (gps.pt !== undefined && !g.step) { g.reset(wall); gps.src = 'base'; } gps.pt = k; }
++  }
+   function gpsFail(e) { if (gps.on && e && e.code === 1) gps.err = 'GPS BLOCKED'; }
+   // GPS put him at another bunker: on the lens at once, and the server is told the way a callout's "me" is.
+   function gpsMove(s) {
+@@ -3429,6 +3439,7 @@ body{display:grid;place-items:center}
+     }
+     if (g.step && !gps.err) msg = g.hold ? 'HOLD STILL · ' + (g.step === 'us' ? 'YOUR' : 'THEIR') + ' BASE' : 'STAND ON ' + (g.step === 'us' ? 'YOUR' : 'THEIR') + ' BASE · TAP';
+     // Who else moved him: a callout, a new point, the server. GPS starts from there (a new point: from the base).
++    gpsPoint(g, wall);
+     if (!g.step && !cur.offline) {
+       name = gpsName(cur.me);
+       if (name && name.toLowerCase() !== g.spot().name.toLowerCase()) { if (name.toUpperCase() === 'BASE') { g.reset(wall); gps.src = 'base'; } else { g.override(name, wall); gps.src = 'voice'; } }
+diff --git a/tests/gpssim/compare.js b/tests/gpssim/compare.js
+new file mode 100644
+index 0000000..96fcaa0
+--- /dev/null
++++ b/tests/gpssim/compare.js
+@@ -0,0 +1,47 @@
++// node tests/gpssim/compare.js [--quick] [--json]
++// The scenarios of the v0.7.4 fix list, each run with the re-zero ON and OFF on this checkout (same seeds, same GPS).
++// Columns: timeRt = share of hold seconds on the right bunker, holdEnd = right at the end of each hold,
++// sureShr = share of hold seconds marked sure, P(wrong|sure) = of those, how many were wrong.
++'use strict';
++const { runScenario } = require('./sim.js');
++const NOJ = { jumpP: 0, jumpM: [15, 30], jumpDur: [1, 1], dropP: 0, dropDur: [3, 10] };
++const REALJ = { jumpP: 0.01, jumpM: [15, 30], jumpDur: [1, 5], dropP: 0.01, dropDur: [3, 10] };
++const SCEN = [
++  ['2m white + 3m offset, still 8s', { gps: Object.assign({}, NOJ, { sig: 2, jumpP: 0.03, jumpM: [15, 35] }), shiftAfterCal: 3, still: 8 }],
++  ['2m + drift 2.5m, still 8s', { gps: Object.assign({}, NOJ, { sig: 2, biasSig: 2.5, biasTau: 300 }), still: 8 }],
++  ['3.5m + drift 2.5m, still 8s', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5, biasTau: 300 }), still: 8 }],
++  ['3.5m + drift, start box +-12ft, still 0s', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 0, startBox: 12 }],
++  ['3.5m + drift, start box +-12ft, still 2s', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 2, startBox: 12 }],
++  ['3.5m + drift, start box +-12ft, still 8s', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 8, startBox: 12 }],
++  ['2m, no drift, start box +-12ft, still 8s', { gps: Object.assign({}, NOJ, { sig: 2 }), still: 8, startBox: 12 }],
++  ['3.5m + drift, fidget 8ft for 8s', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 8, fidget: 8 }],
++  ['3.5m + drift, walking in 15s, still 0', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 0, walkIn: 15 }],
++  ['3.5m + drift, walking in 15s, still 0, phone speed', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5, doppler: 0.3 }), still: 0, walkIn: 15 }],
++  ['3.5m + drift, still 8s, phone speed', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5, doppler: 0.3 }), still: 8 }],
++  ['3.5m + drift + jumps + drops, honest acc', { gps: Object.assign({}, REALJ, { sig: 3.5, biasSig: 2.5, accMode: 'honest' }), still: 8, startBox: 8 }],
++  ['3.5m + drift + jumps + drops, lying acc', { gps: Object.assign({}, REALJ, { sig: 3.5, biasSig: 2.5, accMode: 'liar' }), still: 8, startBox: 8 }],
++  ['5m + drift 3m + jumps + drops, lying acc', { gps: Object.assign({}, REALJ, { sig: 5, biasSig: 3, accMode: 'liar' }), still: 2, startBox: 8 }],
++  ['2m, ends switched, HUD not told, still 2s', { gps: Object.assign({}, NOJ, { sig: 2 }), still: 2, endB: true }],
++  ['2m, ends switched, HUD not told, still 8s', { gps: Object.assign({}, NOJ, { sig: 2 }), still: 8, endB: true }],
++  ['2m, ends switched, HUD told', { gps: Object.assign({}, NOJ, { sig: 2 }), still: 8, endB: true, told: true }]
++];
++function run(N, cfg) {
++  const rows = [];
++  for (const [name, sc] of SCEN) for (const fid of ['maui', 'sunol']) {
++    const on = runScenario(fid, Object.assign({}, sc, { cfg: Object.assign({}, cfg || {}) }), N, 1000 + name.length * 13);
++    const off = runScenario(fid, Object.assign({}, sc, { cfg: Object.assign({}, cfg || {}, { zeroMax: -1 }) }), N, 1000 + name.length * 13);
++    rows.push({ name, fid, on, off });
++  }
++  return rows;
++}
++module.exports = { SCEN, run };
++if (require.main !== module) return;
++const quick = process.argv.includes('--quick'), N = quick ? 20 : 60;
++const rows = run(N);
++if (process.argv.includes('--json')) { console.log(JSON.stringify(rows)); return; }
++const pc = (v) => isNaN(v) ? '   -  ' : ((Math.round(v * 1000) / 10).toFixed(1) + '%').padStart(6);
++console.log('scenario'.padEnd(44) + 'field  | re-zero ON: timeRt holdEnd sureShr P(w|s) | OFF: timeRt holdEnd sureShr P(w|s) | ON-OFF timeRt');
++for (const r of rows) {
++  console.log(r.name.padEnd(44) + r.fid.padEnd(6) + ' |            ' + pc(r.on.timeRight) + ' ' + pc(r.on.holdEnd) + '  ' + pc(r.on.sureShare) + ' ' + pc(r.on.wrongGivenSure) +
++    ' |      ' + pc(r.off.timeRight) + ' ' + pc(r.off.holdEnd) + '  ' + pc(r.off.sureShare) + ' ' + pc(r.off.wrongGivenSure) + ' | ' + ((r.on.timeRight - r.off.timeRight) * 100).toFixed(1).padStart(5));
++}
+diff --git a/tests/gpssim/lib.js b/tests/gpssim/lib.js
+new file mode 100644
+index 0000000..a091296
+--- /dev/null
++++ b/tests/gpssim/lib.js
+@@ -0,0 +1,123 @@
++// Simulator for the GPS magnet (from the v0.7 review, agentC). Uses this checkout's public/ (or GPS_PUB).
++'use strict';
++const path = require('path');
++const PUB = process.env.GPS_PUB || path.join(__dirname, '..', '..', 'public');
++global.window = global.window || {};
++require(path.join(PUB, 'field.js'));
++const F = global.window.FIELD;
++const W = require(path.join(PUB, 'walkmap.js'));
++const G = require(path.join(PUB, 'gpsmagnet.js'));
++const FIELDS = require(path.join(PUB, 'fields.js'));
++const FT = 0.3048;
++
++function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
++function gauss(r) { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
++
++// A world: the field lies somewhere, rotated; my own mapping field feet -> metres east/north -> lat/lon.
++// hand = +1/-1 is which way field x+ points; resolved by probing so flip=false is consistent with the module.
++function makeWorld(r) {
++  const origin = { lat: 20.8 + r() * 0.2, lon: -156.4 + r() * 0.2 };
++  return { origin, ox: (r() - 0.5) * 300, oy: (r() - 0.5) * 300, th: r() * 2 * Math.PI, hand: 1, endB: false };
++}
++function fieldToEN(w, x, y) {
++  // endB: the teams switched ends. The dorito side stays the same real side, so a spot (x, y) as seen from the new end
++  // is the real ground point (x, -y) of the old end's frame (a mirror across the 50, as the builder's own test assumes).
++  if (w.endB) { y = -y; }
++  const a = x * FT * w.hand, b = y * FT, c = Math.cos(w.th), s = Math.sin(w.th);
++  return { e: w.ox + a * c - b * s, n: w.oy + a * s + b * c };
++}
++function enToGeo(w, e, n) { return W.unproject(w.origin, e, n); }
++
++// GPS error process, metres. opts: sig (white, per axis), biasSig (steady-state per axis of a Gauss-Markov drift),
++// biasTau (s), jumpP (per s, start of a multipath episode), jumpM [lo,hi], jumpDur [lo,hi] s, dropP (per s), dropDur [lo,hi],
++// accMode: 'honest' (1.5 sig, x3 during a jump) | 'liar' (always 3-6 m) | 'mixed'
++function makeGps(seed, o) {
++  const r = rng(seed);
++  const st = { be: o.biasSig ? gauss(r) * o.biasSig : 0, bn: o.biasSig ? gauss(r) * o.biasSig : 0, jumpUntil: -1, je: 0, jn: 0, dropUntil: -1, lastT: null, shiftE: 0, shiftN: 0 };
++  return {
++    st, doppler: o.doppler || 0, rnd: r,
++    // advance to time t (s, integer steps) and return the error or null (dropout)
++    sample(tS, noDrop) {
++      if (st.lastT !== null && o.biasSig) {
++        const dt = tS - st.lastT, a = Math.exp(-dt / (o.biasTau || 300)), q = o.biasSig * Math.sqrt(1 - a * a);
++        st.be = st.be * a + gauss(r) * q; st.bn = st.bn * a + gauss(r) * q;
++      }
++      st.lastT = tS;
++      if (!noDrop && tS >= st.dropUntil && o.dropP && r() < o.dropP) st.dropUntil = tS + (o.dropDur[0] + r() * (o.dropDur[1] - o.dropDur[0]));
++      if (!noDrop && tS < st.dropUntil) return null;
++      if (tS >= st.jumpUntil && o.jumpP && r() < o.jumpP) {
++        const ang = r() * 2 * Math.PI, d = o.jumpM[0] + r() * (o.jumpM[1] - o.jumpM[0]);
++        st.je = Math.cos(ang) * d; st.jn = Math.sin(ang) * d; st.jumpUntil = tS + Math.round(o.jumpDur[0] + r() * (o.jumpDur[1] - o.jumpDur[0]));
++      }
++      const jumping = tS < st.jumpUntil;
++      let e = gauss(r) * o.sig + st.be + st.shiftE, n = gauss(r) * o.sig + st.bn + st.shiftN;
++      if (jumping) { e += st.je; n += st.jn; }
++      let acc;
++      const mode = o.accMode || 'honest';
++      if (mode === 'liar' || (mode === 'mixed' && r() < 0.5)) acc = 3 + r() * 3;
++      else acc = Math.max(2, 1.5 * o.sig * (0.8 + 0.4 * r())) * (jumping ? 3 : 1);
++      return { e, n, acc, jumping };
++    }
++  };
++}
++
++function loadField(fid) { F.load(FIELDS[fid].layout); return F; }
++function spot(name) { return F.SPOTS.find((s) => s.name === name); }
++function usBunkers() { return F.SPOTS.filter((s) => s.side === 'us' && s.name !== 'BASE'); }
++
++// feed one fix at true field position (x,y) feet, time tS seconds; returns status
++function feed(g, w, gp, x, y, tS, T0, extra) {
++  const err = gp.sample(tS, extra && extra.noDrop);
++  const tMs = T0 + tS * 1000;
++  // gps option doppler (m/s): the phone also reports its speed, the true speed plus this much noise (v0.7.4 addition)
++  let speed;
++  if (gp.doppler && gp.rnd) { const s0 = gp.st; speed = s0.px === undefined || tS <= s0.pt ? 0 : Math.hypot(x - s0.px, y - s0.py) * FT / (tS - s0.pt); speed = Math.abs(speed + gauss(gp.rnd) * gp.doppler); s0.px = x; s0.py = y; s0.pt = tS; }
++  if (err) {
++    const p = fieldToEN(w, x, y), q = enToGeo(w, p.e + err.e, p.n + err.n), f = { lat: q.lat, lon: q.lon, acc: err.acc, t: tMs };
++    if (speed !== undefined) f.speed = speed;
++    g.fix(f, tMs);
++  }
++  return { st: g.status(tMs), err };
++}
++
++// Resolve handedness: calibrate with no noise and check a test point maps back to the right x sign.
++function resolveHand(w, flip) {
++  for (const hand of [1, -1]) {
++    w.hand = hand;
++    const g = G.create({ F, W, flip });
++    const b = G.bases(F);
++    const o = w.origin;
++    const pu = fieldToEN(w, b.us.x, b.us.y), pt = fieldToEN(w, b.them.x, b.them.y);
++    // calibrate() is pure: stops are in metres on the plane of origin
++    const gu = enToGeo(w, pu.e, pu.n), gt = enToGeo(w, pt.e, pt.n);
++    const origin = gu, A = W.project(origin, gu.lat, gu.lon), B = W.project(origin, gt.lat, gt.lon);
++    const c = G.calibrate({ e: A.e, n: A.n, acc: 3 }, { e: B.e, n: B.n, acc: 3 }, origin, flip, { F });
++    g.load(c.cal);
++    const q = fieldToEN(w, 40, 20), qq = enToGeo(w, q.e, q.n), f = g.toField(qq.lat, qq.lon);
++    if (Math.abs(f.x - 40) < 0.5 && Math.abs(f.y - 20) < 0.5) return hand;
++  }
++  throw new Error('no handedness fits');
++}
++
++// Calibrate through the module's own hold flow with the noise process (stands exactly on each base for 12 s).
++function calibrate(g, w, gp, T0, tS) {
++  const b = G.bases(F);
++  for (let attempt = 0; attempt < 4; attempt++) {
++    g.calStart();
++    let ok = true;
++    for (const which of ['us', 'them']) {
++      const at = which === 'us' ? b.us : b.them;
++      for (let k = 0; k < 3; k++) { tS++; feed(g, w, gp, at.x, at.y, tS, T0, { noDrop: true }); g.calTick(T0 + tS * 1000); }
++      g.calBegin(which, T0 + tS * 1000);
++      let res = null;
++      for (let k = 0; k < 40; k++) { tS++; feed(g, w, gp, at.x, at.y, tS, T0, { noDrop: true }); res = g.calTick(T0 + tS * 1000); if (res.done) break; }
++      if (!res || !res.ok) { ok = false; break; }
++      if (which === 'us') tS += 30;               // walk to the other end
++    }
++    if (ok && g.cal) return { tS, attempts: attempt + 1 };
++    tS += 10;
++  }
++  return { tS, attempts: -1 };
++}
++
++module.exports = { F, W, G, FIELDS, FT, rng, gauss, makeWorld, fieldToEN, enToGeo, makeGps, loadField, spot, usBunkers, feed, resolveHand, calibrate };
+diff --git a/tests/gpssim/repro_edge.js b/tests/gpssim/repro_edge.js
+new file mode 100644
+index 0000000..ff0283f
+--- /dev/null
++++ b/tests/gpssim/repro_edge.js
+@@ -0,0 +1,62 @@
++// Edge cases for gpsmagnet.fix() (agentC's v0.7 review; prints, does not assert: tests/test_gps_v074.js section 9 does). node repro_edge.js
++'use strict';
++const L = require('./lib.js'); const { G, F, W } = L;
++L.loadField('maui');
++const b = G.bases(F);
++function setup(seed, acc) {
++  const r = L.rng(seed), w = L.makeWorld(r); w.hand = L.resolveHand(w, false);
++  const gp = { st: {}, sample: () => ({ e: 0, n: 0, acc: 3 }) };
++  const T0 = 1.7e12, g = G.create({ F, W, flip: false }); const tS = L.calibrate(g, w, gp, T0, 0).tS + 10;
++  g.reset(T0 + tS * 1000);
++  return { w, g, T0, tS };
++}
++function fixAt(s, name, tMs, nowMs, acc) {
++  const T = L.spot(name), p = L.fieldToEN(s.w, T.x, T.y), q = L.enToGeo(s.w, p.e, p.n);
++  return s.g.fix({ lat: q.lat, lon: q.lon, acc, t: tMs }, nowMs);
++}
++// 1. one fix stamped 50 s in the future (hud.html accepts up to 60 s off the wall clock): every later fix is dropped
++(function () {
++  const s = setup(1); let t = s.T0 + s.tS * 1000;
++  fixAt(s, 'BASE', t + 50000, t, 3);
++  let moved = null; for (let k = 1; k <= 45; k++) { t += 1000; moved = fixAt(s, 'D2', t, t, 3) || moved; }
++  console.log('1. one fix stamped +50 s, then 45 s standing at D2: marker', s.g.status(t).spot, '| gps', s.g.status(t).gps, '(moved:', !!moved, ')');
++})();
++// 2. accuracy 0 / missing (some providers): every fix is thrown away
++(function () {
++  for (const acc of [0, undefined, null]) {
++    const s = setup(2); let t = s.T0 + s.tS * 1000;
++    for (let k = 1; k <= 20; k++) { t += 1000; fixAt(s, 'D2', t, t, acc); }
++    console.log('2. acc', String(acc).padEnd(9), '20 s at D2: marker', s.g.status(t).spot, '| gps', s.g.status(t).gps);
++  }
++})();
++// 3. timestamps in seconds (t and now both in s): the 2 s hold becomes 2000 s
++(function () {
++  const s = setup(3); let t = Math.round((s.T0 + s.tS * 1000) / 1000);
++  for (let k = 1; k <= 120; k++) { t += 1; fixAt(s, 'D2', t, t, 3); }
++  console.log('3. t in seconds, 120 s at D2: marker', s.g.status(t).spot);
++})();
++// 4. dropout: candidate timer runs across a 6 s gap, one fix after it moves the marker
++(function () {
++  const s = setup(4); let t = s.T0 + s.tS * 1000;
++  // stands at D2, marker settles
++  for (let k = 0; k < 10; k++) { t += 1000; fixAt(s, 'D2', t, t, 3); }
++  // one fix that favours D3, then 6 s with nothing, then one more fix that favours D3 (e.g. first fix after re-acquire)
++  t += 1000; fixAt(s, 'D3', t, t, 3); t += 1000; fixAt(s, 'D3', t, t, 3);
++  const before = s.g.status(t).spot; t += 6000;
++  const m = fixAt(s, 'D3', t, t, 3);
++  console.log('4. D2, two fixes at D3, 6 s dropout, ONE fix at D3: before', before, 'after', s.g.status(t).spot, '(moved on a single post-gap fix:', !!m, ')');
++})();
++// 5. sure stays true through a dropout while he sprints away (status keeps the last sure for lostMs = 6 s)
++(function () {
++  const s = setup(5); let t = s.T0 + s.tS * 1000;
++  for (let k = 0; k < 10; k++) { t += 1000; fixAt(s, 'S1', t, t, 3); }
++  const t1 = t + 5500; const st = s.g.status(t1);
++  console.log('5. last fix at S1, 5.5 s later with no fix (he may be 100 ft away): spot', st.spot, 'sure', st.sure, 'gps', st.gps);
++})();
++// 6. backwards timestamps: phone clock steps back 3 s -> fixes dropped until it catches up
++(function () {
++  const s = setup(6); let t = s.T0 + s.tS * 1000;
++  for (let k = 0; k < 5; k++) { t += 1000; fixAt(s, 'BASE', t, t, 3); }
++  let used = 0; const tb = t - 3000; for (let k = 1; k <= 3; k++) { const n0 = s.g.raw.length; fixAt(s, 'D2', tb + k * 1000, t + k * 1000, 3); if (s.g.raw.length > n0) used++; }
++  console.log('6. clock steps back 3 s: of the next 3 fixes,', used, 'were used');
++})();
+diff --git a/tests/gpssim/repro_ends.js b/tests/gpssim/repro_ends.js
+new file mode 100644
+index 0000000..53e1018
+--- /dev/null
++++ b/tests/gpssim/repro_ends.js
+@@ -0,0 +1,21 @@
++// Ends switch: auto "ends" detection vs the HUD's side setting. node repro_ends.js
++'use strict';
++const L = require('./lib.js'); const { G, F, W } = L;
++L.loadField('maui');
++const r = L.rng(5), w = L.makeWorld(r); w.hand = L.resolveHand(w, false);
++const gp = L.makeGps(9, { sig: 0.01, jumpP: 0, dropP: 0, jumpM: [0, 0], jumpDur: [0, 0], dropDur: [0, 0], accMode: 'honest' });
++gp.sample = () => ({ e: 0, n: 0, acc: 3 });
++const T0 = 1.7e12; let g = G.create({ F, W, flip: false }); let c = L.calibrate(g, w, gp, T0, 0), tS = c.tS + 10;
++function where(name) { const s = L.spot(name), p = L.fieldToEN(w, s.x, s.y), q = L.enToGeo(w, p.e, p.n), f = g.toField(q.lat, q.lon); return name + ' -> (' + f.x.toFixed(0) + ',' + f.y.toFixed(0) + ')'; }
++console.log('calibrated at end A, flip=false. Physically at end A:', where('S2'), where('D4'));
++w.endB = true;
++// Case 1: HUD told ("switch sides"): setFlip(true)
++g.setFlip(true); console.log('end B, HUD told (setFlip true):', where('S2'), where('D4'), ' <- correct if S2 x<0, D4 x>0');
++g.setFlip(false);
++// Case 2: not told; he stands 8 s on his base at end B with the marker on BASE -> auto ends
++g.reset(T0 + tS * 1000); const b = G.bases(F);
++for (let k = 0; k < 8; k++) { tS++; L.feed(g, w, gp, b.us.x, b.us.y, tS, T0); }
++console.log('auto ends events:', JSON.stringify(g.takeEvents()), 'swapped', g.swapped);
++console.log('end B, not told, after auto ends:', where('S2'), where('D4'), ' <- S2 should be x<0');
++g.setFlip(true);
++console.log('then he tells the HUD "switch sides" (setFlip true):', where('S2'), where('D4'), ' <- y>0 expected; y<0 = wrong end');
+diff --git a/tests/gpssim/repro_flow.js b/tests/gpssim/repro_flow.js
+new file mode 100644
+index 0000000..7a93302
+--- /dev/null
++++ b/tests/gpssim/repro_flow.js
+@@ -0,0 +1,78 @@
++// flow.js: do callouts override guesses, and edge inputs. Uses callouts.parse/apply for the callouts. node repro_flow.js
++'use strict';
++global.window = global.window || {};
++const PUB = require('path').join(__dirname, '..', '..', 'public');
++require(PUB + '/field.js');
++const F = global.window.FIELD, FIELDS = require(PUB + '/fields.js'), FLOW = require(PUB + '/flow.js'), DATA = require(PUB + '/flowdata.js'), C = require(PUB + '/callouts.js');
++const out = (...a) => console.log(...a);
++for (const fid of ['maui', 'sunol']) {
++  F.load(FIELDS[fid].layout);
++  const base = F.SPOTS.find((s) => s.name === 'BASE');
++  const g0 = (players, sec, alive, me) => FLOW.guess(DATA, F, { fieldId: fid, sec: sec == null ? 20 : sec, profile: 'rec', n: 5, players: players || [], me: me || base, alive });
++  out('\n== ' + fid);
++  // 1. "one out" / "one down" with no spot, no earlier count
++  let st = { players: [] }, now = 1e6;
++  for (const text of ['one out', 'they lost one', 'one down', 'one of them is out']) {
++    const p = C.parse(text, { F, now, state: st });
++    const st2 = C.apply(st, p.events, now);
++    const r = g0(st2.players, 20, st2.alive);
++    out('1. "' + text + '" ->', JSON.stringify(p.events), '| enemy guesses', r.them.length, '(5 before)');
++  }
++  // 2. an out at a called spot when no mark was there
++  {
++    const r0 = g0([], 20);
++    const sp = r0.them[0].spot.replace('their ', '');
++    const p = C.parse('their ' + sp.toLowerCase() + ' is out', { F, now, state: { players: [] } });
++    const st2 = C.apply({ players: [] }, p.events, now);
++    const r = g0(st2.players, 20, st2.alive);
++    out('2. "their ' + sp.toLowerCase() + ' is out" events', JSON.stringify(p.events), '| guesses', r.them.length, '| still a guess on', r0.them[0].spot + '?', r.them.some((q) => q.spot === r0.them[0].spot));
++  }
++  // 3. a called enemy at a spot that has two guesses (rec cap 2): one guess stays on the same spot as the sighting
++  {
++    let found = null;
++    for (let sec = 5; sec <= 60 && !found; sec++) {
++      const r0 = g0([], sec), c = {}; r0.them.forEach((q) => { c[q.spot] = (c[q.spot] || 0) + 1; });
++      const dbl = Object.keys(c).find((k) => c[k] >= 2);
++      if (dbl) {
++        const s = F.SPOTS.find((q) => q.name === dbl);
++        const r = g0([{ id: 'a', team: 'them', x: s.x, y: s.y, spot: s.name }], sec);
++        found = [sec, dbl, r.them.filter((q) => q.spot === dbl).length];
++      }
++    }
++    out('3. enemy called on a spot with 2 guesses:', found ? 'sec ' + found[0] + ' ' + found[1] + ', guesses left on that very spot: ' + found[2] : 'no double-guess spot found');
++  }
++  // 4. a called enemy at a spot with no guess removes a guess elsewhere (nearest) - which zone?
++  {
++    const r0 = g0([], 20), have = new Set(r0.them.map((q) => q.spot));
++    const s = F.SPOTS.filter((q) => q.side === 'them' && q.bi >= 0 && !have.has(q.name)).sort((a, b) => a.x - b.x)[0];
++    const r = g0([{ id: 'a', team: 'them', x: s.x, y: s.y, spot: s.name }], 20);
++    const gone = r0.them.filter((q) => !r.them.some((z) => z.spot === q.spot)).map((q) => q.spot + '(' + q.zone + ')');
++    out('4. enemy called at', s.name, '(zone', FLOW.zoneOf(F, s.x) + ') removes guess', gone.join(','));
++  }
++  // 5. halves: guesses always on the right half (y<0 enemies, y>0 his team) for any sec / profile
++  {
++    let bad = 0;
++    for (const prof of ['rec', 'team']) for (let sec = -30; sec <= 600; sec += 7) {
++      const r = FLOW.guess(DATA, F, { fieldId: fid, sec, profile: prof, n: 5, players: [], me: base });
++      r.them.forEach((q) => { if (!(q.y < 0)) bad++; }); r.us.forEach((q) => { if (!(q.y > 0)) bad++; });
++    }
++    out('5. guesses on the wrong half over sec -30..600, both profiles:', bad);
++  }
++  // 6. odd times and fields
++  {
++    const a = g0([], -20), b = g0([], 0), c = g0([], 5), d = g0([], 1e6), e = g0([], NaN);
++    out('6. sec -20 -> same as sec 5:', JSON.stringify(a.them.map((q) => q.spot)) === JSON.stringify(c.them.map((q) => q.spot)), '| -20 enemy guesses', a.them.length, '(before the horn they are shown already in bunkers)');
++    out('   sec 1e6 ->', d.them.length, 'guesses (clamped to the 60 s table); NaN ->', e.them.length, '; res.sec echoes', d.sec, e.sec);
++    out('   unknown field ->', JSON.stringify(FLOW.guess(DATA, F, { fieldId: 'nope', sec: 20 }).them), '; n=0 ->', FLOW.guess(DATA, F, { fieldId: fid, sec: 20, n: 0 }).them.length, 'enemy guesses (n||5)');
++    out('   alive.them = 0 called ->', g0([], 20, { them: 0 }).them.length, '; alive.us = 0 (called "we are all out"? ignored, needs >=1) ->', g0([], 20, { us: 0 }).us.length);
++  }
++  // 7. him at a spot: does a teammate guess stay on his own bunker?
++  {
++    let onMe = 0, tot = 0;
++    for (const s of F.SPOTS.filter((q) => q.side === 'us' && q.bi >= 0)) for (let sec = 5; sec <= 60; sec += 5) {
++      const r = g0([], sec, null, { x: s.x, y: s.y, spot: s.name }); tot++;
++      if (r.us.some((q) => q.spot === s.name)) onMe++;
++    }
++    out('7. teammate guess drawn on his own bunker:', onMe, 'of', tot, 'cases');
++  }
++}
+diff --git a/tests/gpssim/repro_home.js b/tests/gpssim/repro_home.js
+new file mode 100644
+index 0000000..a5ed7a8
+--- /dev/null
++++ b/tests/gpssim/repro_home.js
+@@ -0,0 +1,16 @@
++// HOME sits 3.5 ft in front of BASE: with the phone's +-figure >= ~3.1 m the marker can never go BASE -> HOME.
++// node repro_home.js   (perfect GPS, he stands exactly at HOME for 60 s after the reset)
++'use strict';
++const L = require('./lib.js'); const { G, F, W } = L;
++for (const fid of ['maui', 'sunol']) {
++  L.loadField(fid);
++  for (const acc of [2, 3, 3.2, 4, 5]) {
++    const r = L.rng(3), w = L.makeWorld(r); w.hand = L.resolveHand(w, false);
++    const gp = { st: {}, sample: () => ({ e: 0, n: 0, acc }) };
++    const T0 = 1.7e12, g = G.create({ F, W, flip: false }); let tS = L.calibrate(g, w, gp, T0, 0).tS + 10;
++    g.reset(T0 + tS * 1000); const h = L.spot('HOME');
++    let spots = {};
++    for (let k = 0; k < 60; k++) { tS++; const o = L.feed(g, w, gp, h.x, h.y, tS, T0); spots[o.st.spot] = (spots[o.st.spot] || 0) + 1; }
++    console.log(fid, 'acc', acc, 'm: marker over 60 s at HOME:', JSON.stringify(spots), 'BASE-HOME', Math.hypot(h.x - G.bases(F).us.x, h.y - G.bases(F).us.y).toFixed(1), 'ft');
++  }
++}
+diff --git a/tests/gpssim/repro_reach.js b/tests/gpssim/repro_reach.js
+new file mode 100644
+index 0000000..af34703
+--- /dev/null
++++ b/tests/gpssim/repro_reach.js
+@@ -0,0 +1,32 @@
++// Reach limit: extra delay it adds after real fast moves, perfect GPS, vs the same run with the limit off. node repro_reach.js
++'use strict';
++const L = require('./lib.js'); const { G, F, W } = L;
++L.loadField('maui');
++function run(cfg, plan) {
++  const r = L.rng(7), w = L.makeWorld(r); w.hand = L.resolveHand(w, false);
++  const gp = { st: {}, sample: () => ({ e: 0, n: 0, acc: 3 }) };
++  const T0 = 1.7e12, g = G.create(Object.assign({ F, W, flip: false }, cfg)); let tS = L.calibrate(g, w, gp, T0, 0).tS + 10;
++  g.reset(T0 + tS * 1000);
++  let at = G.bases(F).us; const lat = [];
++  for (const [name, speed, hold] of plan) {
++    const T = L.spot(name), n = Math.max(1, Math.round(Math.hypot(T.x - at.x, T.y - at.y) / speed));
++    for (let k = 1; k <= n; k++) { tS++; L.feed(g, w, gp, at.x + (T.x - at.x) * k / n, at.y + (T.y - at.y) * k / n, tS, T0); }
++    let got = -1; for (let k = 1; k <= hold; k++) { tS++; const st = L.feed(g, w, gp, T.x, T.y, tS, T0).st; if (got < 0 && st.spot === name) got = k; }
++    lat.push(name + ':' + (got < 0 ? 'never' : got + 's')); at = T;
++  }
++  return lat.join(' ');
++}
++const plan = [['MAYA 2', 21, 4], ['D4', 23, 4], ['S3', 23, 12]];
++console.log('reach on :', run({}, plan));
++console.log('reach off:', run({ reachFtS: 1e9 }, plan));
++// a 25 m jump (phone says +-4 m) for 3 s while he sits in S1, then clean
++(function () {
++  const r = L.rng(8), w = L.makeWorld(r); w.hand = L.resolveHand(w, false);
++  const gp = { st: {}, e: 0, n: 0, sample() { return { e: this.e, n: this.n, acc: 4 }; } };
++  const T0 = 1.7e12, g = G.create({ F, W, flip: false }); let tS = L.calibrate(g, w, gp, T0, 0).tS + 10; g.reset(T0 + tS * 1000);
++  const S1 = L.spot('S1'); for (let k = 0; k < 15; k++) { tS++; L.feed(g, w, gp, S1.x, S1.y, tS, T0); }
++  const p0 = L.fieldToEN(w, 0, 0), p1 = L.fieldToEN(w, 0, -10); gp.e = (p1.e - p0.e) / (10 * L.FT) * 25; gp.n = (p1.n - p0.n) / (10 * L.FT) * 25;
++  const seq = []; for (let k = 0; k < 4; k++) { tS++; { const st = L.feed(g, w, gp, S1.x, S1.y, tS, T0).st; seq.push(st.spot + (st.sure ? '' : '?')); }; }
++  gp.e = gp.n = 0; for (let k = 0; k < 8; k++) { tS++; { const st = L.feed(g, w, gp, S1.x, S1.y, tS, T0).st; seq.push(st.spot + (st.sure ? '' : '?')); }; }
++  console.log('25 m jump up the field for 4 s at S1 (acc says 4 m), then clean:', seq.join(' '));
++})();
+diff --git a/tests/gpssim/repro_rezero.js b/tests/gpssim/repro_rezero.js
+new file mode 100644
+index 0000000..022b7bc
+--- /dev/null
++++ b/tests/gpssim/repro_rezero.js
+@@ -0,0 +1,52 @@
++// Re-zero learning things that are not drift. Perfect GPS except where stated (acc 3 m). node repro_rezero.js
++'use strict';
++const L = require('./lib.js'); const { G, F, W } = L;
++L.loadField('maui');
++const b = G.bases(F);
++function setup(seed) {
++  const r = L.rng(seed), w = L.makeWorld(r); w.hand = L.resolveHand(w, false);
++  const gp = { st: {}, err: { e: 0, n: 0 }, sample() { return { e: this.err.e, n: this.err.n, acc: 3 }; } };
++  const T0 = 1.7e12, g = G.create({ F, W, flip: false }); const tS = L.calibrate(g, w, gp, T0, 0).tS + 10;
++  return { w, gp, T0, g, tS };
++}
++function goTo(s, T, sx, sy) {
++  let { g, w, gp, T0 } = s; const n = Math.max(1, Math.round(Math.hypot(T.x - sx, T.y - sy) / 21));
++  for (let k = 1; k <= n; k++) { s.tS++; L.feed(g, w, gp, sx + (T.x - sx) * k / n, sy + (T.y - sy) * k / n, s.tS, T0); }
++  let st; for (let k = 0; k < 15; k++) { s.tS++; st = L.feed(g, w, gp, T.x, T.y, s.tS, T0).st; }
++  return st;
++}
++// 1. a 10 m multipath jump (33 ft) that starts as he arrives at base and lasts 6 s, then clean GPS
++(function () {
++  const s = setup(21); s.g.reset(s.T0 + s.tS * 1000);
++  s.gp.err = { e: 0, n: 0 };
++  // direction of the jump: straight back off the field (behind his base, no bunker there), metres
++  const p0 = L.fieldToEN(s.w, 0, 0), p1 = L.fieldToEN(s.w, 0, 10), ux = (p1.e - p0.e) / (10 * L.FT), uy = (p1.n - p0.n) / (10 * L.FT);
++  s.gp.err = { e: ux * 10, n: uy * 10 };
++  for (let k = 0; k < 6; k++) { s.tS++; L.feed(s.g, s.w, s.gp, b.us.x, b.us.y, s.tS, s.T0); }
++  s.gp.err = { e: 0, n: 0 };
++  for (let k = 0; k < 4; k++) { s.tS++; L.feed(s.g, s.w, s.gp, b.us.x, b.us.y, s.tS, s.T0); }
++  const st0 = s.g.status(s.T0 + s.tS * 1000);
++  const st = goTo(s, L.spot('S2'), b.us.x, b.us.y);
++  console.log('1. 10 m jump for the first 6 s of a 10 s stand: learnt gap', st0.gapFt, 'ft (zeroed', st0.zeroed + '); then at S2 the marker says', st.spot, 'sure', st.sure);
++  // next point, no stand at base: the bad gap is kept (reset keeps g.bias)
++  s.tS += 60; s.g.reset(s.T0 + s.tS * 1000);
++  const st2 = goTo(s, L.spot('S2'), b.us.x, b.us.y);
++  console.log('   next point, horn on arrival (no stand): gap still', s.g.status(s.T0 + s.tS * 1000).gapFt, 'ft; at S2 the marker says', st2.spot);
++})();
++// 2. reset while he walks in from 60 ft away at 1.3 m/s, then 3 s still, horn
++(function () {
++  const s = setup(22); s.g.reset(s.T0 + s.tS * 1000);
++  const fx = 35, fy = b.us.y - 50, n = 14;
++  for (let k = 1; k <= n; k++) { s.tS++; L.feed(s.g, s.w, s.gp, fx + (b.us.x - fx) * k / n, fy + (b.us.y - fy) * k / n, s.tS, s.T0); }
++  for (let k = 0; k < 3; k++) { s.tS++; L.feed(s.g, s.w, s.gp, b.us.x, b.us.y, s.tS, s.T0); }
++  const st0 = s.g.status(s.T0 + s.tS * 1000);
++  const st = goTo(s, L.spot('D2'), b.us.x, b.us.y);
++  console.log('2. reset while walking in (4.3 ft/s), 3 s still: learnt gap', st0.gapFt, 'ft (zeroed', st0.zeroed + '); at D2 the marker says', st.spot, 'sure', st.sure);
++})();
++// 3. he paces slowly (2 ft/s back and forth over 12 ft) at the base for 10 s, perfect GPS
++(function () {
++  const s = setup(23); s.g.reset(s.T0 + s.tS * 1000);
++  for (let k = 0; k < 10; k++) { s.tS++; const x = b.us.x + 12 * Math.abs(((k / 6) % 2) - 1) - 0; L.feed(s.g, s.w, s.gp, x, b.us.y, s.tS, s.T0); }
++  const st0 = s.g.status(s.T0 + s.tS * 1000);
++  console.log('3. pacing 0..12 ft along the back line for 10 s: zeroed', st0.zeroed, 'gap', st0.gapFt, 'ft (no drift at all)');
++})();
+diff --git a/tests/gpssim/repro_startbox.js b/tests/gpssim/repro_startbox.js
+new file mode 100644
+index 0000000..8d54e0b
+--- /dev/null
++++ b/tests/gpssim/repro_startbox.js
+@@ -0,0 +1,25 @@
++// The re-zero takes where he stands in the start box for GPS drift. Perfect GPS (no error at all, acc 3 m):
++// he stands dx ft left/right of the base centre for 8 s, then goes to each of our bunkers in turn (a new point each).
++// node repro_startbox.js
++'use strict';
++const L = require('./lib.js'); const { G, F, W } = L;
++for (const fid of ['maui', 'sunol']) {
++  L.loadField(fid);
++  const b = G.bases(F), list = L.usBunkers().filter((s) => s.name !== 'HOME');
++  for (const dx of [0, 6, 10, 15, -15]) {
++    const r = L.rng(11), w = L.makeWorld(r); w.hand = L.resolveHand(w, false);
++    const gp = { st: {}, sample: () => ({ e: 0, n: 0, acc: 3 }) };
++    const T0 = 1.7e12, g = G.create({ F, W, flip: false }); let tS = L.calibrate(g, w, gp, T0, 0).tS + 10;
++    let wrong = [], gap = null, sureWrong = 0;
++    for (const T of list) {
++      tS += 30; g.reset(T0 + tS * 1000);
++      for (let k = 0; k < 8; k++) { tS++; L.feed(g, w, gp, b.us.x + dx, b.us.y, tS, T0); }
++      gap = g.status(T0 + tS * 1000).gapFt;
++      const n = Math.max(1, Math.round(Math.hypot(T.x - b.us.x - dx, T.y - b.us.y) / 21));
++      for (let k = 1; k <= n; k++) { tS++; L.feed(g, w, gp, b.us.x + dx + (T.x - b.us.x - dx) * k / n, b.us.y + (T.y - b.us.y) * k / n, tS, T0); }
++      let st; for (let k = 0; k < 15; k++) { tS++; st = L.feed(g, w, gp, T.x, T.y, tS, T0).st; }
++      if (st.spot !== T.name) { wrong.push(T.name + '->' + st.spot); if (st.sure) sureWrong++; }
++    }
++    console.log(fid, 'start ' + dx + ' ft off centre: learnt gap', gap, 'ft; wrong after 15 s at', wrong.length + '/' + list.length, 'bunkers (sure=true on', sureWrong + ')', wrong.join(' '));
++  }
++}
+diff --git a/tests/gpssim/run_all.sh b/tests/gpssim/run_all.sh
+new file mode 100755
+index 0000000..b5bbad0
+--- /dev/null
++++ b/tests/gpssim/run_all.sh
+@@ -0,0 +1,7 @@
++#!/bin/sh
++# The v0.7 review's repro scripts and simulations (agentC), run against this checkout's public/ (or GPS_PUB=...).
++# They print; tests/test_gps_v074.js and tests/test_flow_v074.js assert the same cases.
++cd "$(dirname "$0")" || exit 1
++for f in repro_home.js repro_startbox.js repro_rezero.js repro_ends.js repro_edge.js repro_reach.js repro_flow.js sim_claim.js; do echo "### $f"; node "$f"; done
++echo "### sim.js"; node sim.js
++echo "### compare.js (re-zero on vs off)"; node compare.js
+diff --git a/tests/gpssim/sim.js b/tests/gpssim/sim.js
+new file mode 100644
+index 0000000..aa2ea56
+--- /dev/null
++++ b/tests/gpssim/sim.js
+@@ -0,0 +1,125 @@
++// node /home/user/work/agentC/sim.js [--quick]
++// Independent Monte Carlo of the v0.7 GPS magnet: calibration through the module's own hold flow, then several points per
++// session with a drifting bias, breakout sprints, mid-point moves, jumps, dropouts, and different pre-horn behaviour.
++'use strict';
++const L = require('./lib.js');
++const { G, F, W } = L;
++
++function runScenario(fid, sc, sessions, seed0) {
++  L.loadField(fid);
++  const b = G.bases(F), bunkers = L.usBunkers();
++  const agg = { holdSec: 0, holdRight: 0, holds: 0, holdEndRight: 0, settle: [], never: 0, sureSec: 0, sureWrong: 0, pts: 0, ptRight: 0, calFail: 0, baseRight: 0, baseSec: 0 };
++  for (let s = 0; s < sessions; s++) {
++    const r = L.rng(seed0 + s * 7919);
++    const w = L.makeWorld(r), flip = sc.flip === undefined ? r() < 0.5 : sc.flip;
++    w.hand = L.resolveHand(w, flip);
++    const g = G.create(Object.assign({ F, W, flip }, sc.cfg || {}));
++    const gp = L.makeGps(seed0 * 31 + s, sc.gps);
++    const T0 = 1.7e12;
++    const cal = L.calibrate(g, w, gp, T0, 0);
++    if (cal.attempts < 0) { agg.calFail++; continue; }
++    let tS = cal.tS + 60;
++    if (sc.endB) { w.endB = true; if (sc.told) g.setFlip(!flip); }
++    if (sc.shiftAfterCal) { gp.st.shiftE = sc.shiftAfterCal * Math.cos(r() * 6.283); gp.st.shiftN = Math.sqrt(sc.shiftAfterCal ** 2 - gp.st.shiftE ** 2) * (r() < 0.5 ? -1 : 1); }
++    let pos = { x: b.us.x, y: b.us.y };
++    const P = sc.points || 5;
++    for (let p = 0; p < P; p++) {
++      tS += Math.round(60 + r() * 120);                     // time between points (bias drifts)
++      // where he stands at the start
++      let sx = b.us.x, sy = b.us.y;
++      if (sc.startBox) { sx = b.us.x + (r() * 2 - 1) * sc.startBox; sy = b.us.y + r() * 3; }
++      const msT = () => T0 + tS * 1000;
++      const walkIn = sc.walkIn || 0;                        // seconds of walking in after the reset (1.3 m/s from the field)
++      if (walkIn) {
++        const ang = Math.PI * (0.2 + 0.6 * r()), d = walkIn * 4.3;
++        const fx = sx + Math.cos(ang) * d * (r() < 0.5 ? -1 : 1), fy = sy - Math.sin(ang) * d;
++        g.reset(msT());
++        for (let k = 1; k <= walkIn; k++) { tS++; L.feed(g, w, gp, fx + (sx - fx) * k / walkIn, fy + (sy - fy) * k / walkIn, tS, T0); }
++      } else g.reset(msT());
++      const still = sc.still;
++      for (let k = 0; k < still; k++) {
++        tS++;
++        let x = sx, y = sy;
++        if (sc.fidget) { x += Math.sin(tS * 0.7) * sc.fidget; y += Math.cos(tS * 0.45) * sc.fidget * 0.5; }
++        const o = L.feed(g, w, gp, x, y, tS, T0); agg.baseSec++; if (o.st.spot === 'BASE') agg.baseRight++;
++      }
++      // breakout: a bunker 2-4 s away at a sprint (21 ft/s)
++      const cand = bunkers.filter((q) => { const d = Math.hypot(q.x - sx, q.y - sy); return d >= 42 && d <= 84; });
++      const A = cand[Math.floor(r() * cand.length)];
++      const nb = bunkers.filter((q) => q !== A && Math.hypot(q.x - A.x, q.y - A.y) >= 15 && Math.hypot(q.x - A.x, q.y - A.y) <= 60);
++      const B = nb[Math.floor(r() * nb.length)];
++      const legs = [[A, 21, 12 + Math.floor(r() * 14)], [B, 15, 12 + Math.floor(r() * 14)]];
++      let fx = sx, fy = sy, ptOk = true;
++      for (const [T, speed, hold] of legs) {
++        const d = Math.hypot(T.x - fx, T.y - fy), n = Math.max(1, Math.round(d / speed));
++        for (let k = 1; k <= n; k++) { tS++; L.feed(g, w, gp, fx + (T.x - fx) * k / n, fy + (T.y - fy) * k / n, tS, T0); }
++        let settled = -1, last = null;
++        for (let k = 0; k < hold; k++) {
++          tS++;
++          const o = L.feed(g, w, gp, T.x + (r() - 0.5) * 2, T.y + (r() - 0.5) * 2, tS, T0);
++          const right = o.st.spot === T.name;
++          agg.holdSec++; if (right) agg.holdRight++;
++          if (right && settled < 0) settled = k + 1;
++          if (o.st.sure) { agg.sureSec++; if (!right) agg.sureWrong++; }
++          last = right;
++        }
++        agg.holds++; if (last) agg.holdEndRight++; else ptOk = false;
++        if (settled < 0) agg.never++; else agg.settle.push(settled);
++        fx = T.x; fy = T.y;
++      }
++      agg.pts++; if (ptOk) agg.ptRight++;
++      // walk back to base (between points, fixes keep coming)
++      const back = Math.round(Math.hypot(fx - b.us.x, fy - b.us.y) / 4.3);
++      for (let k = 1; k <= back; k++) { tS++; L.feed(g, w, gp, fx + (b.us.x - fx) * k / back, fy + (b.us.y - fy) * k / back, tS, T0); }
++    }
++  }
++  const med = (a) => { const q = a.slice().sort((x, y) => x - y); return q.length ? q[q.length >> 1] : NaN; };
++  const p90 = (a) => { const q = a.slice().sort((x, y) => x - y); return q.length ? q[Math.floor(q.length * 0.9)] : NaN; };
++  return {
++    timeRight: agg.holdSec ? agg.holdRight / agg.holdSec : NaN,
++    holdEnd: agg.holds ? agg.holdEndRight / agg.holds : NaN,
++    pointBoth: agg.pts ? agg.ptRight / agg.pts : NaN,
++    settleMed: med(agg.settle), settleP90: p90(agg.settle), neverPct: agg.holds ? agg.never / agg.holds : NaN,
++    sureShare: agg.holdSec ? agg.sureSec / agg.holdSec : NaN,
++    sureWrongOfAll: agg.holdSec ? agg.sureWrong / agg.holdSec : NaN,
++    wrongGivenSure: agg.sureSec ? agg.sureWrong / agg.sureSec : NaN,
++    baseHeld: agg.baseSec ? agg.baseRight / agg.baseSec : NaN,
++    calFail: agg.calFail
++  };
++}
++
++module.exports = { runScenario };
++if (require.main !== module) return;
++const quick = process.argv.includes('--quick');
++const N = quick ? 20 : 60;
++const NOJ = { jumpP: 0, jumpM: [15, 30], jumpDur: [1, 1], dropP: 0, dropDur: [3, 10] };
++const REALJ = { jumpP: 0.01, jumpM: [15, 30], jumpDur: [1, 5], dropP: 0.01, dropDur: [3, 10] };
++const S = [];
++// Builder-like replica: white + single-fix jumps 3 %, constant shift after calibration, exactly on BASE 8 s.
++S.push(['REPL 2m white, 3m shift, still 8s', { gps: Object.assign({}, NOJ, { sig: 2, jumpP: 0.03, jumpM: [15, 35] }), shiftAfterCal: 3, still: 8 }]);
++S.push(['REPL 2m white, 5m shift, still 8s', { gps: Object.assign({}, NOJ, { sig: 2, jumpP: 0.03, jumpM: [15, 35] }), shiftAfterCal: 5, still: 8 }]);
++S.push(['REPL 3.5m white, 4m shift, still 8s', { gps: Object.assign({}, NOJ, { sig: 3.5, jumpP: 0.03, jumpM: [15, 35] }), shiftAfterCal: 4, still: 8 }]);
++S.push(['REPL 2m, 3m shift, re-zero OFF', { gps: Object.assign({}, NOJ, { sig: 2, jumpP: 0.03, jumpM: [15, 35] }), shiftAfterCal: 3, still: 8, cfg: { zeroMax: -1 } }]);
++// Realistic
++for (const sig of [2, 3.5, 5]) {
++  S.push([`white ${sig}m + drift 2.5m, still 8s`, { gps: Object.assign({}, NOJ, { sig, biasSig: 2.5, biasTau: 300 }), still: 8 }]);
++}
++S.push(['3.5m + drift, still 8s, re-zero OFF', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 8, cfg: { zeroMax: -1 } }]);
++for (const st of [0, 2, 8]) S.push([`3.5m + drift, still ${st}s, start-box +-12ft`, { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: st, startBox: 12 }]);
++S.push(['3.5m + drift, still 8s, start-box +-12ft, re-zero OFF', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 8, startBox: 12, cfg: { zeroMax: -1 } }]);
++S.push(['2m, no drift, still 8s, start-box +-12ft', { gps: Object.assign({}, NOJ, { sig: 2 }), still: 8, startBox: 12 }]);
++S.push(['2m, no drift, still 8s, start-box, re-zero OFF', { gps: Object.assign({}, NOJ, { sig: 2 }), still: 8, startBox: 12, cfg: { zeroMax: -1 } }]);
++S.push(['3.5m + drift, fidget 8ft for 8s', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 8, fidget: 8 }]);
++S.push(['3.5m + drift, reset while walking in 15s, still 0', { gps: Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 }), still: 0, walkIn: 15 }]);
++for (const st of [2, 8]) S.push([`2m, ends switched, HUD NOT told, still ${st}s`, { gps: Object.assign({}, NOJ, { sig: 2 }), still: st, endB: true }]);
++S.push(['2m, ends switched, HUD told', { gps: Object.assign({}, NOJ, { sig: 2 }), still: 8, endB: true, told: true }]);
++S.push(['3.5m + drift + jumps + drops, honest acc', { gps: Object.assign({}, REALJ, { sig: 3.5, biasSig: 2.5, accMode: 'honest' }), still: 8, startBox: 8 }]);
++S.push(['3.5m + drift + jumps + drops, LYING acc 3-6m', { gps: Object.assign({}, REALJ, { sig: 3.5, biasSig: 2.5, accMode: 'liar' }), still: 8, startBox: 8 }]);
++S.push(['5m + drift 3m + jumps + drops, lying acc', { gps: Object.assign({}, REALJ, { sig: 5, biasSig: 3, accMode: 'liar' }), still: 2, startBox: 8 }]);
++
++const pc = (v) => isNaN(v) ? '  -  ' : (Math.round(v * 1000) / 10).toFixed(1).padStart(5) + '%';
++console.log('scenario'.padEnd(52) + 'field  timeRt holdEnd ptBoth  settle(med/p90) never  sureShr sureWrg P(wrong|sure) calFail');
++for (const [name, sc] of S) for (const fid of ['maui', 'sunol']) {
++  const m = runScenario(fid, sc, N, 1000 + name.length * 13);
++  console.log(name.padEnd(52) + fid.padEnd(6) + ' ' + pc(m.timeRight) + ' ' + pc(m.holdEnd) + ' ' + pc(m.pointBoth) + '   ' + String(m.settleMed).padStart(3) + 's/' + String(m.settleP90).padStart(3) + 's    ' + pc(m.neverPct) + ' ' + pc(m.sureShare) + ' ' + pc(m.sureWrongOfAll) + ' ' + pc(m.wrongGivenSure) + '  ' + m.calFail);
++}
+diff --git a/tests/gpssim/sim_claim.js b/tests/gpssim/sim_claim.js
+new file mode 100644
+index 0000000..b7dec1b
+--- /dev/null
++++ b/tests/gpssim/sim_claim.js
+@@ -0,0 +1,34 @@
++// Voice claim "I'm in X" (X is true) then 60 s standing still at X with realistic GPS. How often and how soon does GPS
++// move him off X? node sim_claim.js
++'use strict';
++const L = require('./lib.js'); const { G, F, W } = L;
++const NOJ = { jumpP: 0, jumpM: [15, 30], jumpDur: [1, 1], dropP: 0, dropDur: [3, 10] };
++const REALJ = { jumpP: 0.01, jumpM: [15, 30], jumpDur: [1, 5], dropP: 0.01, dropDur: [3, 10] };
++const rows = [['2m + drift 2.5m', Object.assign({}, NOJ, { sig: 2, biasSig: 2.5 })], ['3.5m + drift 2.5m', Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 })],
++  ['3.5m + drift + jumps/drops, lying acc', Object.assign({}, REALJ, { sig: 3.5, biasSig: 2.5, accMode: 'liar' })]];
++for (const fid of ['maui', 'sunol']) {
++  L.loadField(fid);
++  const list = L.usBunkers().filter((s) => s.name !== 'HOME');
++  for (const [label, go] of rows) {
++    let n = 0, lost15 = 0, lost60 = 0, times = [], sureWrong = 0, sec = 0;
++    for (let s = 0; s < 40; s++) {
++      const r = L.rng(500 + s), w = L.makeWorld(r); w.hand = L.resolveHand(w, s % 2 === 1);
++      const g = G.create({ F, W, flip: s % 2 === 1 }), gp = L.makeGps(900 + s, go), T0 = 1.7e12;
++      let tS = L.calibrate(g, w, gp, T0, 0).tS + 120;
++      for (let p = 0; p < 6; p++) {
++        const X = list[Math.floor(r() * list.length)];
++        tS += 90; g.reset(T0 + tS * 1000);
++        for (let k = 0; k < 4; k++) { tS++; L.feed(g, w, gp, X.x, X.y, tS, T0); }    // already there (he ran in)
++        g.override(X.name, T0 + tS * 1000); n++;
++        let first = -1;
++        for (let k = 1; k <= 60; k++) {
++          tS++; const st = L.feed(g, w, gp, X.x, X.y, tS, T0).st; sec++;
++          if (st.spot !== X.name) { if (first < 0) first = k; if (st.sure) sureWrong++; }
++        }
++        if (first >= 0) { if (first <= 15) lost15++; lost60++; times.push(first); }
++      }
++    }
++    times.sort((a, b) => a - b);
++    console.log(fid.padEnd(6), label.padEnd(40), 'claims', n, '| moved off within 15 s', (100 * lost15 / n).toFixed(0) + '%', '| within 60 s', (100 * lost60 / n).toFixed(0) + '%', '| median time', times.length ? times[times.length >> 1] + ' s' : '-', '| sure&wrong', (100 * sureWrong / sec).toFixed(1) + '% of s');
++  }
++}
+diff --git a/tests/test_flow_v074.js b/tests/test_flow_v074.js
+new file mode 100644
+index 0000000..8bec733
+--- /dev/null
++++ b/tests/test_flow_v074.js
+@@ -0,0 +1,91 @@
++/* v0.7.4 flow fixes (public/flow.js, and the outs line of hud.html's flowPlayers). node tests/test_flow_v074.js
++   Review items 11-14 (agentC's repro_flow.js, kept as tests/gpssim/repro_flow.js, printed them; these check them):
++   11. a spotless "one out" / "one down" takes the least likely enemy guess of this point
++   12. "their home is out" takes the guess AT their home (v0.7 took the least likely one, the home guess stayed)
++   13. before the horn (negative point time) no guesses; n = 0 and a called count of 0 are respected
++   14. the lens counts only the outs of this point (v0.7 kept outs of every point) */
++'use strict';
++const path = require('path'), Module = require('module');
++const PUB = path.join(__dirname, '..', 'public');
++global.window = global.window || {};
++require(path.join(PUB, 'field.js'));
++const F = global.window.FIELD, FIELDS = require(path.join(PUB, 'fields.js')), FLOW = require(path.join(PUB, 'flow.js'));
++const DATA = require(path.join(PUB, 'flowdata.js')), C = require(path.join(PUB, 'callouts.js'));
++let total = 0, fails = 0;
++function check(name, ok, detail) { total++; if (!ok) fails++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + name + (detail !== undefined ? '  ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')); }
++
++for (const fid of ['maui', 'sunol']) {
++  F.load(FIELDS[fid].layout);
++  const base = F.SPOTS.find((s) => s.name === 'BASE');
++  const g0 = (o) => FLOW.guess(DATA, F, Object.assign({ fieldId: fid, sec: 20, profile: 'rec', n: 5, players: [], me: base }, o || {}));
++  const r0 = g0(), low = r0.them.slice().sort((a, b) => a.w - b.w || (a.spot < b.spot ? 1 : -1))[0];
++  // 11. spotless outs
++  const r1 = g0({ outs: { them: 1 } });
++  check(fid + ': 11. a spotless enemy out ("one out", outs.them = 1): 4 enemy guesses, the least likely (' + low.spot + ') is the one gone',
++    r1.them.length === 4 && !r1.them.some((q) => q.spot === low.spot) && r0.them.filter((q) => q.spot !== low.spot).every((q) => r1.them.some((z) => z.spot === q.spot)), r1.them.map((q) => q.spot));
++  const r1b = g0({ players: [{ id: 'x', team: 'them', out: true }] });
++  check(fid + ': 11. ...the same for an out mark with no spot', JSON.stringify(r1b.them.map((q) => q.spot)) === JSON.stringify(r1.them.map((q) => q.spot)), r1b.them.map((q) => q.spot));
++  check(fid + ': 11. two spotless outs: 3 enemy guesses; a spotless teammate out: 3 teammate guesses', g0({ outs: { them: 2 } }).them.length === 3 && g0({ outs: { us: 1 } }).us.length === 3);
++  check(fid + ': 11. a called count wins over the spotless outs (count 4 after "one out": 4, not 3)', g0({ outs: { them: 1 }, alive: { them: 4 } }).them.length === 4);
++  // what the callouts give for "one out" today: a spotless out event, and no trace in the state unless a count was called
++  const st0 = { players: [] }, ev = C.parse('one out', { F, now: 1e6, state: st0 }).events, st1 = C.apply(st0, ev, 1e6);
++  check(fid + ': 11. (callouts) "one out" is a spotless enemy out event', ev.length === 1 && ev[0].t === 'out' && ev[0].team === 'them' && !ev[0].spot, ev);
++  console.log('      note: callouts.apply leaves no trace of a spotless out when no count was called (state ' + JSON.stringify(st1) + '): the HUD must pass outs to FLOW.guess');
++  // 12. an out at a spot
++  for (const sp of [r0.them[0].spot, low.spot]) {
++    const words = sp.replace(/^their /, '').toLowerCase();
++    const ev2 = C.parse('their ' + words + ' is out', { F, now: 1e6, state: { players: [] } }).events, st2 = C.apply({ players: [] }, ev2, 1e6);
++    const r2 = g0({ players: st2.players, alive: st2.alive });
++    check(fid + ': 12. "their ' + words + ' is out": 4 enemy guesses and none left on ' + sp + ' (the guess at the spot called goes)',
++      r2.them.length === 4 && !r2.them.some((q) => q.spot === sp), r2.them.map((q) => q.spot));
++  }
++  {
++    const s = F.SPOTS.find((q) => q.name === r0.them[1].spot);
++    const r3 = g0({ players: [{ id: 'o', team: 'them', x: s.x + 3, y: s.y - 2, spot: null, out: true }] });
++    check(fid + ': 12. an out a few feet from ' + s.name + ' takes the guess nearest it', r3.them.length === 4 && !r3.them.some((q) => q.spot === s.name), r3.them.map((q) => q.spot));
++    const us1 = r0.us.length ? F.SPOTS.find((q) => q.name === r0.us[0].spot) : null;
++    if (us1) { const r4 = g0({ players: [{ id: 'm', team: 'us', x: us1.x, y: us1.y, spot: us1.name, out: true }] }); check(fid + ': 12. a teammate out at ' + us1.name + ' takes the teammate guess there', r4.us.length === r0.us.length - 1 && !r4.us.some((q) => q.spot === us1.name), r4.us.map((q) => q.spot)); }
++  }
++  // 13. time and counts
++  check(fid + ': 13. before the horn (sec -20, -0.5): no guesses at all', g0({ sec: -20 }).them.length === 0 && g0({ sec: -20 }).us.length === 0 && g0({ sec: -0.5 }).them.length === 0);
++  check(fid + ': 13. at the horn (sec 0) and after: guesses', g0({ sec: 0 }).them.length === 5 && g0({ sec: 30 }).them.length === 5);
++  check(fid + ': 13. n = 0: no guesses (v0.7 took it as 5)', g0({ n: 0 }).them.length === 0 && g0({ n: 0 }).us.length === 0);
++  check(fid + ': 13. called count us = 0 ("we are all out"): no teammate guesses (v0.7 ignored 0)', g0({ alive: { us: 0 } }).us.length === 0, g0({ alive: { us: 0 } }).us.length);
++  check(fid + ': 13. called count them = 0: no enemy guesses', g0({ alive: { them: 0 } }).them.length === 0);
++  check(fid + ': 13. a missing n or sec still works as before (5 a side, the 5 s table)', FLOW.guess(DATA, F, { fieldId: fid, players: [], me: base }).them.length === 5);
++}
++
++// 14. the lens: an out of an earlier point does not take a guess in this one
++(async () => {
++  const realLoad = Module._load;
++  Module._load = function (req) {
++    if (req === '@napi-rs/canvas') {
++      const ctx = new Proxy({}, { get: (o, k) => k in o ? o[k] : (k === 'measureText' ? (t) => ({ width: String(t).length * 8, actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 3 })
++        : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} })
++        : k === 'getTransform' ? () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) : k === 'getLineDash' ? () => [] : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
++      return { createCanvas: (w, h) => ({ width: w, height: h, style: {}, getContext: () => ctx, toBuffer: () => Buffer.alloc(0), addEventListener() {} }), GlobalFonts: { registerFromPath() {} } };
++    }
++    return realLoad.apply(this, arguments);
++  };
++  const make = require('./lens_harness/fakedom.js');
++  for (const fid of ['maui', 'sunol']) {
++    const p = make(PUB, '?room=' + fid);
++    await p.advance(300);
++    const btn = p.els.fields && p.els.fields.children.find((b) => b.dataset && b.dataset.field === fid);
++    if (btn) btn._l.click({ preventDefault() {} });
++    await p.advance(500);
++    const H = p.win.__hud, now = p.clock.t;
++    F.load(FIELDS[fid].layout);
++    const s1 = F.SPOTS.find((s) => s.name === 'S1');
++    const st = (players) => ({ players, me: { x: s1.x, y: s1.y, spot: 'S1' }, point: { startedAt: now - 12000, lengthSec: 600 }, updatedAt: 1 });
++    let d = H.paintAt({ state: st([{ id: 'old', team: 'them', x: 0, y: -40, out: true, outAt: now - 300000, seenAt: now - 300000 }]) });
++    check(fid + ' lens: 14. an enemy out from 5 minutes ago (an earlier point) takes no guess: 5 enemy guesses', d.flow && d.flow.them.length === 5, d.flow && d.flow.them.length);
++    d = H.paintAt({ state: st([{ id: 'new', team: 'them', x: 0, y: -40, out: true, outAt: now - 2000, seenAt: now - 2000 }]) });
++    check(fid + ' lens: 14. an enemy out of this point still takes one: 4 enemy guesses', d.flow && d.flow.them.length === 4, d.flow && d.flow.them.length);
++    d = H.paintAt({ state: st([{ id: 'pre', team: 'them', x: 0, y: -40, out: true, outAt: now - 15000, seenAt: now - 15000 }]) });
++    check(fid + ' lens: 14. an out called 3 s before the point clock started (within the 5 s slack) still counts', d.flow && d.flow.them.length === 4, d.flow && d.flow.them.length);
++    check(fid + ' lens: no paint or module errors', H().paintErrors === 0 && H().modErrors === 0, [H().paintErrors, H().modLast]);
++  }
++  console.log('\nTOTAL ' + (total - fails) + ' / ' + total + (fails ? '   (' + fails + ' FAILED)' : ''));
++  process.exitCode = fails ? 1 : 0;
++})().catch((e) => { console.log('FAIL  the lens checks ran', e && e.stack); process.exitCode = 1; });
+diff --git a/tests/test_gps_v074.js b/tests/test_gps_v074.js
+new file mode 100644
+index 0000000..1b51cd8
+--- /dev/null
++++ b/tests/test_gps_v074.js
+@@ -0,0 +1,342 @@
++/* v0.7.4 GPS magnet fixes (public/gpsmagnet.js, the magnet's dropout rule in public/field.js, the GPS wiring of hud.html).
++   node tests/test_gps_v074.js        (NODE_PATH=/path/to/node_modules for the HUD part, which needs @napi-rs/canvas)
++   One section per item of the v0.7 review (agentC). Its repro scripts are kept as tests/gpssim/repro_*.js (they print);
++   the checks below assert the same cases. The simulations (tests/gpssim/sim.js, compare.js) are agentC's GPS model:
++   white noise, a slow drift (Gauss-Markov), multipath jumps, dropouts, a phone that claims the wrong accuracy.
++   NO PHONE, GLASSES OR FIELD WAS USED: every walk is simulated. */
++'use strict';
++const path = require('path');
++const L = require('./gpssim/lib.js');
++const { G, F, W } = L;
++const { runScenario } = require('./gpssim/sim.js');
++const { SCEN } = require('./gpssim/compare.js');
++const FT = L.FT;
++const byName = (n) => SCEN.find(([k]) => k === n);
++let total = 0, fails = 0;
++function check(name, ok, detail) { total++; if (!ok) fails++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + name + (detail !== undefined ? '  ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)) : '')); }
++function section(s) { console.log('\n# ' + s); }
++
++// A world with perfect GPS (or a settable error, metres), calibrated through the module's own hold flow.
++function setup(fid, seed, opt) {
++  opt = opt || {};
++  L.loadField(fid);
++  const r = L.rng(seed), w = L.makeWorld(r); w.hand = L.resolveHand(w, !!opt.flip);
++  const gp = { st: {}, e: 0, n: 0, acc: opt.acc === undefined ? 3 : opt.acc, sample() { return { e: this.e, n: this.n, acc: this.acc }; } };
++  const T0 = 1.7e12, g = G.create(Object.assign({ F, W, flip: !!opt.flip }, opt.cfg || {}));
++  const tS = L.calibrate(g, w, gp, T0, 0).tS + 10;
++  return { w, gp, g, T0, tS, b: G.bases(F) };
++}
++function at(s, x, y) { s.tS++; return L.feed(s.g, s.w, s.gp, x, y, s.tS, s.T0).st; }
++function stay(s, name, sec) { const T = L.spot(name); let st; for (let k = 0; k < sec; k++) st = at(s, T.x, T.y); return st; }
++function run(s, name, speed) {
++  const T = L.spot(name), p = s.g.pos || { x: s.b.us.x, y: s.b.us.y }, from = s.from || { x: s.b.us.x, y: s.b.us.y };
++  const n = Math.max(1, Math.round(Math.hypot(T.x - from.x, T.y - from.y) / (speed || 21)));
++  for (let k = 1; k <= n; k++) at(s, from.x + (T.x - from.x) * k / n, from.y + (T.y - from.y) * k / n);
++  s.from = { x: T.x, y: T.y }; void p;
++}
++function where(s, name) { const sp = L.spot(name), p = L.fieldToEN(s.w, sp.x, sp.y), q = L.enToGeo(s.w, p.e, p.n); return s.g.toField(q.lat, q.lon); }
++// a GPS error (metres, east/north) that moves the fix dFt feet along field +y (toward our base) or +x
++function along(s, axis, dFt) { const p0 = L.fieldToEN(s.w, 0, 0), p1 = axis === 'y' ? L.fieldToEN(s.w, 0, 10) : L.fieldToEN(s.w, 10, 0); return { e: (p1.e - p0.e) / 10 * dFt, n: (p1.n - p0.n) / 10 * dFt }; }
++const pc = (v) => (Math.round(v * 1000) / 10) + '%';
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('1. ends: GPS finding the other end mirrors the field; setFlip() is an absolute state');
++for (const fid of ['maui', 'sunol']) {
++  const s = setup(fid, 5), S2 = fid === 'maui' ? 'S2' : 'S3', D4 = 'D4';
++  s.w.endB = true;                                             // the teams switched ends; the HUD is not told
++  s.g.reset(s.T0 + s.tS * 1000);
++  for (let k = 0; k < 8; k++) at(s, s.b.us.x, s.b.us.y);
++  const ev = s.g.takeEvents(), a = where(s, S2), d = where(s, D4);
++  check(fid + ': not told: standing on his base at the other end, GPS finds the other end (one event)', ev.length === 1 && ev[0].t === 'ends' && s.g.status(0).swapped === true, ev);
++  check(fid + ': ...and the field is mirrored, not turned: ' + S2 + ' on the snake side and our half, ' + D4 + ' on the dorito side',
++    a.x < -20 && a.y > 0 && d.x > 20 && d.y > 0, { [S2]: [Math.round(a.x), Math.round(a.y)], [D4]: [Math.round(d.x), Math.round(d.y)] });
++  for (let k = 0; k < 5; k++) s.g.setFlip(false);
++  check(fid + ': setFlip(false) again and again (the HUD calls it every tick): nothing changes', s.g.status(0).swapped === true && Math.abs(where(s, S2).x - a.x) < 0.01);
++  s.g.setFlip(true);                                           // now he tells the HUD "switch sides"
++  const a2 = where(s, S2);
++  check(fid + ': then "switch sides" (setFlip true): still the other end, still mirrored right (v0.7 toggled it back to the wrong end)',
++    s.g.status(0).swapped === true && a2.x < -20 && a2.y > 0, [Math.round(a2.x), Math.round(a2.y)]);
++  s.g.setFlip(false); s.w.endB = false;
++  const a3 = where(s, S2);
++  check(fid + ': setFlip(false) back (he is at the calibration end again): the calibration frame', s.g.status(0).swapped === false && a3.x < -20 && a3.y > 0, [Math.round(a3.x), Math.round(a3.y)]);
++  // told: setFlip first, then he plays at the other end
++  const t = setup(fid, 6); t.w.endB = true; t.g.setFlip(true); t.g.reset(t.T0 + t.tS * 1000);
++  for (let k = 0; k < 6; k++) at(t, t.b.us.x, t.b.us.y);
++  run(t, S2); const st = stay(t, S2, 6);
++  check(fid + ': told first ("switch sides"), a run up the snake from the other end ends on ' + S2 + ', no ends event', st.spot === S2 && t.g.takeEvents().length === 0, st.spot);
++}
++{
++  const N = 40, rows = ['2m, ends switched, HUD not told, still 2s', '2m, ends switched, HUD not told, still 8s', '2m, ends switched, HUD told'].map(byName);
++  for (const [name, sc] of rows) for (const fid of ['maui', 'sunol']) {
++    const m = runScenario(fid, sc, N, 1000 + name.length * 13);
++    check(fid + ', sim "' + name + '": right at the end of a hold in at least 90 % (v0.7: 11-19 % when not told)', m.holdEnd >= 0.9, pc(m.holdEnd));
++  }
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('2. re-zero: his place in the start box is not drift; re-zero on is never worse than off');
++for (const fid of ['maui', 'sunol']) {
++  L.loadField(fid);
++  const list = L.usBunkers().filter((q) => q.name !== 'HOME');
++  for (const dx of [6, 10, 15, -15]) {
++    const s = setup(fid, 11); let wrong = 0, gap = 0;
++    for (const T of list) {
++      s.tS += 30; s.g.reset(s.T0 + s.tS * 1000);
++      for (let k = 0; k < 8; k++) at(s, s.b.us.x + dx, s.b.us.y);
++      gap = Math.max(gap, s.g.status(s.T0 + s.tS * 1000).gapFt || 0);
++      s.from = { x: s.b.us.x + dx, y: s.b.us.y }; run(s, T.name);
++      if (stay(s, T.name, 15).spot !== T.name) wrong++;
++    }
++    check(fid + ': perfect GPS, he starts ' + dx + ' ft off the base centre: at most 2 ft taken as drift, right at every bunker (v0.7: 10 ft, 6-9 wrong at 15 ft)', gap <= 2 && wrong === 0, { gap, wrong });
++  }
++  // a real drift along the field is learnt nearly in full
++  const s = setup(fid, 12), sh = along(s, 'y', 13); s.gp.e = sh.e; s.gp.n = sh.n;
++  s.g.reset(s.T0 + s.tS * 1000);
++  for (let k = 0; k < 8; k++) at(s, s.b.us.x, s.b.us.y);
++  const st = s.g.status(s.T0 + s.tS * 1000);
++  check(fid + ': a 13 ft drift along the field, 8 s calm on the base: learnt (8-13 ft)', st.zeroed && st.gapFt >= 8 && st.gapFt <= 13, st.gapFt);
++  run(s, 'S1'); check(fid + ': ...and a run to S1 then ends on S1', stay(s, 'S1', 8).spot === 'S1');
++  // it fades over the next points when no new stand is seen
++  s.tS += 300; s.g.reset(s.T0 + s.tS * 1000); const g2 = s.g.status(s.T0 + s.tS * 1000 + 240000).gapFt;
++  check(fid + ': a gap from an earlier point is not carried on at full size (4 min later it has faded)', g2 === null || g2 <= 2, g2);
++  // walking up to the base is not standing
++  const wk = setup(fid, 13), sh2 = along(wk, 'y', 13); wk.gp.e = sh2.e; wk.gp.n = sh2.n; wk.g.reset(wk.T0 + wk.tS * 1000);
++  for (let k = 14; k >= 0; k--) at(wk, wk.b.us.x + k * 2, wk.b.us.y - k * 3.6);
++  check(fid + ': walking in to the base (4.3 ft/s) and the horn on arrival: nothing learnt', !wk.g.status(0).zeroed);
++}
++{
++  const N = 60, rows = SCEN.filter(([n]) => !/ends switched/.test(n)), out = [];
++  const { run: cmp } = require('./gpssim/compare.js');
++  const res = cmp(N);
++  for (const r of res) if (rows.some(([n]) => n === r.name)) out.push(r);
++  console.log('      re-zero ON vs OFF, share of hold seconds on the right bunker (' + N + ' sessions x 5 points):');
++  for (const r of out) console.log('      ' + (r.name + ', ' + r.fid).padEnd(52) + ' on ' + pc(r.on.timeRight).padStart(6) + '  off ' + pc(r.off.timeRight).padStart(6));
++  const worst = out.reduce((m, r) => Math.min(m, r.on.timeRight - r.off.timeRight), 1);
++  check('re-zero on is not worse than off by more than 0.5 point in any of these conditions (start box +-12 ft 0/2/8 s, walking in, no drift). Known: walking in with the horn on arrival and no phone speed costs about 0.3 point (200 sessions); with the phone\'s own speed, 0', worst >= -0.005, Math.round(worst * 1000) / 10);
++  const drift = out.filter((r) => /drift 2\.5m, still 8s|offset, still 8s/.test(r.name));
++  check('...and with drift and a calm stand it wins at least 3 points', drift.every((r) => r.on.timeRight - r.off.timeRight >= 0.03), drift.map((r) => Math.round((r.on.timeRight - r.off.timeRight) * 1000) / 10));
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('3. re-zero does not learn a GPS jump at the base');
++for (const fid of ['maui', 'sunol']) {
++  const s = setup(fid, 21), j = along(s, 'y', 33);
++  s.g.reset(s.T0 + s.tS * 1000);
++  s.gp.e = j.e; s.gp.n = j.n; for (let k = 0; k < 6; k++) at(s, s.b.us.x, s.b.us.y);      // a 10 m jump as he arrives, 6 s
++  s.gp.e = 0; s.gp.n = 0; for (let k = 0; k < 4; k++) at(s, s.b.us.x, s.b.us.y);
++  const st0 = s.g.status(s.T0 + s.tS * 1000);
++  run(s, 'S2'); const st = stay(s, 'S2', 15);
++  check(fid + ': a 10 m jump for the first 6 s of a 10 s stand, then clean: no gap kept (v0.7: 22 ft), S2 is S2', !st0.zeroed && !st0.gapFt && st.spot === 'S2', { gap: st0.gapFt, spot: st.spot });
++  // a good stand, then a 3 s jump while still standing: what the stand learnt stays
++  const t = setup(fid, 22), sh = along(t, 'y', 10); t.gp.e = sh.e; t.gp.n = sh.n; t.g.reset(t.T0 + t.tS * 1000);
++  for (let k = 0; k < 9; k++) at(t, t.b.us.x, t.b.us.y);
++  const g1 = t.g.status(0).gapFt, jj = along(t, 'x', 40);
++  t.gp.e = sh.e + jj.e; t.gp.n = sh.n + jj.n; for (let k = 0; k < 3; k++) at(t, t.b.us.x, t.b.us.y);
++  t.gp.e = sh.e; t.gp.n = sh.n; for (let k = 0; k < 3; k++) at(t, t.b.us.x, t.b.us.y);
++  check(fid + ': a calm stand, then a 40 ft jump for 3 s, then calm again: the gap stays what the stand learnt', g1 > 0 && t.g.status(0).gapFt === g1, [g1, t.g.status(0).gapFt]);
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('4. his callout holds until GPS is clearly and steadily far from it');
++for (const fid of ['maui', 'sunol']) {
++  const s = setup(fid, 31), X = 'S1', far = 'D2';
++  s.g.reset(s.T0 + s.tS * 1000); stay(s, 'BASE', 3); run(s, X); stay(s, X, 2);
++  s.g.override(X, s.T0 + s.tS * 1000);
++  const S1 = L.spot(X), Y = L.spot(fid === 'maui' ? 'MAYA 2' : 'TEMPLE 1');
++  // GPS clearly at the next bunker over (< 12 m away) for 60 s: he stays on X
++  let ok = true; for (let k = 0; k < 60; k++) if (at(s, Y.x, Y.y).spot !== X) ok = false;
++  check(fid + ': "I\'m in ' + X + '", GPS 60 s at ' + Y.name + ' (' + Math.round(Math.hypot(S1.x - Y.x, S1.y - Y.y)) + ' ft away): he stays on ' + X + ' (v0.7: moved after 15 s)', ok);
++  check(fid + ': ...and the lens is not told it is sure (his callout and GPS disagree)', s.g.status(s.T0 + s.tS * 1000).sure === false);
++  // GPS far away: released after 5 s of it, then the hold
++  s.from = { x: Y.x, y: Y.y }; run(s, far);
++  const seq = []; for (let k = 0; k < 10; k++) seq.push(stay(s, far, 1).spot);
++  const first = seq.indexOf(far);
++  check(fid + ': ...then he really runs to ' + far + ' (far): GPS takes him there, not before 5 s of being far, within 10 s', first >= 4 && first <= 9, seq.join(' '));
++  // a new claim replaces; a new point clears
++  s.g.override('S2', s.T0 + s.tS * 1000); check(fid + ': a new callout replaces the old one', s.g.status(0).claim === 'S2' && s.g.spot().name === 'S2');
++  s.g.reset(s.T0 + s.tS * 1000); check(fid + ': a new point clears the callout', s.g.status(0).claim === null && s.g.spot().name === 'BASE');
++}
++{
++  // agentC's sim_claim.js: claims of where he is, then 60 s standing there with realistic GPS
++  const NOJ = { jumpP: 0, jumpM: [15, 30], jumpDur: [1, 1], dropP: 0, dropDur: [3, 10] }, REALJ = { jumpP: 0.01, jumpM: [15, 30], jumpDur: [1, 5], dropP: 0.01, dropDur: [3, 10] };
++  for (const fid of ['maui', 'sunol']) {
++    L.loadField(fid);
++    const list = L.usBunkers().filter((q) => q.name !== 'HOME');
++    for (const [label, go] of [['3.5m + drift', Object.assign({}, NOJ, { sig: 3.5, biasSig: 2.5 })], ['3.5m + drift + jumps/drops, lying acc', Object.assign({}, REALJ, { sig: 3.5, biasSig: 2.5, accMode: 'liar' })]]) {
++      let n = 0, lost = 0;
++      for (let k = 0; k < 20; k++) {
++        const r = L.rng(500 + k), w = L.makeWorld(r); w.hand = L.resolveHand(w, k % 2 === 1);
++        const g = G.create({ F, W, flip: k % 2 === 1 }), gp = L.makeGps(900 + k, go), T0 = 1.7e12;
++        let tS = L.calibrate(g, w, gp, T0, 0).tS + 120;
++        for (let p = 0; p < 6; p++) {
++          const X = list[Math.floor(r() * list.length)];
++          tS += 90; g.reset(T0 + tS * 1000);
++          for (let q = 0; q < 4; q++) { tS++; L.feed(g, w, gp, X.x, X.y, tS, T0); }
++          g.override(X.name, T0 + tS * 1000); n++;
++          let moved = false; for (let q = 1; q <= 60; q++) { tS++; if (L.feed(g, w, gp, X.x, X.y, tS, T0).st.spot !== X.name) moved = true; }
++          if (moved) lost++;
++        }
++      }
++      check(fid + ', ' + label + ': a true claim is lost within 60 s in at most 5 % of ' + n + ' (v0.7: 78-84 %)', lost / n <= 0.05, pc(lost / n));
++    }
++  }
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('5. sure: false when it cannot be trusted; when sure, wrong under 10 %');
++for (const fid of ['maui', 'sunol']) {
++  const s = setup(fid, 41, { acc: 1 });
++  s.g.reset(s.T0 + s.tS * 1000); stay(s, 'BASE', 3); run(s, 'S1'); stay(s, 'S1', 8);
++  const t1 = s.T0 + s.tS * 1000;
++  check(fid + ': a sharp (+-1 m) fix standing on S1: sure', s.g.status(t1).sure === true, s.g.status(t1));
++  check(fid + ': ...2.5 s after the last fix (he may be running): not sure (v0.7: sure for 6 s)', s.g.status(t1 + 2500).sure === false && s.g.status(t1 + 1500).sure === true);
++  s.tS += 6; const st = stay(s, 'S1', 1);
++  check(fid + ': the first fix after a 6 s dropout: not sure', st.sure === false);
++  const st3 = stay(s, 'S1', 3);
++  check(fid + ': ...three fixes later: sure again', st3.sure === true);
++  s.gp.acc = undefined; const st4 = stay(s, 'S1', 4);
++  check(fid + ': no +- figure from the phone: never sure (and still followed)', st4.sure === false && st4.spot === 'S1');
++}
++{
++  const N = 60;
++  for (const nm of ['2m + drift 2.5m, still 8s', '3.5m + drift 2.5m, still 8s', '3.5m + drift, start box +-12ft, still 8s', '3.5m + drift + jumps + drops, honest acc', '3.5m + drift + jumps + drops, lying acc']) for (const fid of ['maui', 'sunol']) {
++    const [name, sc] = byName(nm), m = runScenario(fid, sc, N, 1000 + name.length * 13);
++    check(fid + ', sim "' + name + '": wrong in under 10 % of the seconds marked sure (v0.7: 32-56 %)', !(m.sureSec > 0) || m.wrongGivenSure < 0.10, { sureShare: pc(m.sureShare), wrongWhenSure: isNaN(m.wrongGivenSure) ? '-' : pc(m.wrongGivenSure) });
++  }
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('6. BASE and HOME (3.5 ft apart): one place; HOME once he has left the base this point');
++for (const fid of ['maui', 'sunol']) {
++  for (const acc of [2, 3.2, 5]) {
++    const s = setup(fid, 3, { acc });
++    s.g.reset(s.T0 + s.tS * 1000); stay(s, 'BASE', 4); run(s, 'D1'); stay(s, 'D1', 6);
++    s.from = L.spot('D1'); run(s, 'HOME'); const sp = {}; for (let k = 0; k < 20; k++) { const q = stay(s, 'HOME', 1).spot; sp[q] = (sp[q] || 0) + 1; }
++    check(fid + ', acc ' + acc + ' m: out to D1 and back to HOME: the marker goes to HOME (v0.7: never above 3.1 m)', (sp.HOME || 0) >= 15 && !sp.BASE, sp);
++    s.g.reset(s.T0 + s.tS * 1000); const st = stay(s, 'HOME', 6);
++    check(fid + ', acc ' + acc + ' m: a new point: BASE again (standing there is standing at the base)', st.spot === 'BASE', st.spot);
++  }
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('7. reach: measured from the last fix used; a jump while he sits still does not move him');
++for (const fid of ['maui', 'sunol']) {
++  const s = setup(fid, 8, { acc: 4 }); s.g.reset(s.T0 + s.tS * 1000);
++  stay(s, 'BASE', 2); run(s, 'S1'); stay(s, 'S1', 15);
++  const j = along(s, 'y', -82), seq = [];
++  s.gp.e = j.e; s.gp.n = j.n; for (let k = 0; k < 4; k++) seq.push(stay(s, 'S1', 1).spot);
++  s.gp.e = 0; s.gp.n = 0; for (let k = 0; k < 8; k++) seq.push(stay(s, 'S1', 1).spot);
++  check(fid + ': a 25 m jump up the field for 4 s while he sits in S1 (phone says +-4 m): he stays on S1 throughout (v0.7: S50 for 5 s)', seq.every((q) => q === 'S1'), seq.join(' '));
++  // a fast real run is not slowed down
++  const r2 = setup(fid, 7); r2.g.reset(r2.T0 + r2.tS * 1000); stay(r2, 'BASE', 2);
++  const lat = [];
++  for (const [name, sp] of [[fid === 'maui' ? 'MAYA 2' : 'TEMPLE 2', 21], ['D4', 23], [fid === 'maui' ? 'S3' : 'S5', 23]]) {
++    run(r2, name, sp); let got = -1; for (let k = 1; k <= 8; k++) if (stay(r2, name, 1).spot === name && got < 0) got = k;
++    lat.push(got);
++  }
++  check(fid + ': real sprints (21-23 ft/s) across the field are still followed within 3 s of arriving', lat.every((v) => v >= 1 && v <= 3), lat);
++  // a shift that persists (not a jump) is taken after 5 fixes in a row agree
++  const p3 = setup(fid, 9); p3.g.reset(p3.T0 + p3.tS * 1000); stay(p3, 'BASE', 2); run(p3, 'D4'); stay(p3, 'D4', 6);
++  const sh = along(p3, 'y', -60); p3.gp.e = sh.e; p3.gp.n = sh.n; const sq = []; for (let k = 0; k < 12; k++) sq.push(stay(p3, 'D4', 1).spot);
++  check(fid + ': GPS that moves 60 ft and stays there: believed after 5 fixes agree (the marker follows it, not frozen for ever)', sq.slice(0, 4).every((q) => q === 'D4') && sq[sq.length - 1] !== 'D4', sq.join(' '));
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('8. a dropout: one fix after it never moves the marker');
++for (const fid of ['maui', 'sunol']) {
++  const s = setup(fid, 4); s.g.reset(s.T0 + s.tS * 1000); stay(s, 'BASE', 2); run(s, 'D2'); stay(s, 'D2', 10);
++  stay(s, 'D3', 2); const before = s.g.spot().name; s.tS += 6; const m1 = stay(s, 'D3', 1).spot;
++  check(fid + ': at D2, two fixes at D3, a 6 s dropout, ONE fix at D3: still D2 (v0.7: moved to D3)', before === 'D2' && m1 === 'D2', [before, m1]);
++  const seq = []; for (let k = 0; k < 4; k++) seq.push(stay(s, 'D3', 1).spot);
++  check(fid + ': ...and the hold after the dropout moves him to D3 as usual', seq[seq.length - 1] === 'D3', seq.join(' '));
++  // field.js magnet by itself
++  F.load(require('../public/fields.js')[fid].layout);
++  const m = F.magnet({ holdMs: 2000, margin: 3 }), d2 = L.spot('D2'), d3 = L.spot('D3');
++  m.cur = d2; m.feed(d3.x, d3.y, 1000); m.feed(d3.x, d3.y, 2000);
++  const a = m.feed(d3.x, d3.y, 9000).name, b = m.feed(d3.x, d3.y, 10000).name, c = m.feed(d3.x, d3.y, 11000).name;
++  check(fid + ': FIELD.magnet: a candidate is forgotten across a gap longer than 2.5 s (the wait starts again)', a === 'D2' && b === 'D2' && c === 'D3', [a, b, c]);
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('9. bad input');
++for (const fid of ['maui', 'sunol']) {
++  const D2 = L.spot('D2');
++  function fixAt(s, name, tMs, nowMs, acc) { const T = L.spot(name), p = L.fieldToEN(s.w, T.x, T.y), q = L.enToGeo(s.w, p.e, p.n); return s.g.fix({ lat: q.lat, lon: q.lon, acc, t: tMs }, nowMs); }
++  { const s = setup(fid, 1); let t = s.T0 + s.tS * 1000; s.g.reset(t); fixAt(s, 'BASE', t + 50000, t, 3); for (let k = 0; k < 20; k++) { t += 1000; fixAt(s, 'D2', t, t, 3); }
++    check(fid + ': one fix stamped 50 s in the future, then 20 s at D2: followed to D2 (v0.7: frozen on BASE)', s.g.status(t).spot === 'D2' && s.g.status(t).gps === 'good', s.g.status(t).spot); }
++  for (const acc of [0, undefined, null]) {
++    const s = setup(fid, 2); let t = s.T0 + s.tS * 1000; s.g.reset(t); for (let k = 0; k < 20; k++) { t += 1000; fixAt(s, 'D2', t, t, acc); }
++    check(fid + ': accuracy ' + acc + ': taken as +-8 m, followed to D2, never sure (v0.7: every fix thrown away)', s.g.status(t).spot === 'D2' && s.g.status(t).sure === false && s.g.status(t).acc === null, s.g.status(t));
++  }
++  { const s = setup(fid, 3); let t = Math.round((s.T0 + s.tS * 1000) / 1000); s.g.reset(t); for (let k = 0; k < 20; k++) { t += 1; fixAt(s, 'D2', t, t, 3); }
++    check(fid + ': times in seconds (fix and clock): followed to D2 (v0.7: the 2 s hold became 2000 s)', s.g.status(t).spot === 'D2'); }
++  { const s = setup(fid, 6); let t = s.T0 + s.tS * 1000; s.g.reset(t); for (let k = 0; k < 5; k++) { t += 1000; fixAt(s, 'BASE', t, t, 3); }
++    const tb = t - 3000; let used = 0; for (let k = 1; k <= 3; k++) { const before = s.g.last.t; fixAt(s, 'D2', tb + k * 1000, t + k * 1000, 3); if (s.g.last.t > before) used++; }
++    check(fid + ': the fix clock steps back 3 s: the next fixes are still used', used === 3, used); }
++  { const s = setup(fid, 7); let t = s.T0 + s.tS * 1000; s.g.reset(t); let n = 0;
++    for (let k = 0; k < 20; k++) { t += 1000; fixAt(s, 'D2', t - 3600000, t, 3); }
++    n = s.g.status(t).spot;
++    check(fid + ': the fix clock an hour behind (every fix looks old): after 3 fixes it is taken as a clock offset, followed to D2 (v0.7: dropped for ever)', n === 'D2', n); }
++  { const s = setup(fid, 8); let t = s.T0 + s.tS * 1000; s.g.reset(t); fixAt(s, 'BASE', t, t, 3);
++    check(fid + ': the same fix twice, and one just out of order, are still dropped', fixAt(s, 'BASE', t, t + 100, 3) === null && s.g.fix({ lat: 1, lon: 1, acc: 3, t: t - 500 }, t + 200) === null && s.g.last.t === t); }
++  void D2;
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++section('10. a new point while he is still out on the field: back at the base, the re-zero starts again');
++for (const fid of ['maui', 'sunol']) {
++  const s = setup(fid, 51), sh = along(s, 'y', 12);
++  s.g.reset(s.T0 + s.tS * 1000); stay(s, 'BASE', 2); run(s, 'D4'); stay(s, 'D4', 10);
++  s.gp.e = sh.e; s.gp.n = sh.n;
++  s.g.reset(s.T0 + s.tS * 1000);                               // NEW POINT while he is at D4
++  const st0 = stay(s, 'D4', 4);
++  s.from = L.spot('D4'); run(s, 'BASE', 4.3);
++  const st1 = stay(s, 'BASE', 9);
++  check(fid + ': NEW POINT out on the field: GPS shows him out there (not on BASE) while he is, BASE once he is back', st0.spot !== 'BASE' && st1.spot === 'BASE', [st0.spot, st1.spot]);
++  check(fid + ': ...and the calm stand at the base re-zeroes this point (a 12 ft drift along the field)', st1.zeroed && st1.gapFt >= 6, st1.gapFt);
++  run(s, 'S2'); const st2 = stay(s, 'S2', 8);
++  check(fid + ': ...and the breakout to S2 is followed', st2.spot === 'S2' && st2.phase === 'live', st2.spot);
++}
++
++// ---------------------------------------------------------------------------------------------------------------------
++// The HUD wiring (hud.html): a future-stamped fix, NEW POINT when the marker already shows BASE. Needs @napi-rs/canvas.
++let canvasOk = false; try { require.resolve('@napi-rs/canvas'); canvasOk = true; } catch (_) {}
++if (!canvasOk) { console.log('SKIP  the HUD checks (no @napi-rs/canvas; set NODE_PATH)'); finish(); }
++else hud().then(finish, (e) => { check('the HUD checks ran', false, String(e && e.stack || e)); finish(); });
++
++async function hud() {
++  section('HUD: the GPS wiring');
++  const make = require(path.join(__dirname, 'lens_harness', 'fakedom.js')), PUB = path.join(__dirname, '..', 'public'), fid = 'maui';
++  const p = make(PUB, '?room=' + fid + '&gps=1');
++  let cb = null, here = { x: 0, y: 0 }, skew = 0;
++  const r = L.rng(41), w = L.makeWorld(r);
++  p.win.navigator.geolocation = { watchPosition(ok) { cb = ok; return 7; }, clearWatch() { cb = null; }, getCurrentPosition() {} };
++  await p.advance(300);
++  p.els.fields.children.find((b) => b.dataset && b.dataset.field === fid)._l.click({ preventDefault() {} });
++  await p.advance(500);
++  const Fh = p.win.FIELD, b = G.bases(Fh), srv = { me: null }, origFetch = p.win.fetch;
++  L.loadField(fid); w.hand = L.resolveHand(w, false);
++  p.win.fetch = function (u, o) { try { const bd = o && o.body && JSON.parse(o.body); if (bd && bd.me) srv.me = bd.me; if (bd && bd.call && bd.call.newPoint) srv.me = { x: b.us.x, y: b.us.y, spot: 'BASE' }; } catch (_) {} return origFetch(u, o); };
++  function emit() { const q = L.fieldToEN(w, here.x, here.y), g = L.enToGeo(w, q.e, q.n); if (cb) cb({ coords: { latitude: g.lat, longitude: g.lon, accuracy: 2 }, timestamp: p.clock.t + skew }); }
++  async function walk(ms) { for (let i = 0; i < ms; i += 1000) { emit(); p.ess[0].emit('message', { serverNow: p.clock.t, state: { players: [], me: srv.me }, spotterAt: 0 }); await p.advance(1000); } }
++  here = { x: b.us.x, y: b.us.y }; await walk(2000);
++  p.key('Enter'); await walk(10000);
++  here = { x: b.them.x, y: b.them.y }; await walk(20000);
++  p.key('Enter'); await walk(10000);
++  // the HUD's own side setting decides the hand; the world was made for flip = false
++  here = { x: b.us.x, y: b.us.y }; await walk(20000);
++  const D2 = Fh.SPOTS.find((s) => s.name === 'D2');
++  skew = 50000; emit(); skew = 0;                              // one fix stamped 50 s ahead of the clock
++  here = { x: D2.x, y: D2.y }; await walk(8000);
++  check('HUD: one fix stamped 50 s in the future does not hold back the fixes after it: he is followed to D2', /DORITO 2/.test(p.win.__hud.paintAt({}).you || ''), p.win.__hud.paintAt({}).you);
++  here = { x: b.us.x, y: b.us.y }; await walk(8000);
++  const st0 = p.win.__gps().status;
++  p.els.pointBtn._l.click({ preventDefault() {} });
++  await walk(2000);
++  check('HUD: NEW POINT starts a new point in the magnet (the re-zero waits for a calm stand again), the marker on BASE', p.win.__gps().status.spot === 'BASE' && p.win.__gps().status.phase !== 'live' && p.win.__gps().status.zeroed === false, [st0.phase, p.win.__gps().status]);
++  check('HUD: no paint errors', p.win.__hud().paintErrors === 0);
++}
++function finish() {
++  console.log('\nTOTAL ' + (total - fails) + ' / ' + total + (fails ? '   (' + fails + ' FAILED)' : ''));
++  process.exitCode = fails ? 1 : 0;
++}
+diff --git a/tests/test_gpsmagnet.js b/tests/test_gpsmagnet.js
+index c50b4dd..0d35400 100644
+--- a/tests/test_gpsmagnet.js
++++ b/tests/test_gpsmagnet.js
+@@ -189,11 +189,11 @@ F.load(FIELDS.maui.layout);
+   g.override('S1');
+   p = play(g, w, noise, t, [['S1', 20000]], 18); t = p.t;
+   check('a callout to the bunker he is at holds for 20 s of GPS at 2.5 m', p.hist.every(function (h) { return h.spot === 'S1'; }), switches(p.hist).length);
+-  // a callout to S2 while he really is at S1: GPS takes him back only after a whole hold, counted from the callout
++  // a callout to S2 while he really is at S1 (31 ft away): v0.7.4, his callout wins: GPS does not take him back while it
++  // is not clearly and steadily far (12 m) from S2. (v0.7 asserted that GPS took him back after one hold.)
+   var tc = t; g.override('S2');
+   p = play(g, w, noise, t, [['S1', 10000]], 18); t = p.t;
+-  var back = p.hist.filter(function (h) { return h.spot === 'S1'; })[0];
+-  check('a callout to S2 while GPS clearly says S1: GPS moves him back no sooner than the hold after the callout', !!back && back.t - tc >= HOLD, back ? back.t - tc : null);
++  check('a callout to S2 while GPS says S1, 31 ft away: his callout holds, GPS does not move him back (v0.7.4)', p.hist.every(function (h) { return h.spot === 'S2'; }), switches(p.hist).length);
+   // weak and stale fixes move nothing
+   var before = g.status(t).spot, f = noise(w, 40, 65, t + 1000); f.acc = 25;
+   check('a fix rated worse than +-15 m moves nothing and reads "poor"', g.fix(f, t + 1000) === null && g.status(t + 1000).gps === 'poor' && g.status(t + 1000).spot === before);
+@@ -298,22 +298,27 @@ F.load(FIELDS.sunol.layout);
+       });
+       var label = fid + ', 2 m noise, drift ' + row[1] + ' m';
+       console.log('      ' + label + ': right bunker within 8 s, re-zero on ' + res.on + '%, off ' + res.off + '%');
++      // v0.7.4: the re-zero no longer takes a gap across the field for drift as long as it could be his own place in the
++      // start box (±12 ft), so a drift that happens to lie across the field is only partly taken in the first point.
++      // (v0.7 asserted +10 points for any 3 or 5 m drift; it got them by also taking his place in the start box for drift.)
+       if (row[1] === 0) check(label + ': the re-zero costs at most 3 points when there is no drift', res.on >= res.off - 3, res);
+-      else check(label + ': the re-zero wins back at least 10 points', res.on >= res.off + 10, res);
++      else if (row[1] === 3) check(label + ': the re-zero is never worse', res.on >= res.off, res);
++      else check(label + ': the re-zero wins back at least 4 points', res.on >= res.off + 4, res);
+     });
+   });
+ })();
+ // re-zero details, the reach limit, the claim, sure
+ F.load(FIELDS.maui.layout);
+ (function () {
+-  var b = G.bases(F), w = world(21, false), shift = { after: Infinity, e: 4, n: 0 }, noise = gps(3, 1.5, { jump: 0, shift: shift }), g = G.create({ F: F, W: W, flip: false });
++  // the drift lies along the field (v0.7.4: along the field the start box is only a few feet deep, so nearly all of it is taken)
++  var b = G.bases(F), w = world(21, false), shift = { after: Infinity, e: 4 * Math.cos(w.theta), n: 4 * Math.sin(w.theta) }, noise = gps(3, 1.5, { jump: 0, shift: shift }), g = G.create({ F: F, W: W, flip: false });
+   var c = calibrate(g, w, noise, 1e12), t = c.t, i;
+   shift.after = t; g.reset(t);
+   for (i = 0; i < 3; i++) { t += 1000; g.fix(noise(w, b.us.x, b.us.y + 60 - i * 20, t), t); }      // walking up to the base
+   check('walking to the base: no gap is learnt', g.status(t).zeroed === false);
+   for (i = 0; i < 8; i++) { t += 1000; g.fix(noise(w, b.us.x, b.us.y, t), t); }
+   var st = g.status(t);
+-  check('standing on the base 8 s: the gap is learnt, about the 4 m (13 ft) drift', st.zeroed && st.gapFt >= 7 && st.gapFt <= 18, st.gapFt);
++  check('standing on the base 8 s: the gap is learnt, about the 4 m (13 ft) drift less the start box\'s few feet', st.zeroed && st.gapFt >= 7 && st.gapFt <= 15, st.gapFt);
+   var gap1 = st.gapFt, s1 = spot('S1');
+   for (i = 0; i < 2; i++) { t += 1000; g.fix(noise(w, s1.x, s1.y, t), t); }
+   for (i = 0; i < 10; i++) { t += 1000; g.fix(noise(w, s1.x, s1.y, t), t); }
+@@ -384,7 +389,8 @@ async function hudChecks() {
+     p.win.__gpsState = function () { return { players: [], me: srv.me }; };
+     // the fake server keeps what the glasses post as "me"
+     var origFetch = p.win.fetch;
+-    p.win.fetch = function (u, o) { try { var bd = o && o.body && JSON.parse(o.body); if (bd && bd.me) srv.me = bd.me; } catch (_) {} return origFetch(u, o); };
++    // (as the real server: NEW POINT puts "me" back on the base)
++    p.win.fetch = function (u, o) { try { var bd = o && o.body && JSON.parse(o.body); if (bd && bd.me) srv.me = bd.me; if (bd && bd.call && bd.call.newPoint) { var hb = Fh.SPOTS.filter(function (q) { return q.name === 'BASE'; })[0]; srv.me = { x: hb.x, y: hb.y, spot: 'BASE' }; } } catch (_) {} return origFetch(u, o); };
+     here = { x: b.us.x, y: b.us.y };
+     await walk(2000);
+     var d1 = p.win.__hud.paintAt({});
+@@ -407,9 +413,11 @@ async function hudChecks() {
+     await walk(1000);
+     var d4 = p.win.__hud.paintAt({});
+     check(fid + ' HUD: "I\'m in snake one" moves him to S1 at once, though GPS says ' + target, /SNAKE 1/.test(d4.you || ''), d4.you);
++    await walk(3000);
++    check(fid + ' HUD: ...and stays there while GPS has been away from S1 only 3 s (v0.7.4: his callout holds)', /SNAKE 1/.test(p.win.__hud.paintAt({}).you || ''), p.win.__hud.paintAt({}).you);
+     await walk(6000);
+     var d5 = p.win.__hud.paintAt({});
+-    check(fid + ' HUD: ...and GPS, clearly at ' + target + ' for the hold, takes him back', /DORITO 2/.test(d5.you || ''), d5.you);
++    check(fid + ' HUD: ...and GPS, clearly and steadily far from S1 at ' + target + ' (5 s, then the hold), takes him back', /DORITO 2/.test(d5.you || ''), d5.you);
+     // GPS goes weak: the lens says so in the status line
+     noise = gps(44, 1, { jump: 0, acc: 12 }); await walk(2000);
+     var d6 = p.win.__hud.paintAt({});
+-- 
+2.43.0
+

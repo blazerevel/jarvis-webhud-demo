@@ -16,6 +16,13 @@
     'what whats count how much time say again new point scratch switch sides side quiet full field ring view tactical voice ' +
     'pinned shooting paint moved bumped bunkered teammate man undo back take repeat stop talking please you can any anyone ' +
     'couple eyes left right behind both two just yes no none all everyone everybody nobody guys guy will them there').split(' ');
+  // v0.7.5: where a misheard word may stand for a bunker word or a number (see CTX / PREV)
+  var NUMNEXT = /^(\$|one|two|three|four|five|six|seven|eight|nine|fifty|fifteen|won|wan|to|too|for|fore|free|tree|fire|fife|sex|sics|sicks|ate|heaven|fitty|fiddy|side|is|out|down|\d{1,2})$/;
+  // "sneak to dorito two" is a plan, not snake two: after "sneak" only a number that is no everyday word
+  var SNEAKNEXT = /^(\$|one|two|three|four|five|six|seven|eight|nine|fifty|fifteen|too|free|tree|fire|fife|sex|sics|sicks|heaven|fitty|fiddy|side|\d{1,2})$/;
+  var AFTERNUM = dict({ 'free': 1, 'fire': 1, 'sex': 1, 'sics': 1, 'sicks': 1, 'heaven': 1, 'fife': 1, 'fifteen': 1 });
+  var AFTERB = /^(snake|dorito|temple|maya|can|s|d|snakes|sneak|snack|doritos|dorita|burrito|torito|tempo|temples|kan|cam)$/;
+  var PLACEPREV = /^(\$|in|at|on|behind|from|their|our|the|to|by|of|eyes|guy|is|lost|hes|he|moved|moving|one|two|three|four|five|six|seven|eight|fifty|snake|dorito|temple|can|center|home|maya)$/;
   // Sound-alikes a recogniser writes for words a player says (both directions are safe: the parser reads the right one).
   // v0.7.4: tables without a prototype, so a heard "constructor" / "__proto__" / "toString" is a plain word, not a crash
   function dict(o) { var d = Object.create(null), k; for (k in o) if (Object.prototype.hasOwnProperty.call(o, k)) d[k] = o[k]; return d; }
@@ -28,7 +35,11 @@
     'mayah': 'maya', 'myah': 'maya',
     'jarva': 'jarvis', 'jorvis': 'jarvis', 'jarvas': 'jarvis', 'jervis': 'jarvis', 'jarvus': 'jarvis',
     'charvis': 'jarvis', 'jarvy': 'jarvis', 'free': 'three', 'fire': 'five', 'sics': 'six', 'sex': 'six', 'indy': 'in d',
-    'an': 'in', 'and': 'in', 'hour': 'our', 'are': 'our', 'or': 'our'
+    'an': 'in', 'and': 'in', 'hour': 'our', 'are': 'our', 'or': 'our',
+    // v0.7.5: more sound-alikes for bunker words and numbers, each only where it fits (CTX / PREV below)
+    'heaven': 'seven', 'fife': 'five', 'sicks': 'six', 'senator': 'center', 'centre': 'center', 'tempo': 'temple', 'temples': 'temple',
+    'kan': 'can', 'cam': 'can', 'hum': 'home', 'break': 'brick', 'burrito': 'dorito', 'torito': 'dorito', 'snack': 'snake', 'sneak': 'snake',
+    'fifteen': 'fifty'
   });
   // v0.7.4: "my" is the player's own side ("my two" is OUR two, never MAYA 2): only maya / mya / mia / mayan ... are MAYA.
   // "travis" is no longer turned into "jarvis" here: only the exact parser takes it. "hour" / "are" / "or" before a
@@ -40,14 +51,22 @@
     'free': /^(of|left|in|on|at|down|out|is|guys|\$)$/, 'fire': /^(of|left|in|on|at|down|out|is|\$)$/, 'sics': /^(\$|is|out|down)$/,
     'sex': /^(\$|is|out|down)$/, 'indy': /.*/, 'an': /^([sd]\d+|snake|dorito|temple|can|maya|the|their|our|[sd]|\w+\d+)$/,
     'and': /^([sd]\d+|snake|dorito|temple|can|maya|their|our)$/,
-    'hour': /^(snake|snakes|sneak|snack|dorito|doritos|burrito|torito|base|home|temple|tempo|can|maya|mya|mia|brick|big|tree|cake|center|centre|middle|side|[sd]|[sd]\d+|\w+\d+)$/,
-    'are': /^(snake|snakes|sneak|snack|dorito|doritos|burrito|torito|base|home|temple|tempo|can|maya|mya|mia|brick|big|tree|cake|center|centre|middle|side|[sd]\d+)$/,
-    'or': /^(snake|snakes|sneak|snack|dorito|doritos|burrito|torito|base|home|temple|tempo|can|maya|mya|mia|brick|big|tree|cake|center|centre|middle|side|[sd]\d+)$/ });
+    'hour': /^(snake|snakes|sneak|snack|dorito|doritos|burrito|torito|dorita|base|home|hum|temple|tempo|temples|can|kan|cam|maya|mya|mia|brick|big|tree|cake|center|centre|senator|middle|side|[sd]|[sd]\d+|\w+\d+)$/,
+    'are': /^(snake|snakes|sneak|snack|dorito|doritos|burrito|torito|dorita|base|home|hum|temple|tempo|temples|can|kan|cam|maya|mya|mia|brick|big|tree|cake|center|centre|senator|middle|side|[sd]\d+)$/,
+    'or': /^(snake|snakes|sneak|snack|dorito|doritos|burrito|torito|dorita|base|home|hum|temple|tempo|temples|can|kan|cam|maya|mya|mia|brick|big|tree|cake|center|centre|senator|middle|side|[sd]\d+)$/,
+    // v0.7.5: an everyday word is a bunker word only beside a number or as the end of a callout ("snack free", "cam fifty", "at hum")
+    'snack': NUMNEXT, 'sneak': SNEAKNEXT, 'cam': NUMNEXT, 'kan': /.*/, 'tempo': /.*/, 'temples': NUMNEXT, 'break': /^(\$|is|out|down)$/,
+    'hum': /^(\$|is|out|down)$/, 'burrito': /.*/, 'torito': /.*/, 'heaven': /.*/, 'fife': /.*/, 'sicks': /.*/, 'senator': /.*/,
+    'fifteen': /.*/ });
   // the word before: a number word only after a bunker name ("temple free", "snake fire"); "in" only after "im" / a count
   var PREV = dict({ 'free': /^(snake|dorito|temple|maya|can|their|s|d|\$)$/, 'fire': /^(snake|dorito|temple|maya|can|s|d)$/,
     'sics': /^(snake|dorito|temple|maya|s|d)$/, 'sex': /^(snake|dorito|temple|maya|s|d)$/, 'an': /^(im|one|two|three|four|mate|guy|him|us)$/,
     'and': /^(im|one|two|three|four|us)$/,
-    'are': /^(\$|in|at|on|behind|of|one|two|three|from|by|lost)$/, 'or': /^(\$|in|at|on|behind|of|one|two|three|from|by|lost)$/ });
+    'are': /^(\$|in|at|on|behind|of|one|two|three|from|by|lost)$/, 'or': /^(\$|in|at|on|behind|of|one|two|three|from|by|lost)$/,
+    // v0.7.5: a misheard number only right after a bunker word; a misheard bunker word only after a place word, or before a number
+    'heaven': AFTERB, 'fife': AFTERB, 'sicks': AFTERB, 'fifteen': /^(snake|dorito|temple|maya|can|s|d)$/, 'break': /^big$/,
+    'hum': /^(in|at|on|behind|from|their|our|eyes|to|by)$/, 'senator': PLACEPREV,
+    'tempo': PLACEPREV, 'temples': PLACEPREV, 'kan': PLACEPREV, 'cam': PLACEPREV, 'snack': PLACEPREV, 'sneak': PLACEPREV });
 
   function clean(w) { return String(w).toLowerCase().replace(/[^a-z0-9']/g, '').replace(/'/g, ''); }
   // A rough sound key: vowels dropped after the first letter, doubled letters and sound-alike consonants merged.
@@ -85,13 +104,36 @@
     }
     return best;
   }
+  // v0.7.5: filler ("uh", "dude", "like", "okay") and gunfire heard as words ("pop", "bang") said in the middle of a callout
+  // carry nothing: "one on, pop, snake three" is "one on snake three". A stray "a" before a place or a person word goes too
+  // ("guy a behind dorito five", "a he moved to ..."); "a guy", "a couple" stay.
+  var STUTTER = dict({ 'he': 1, 'hes': 1, 'she': 1, 'shes': 1, 'i': 1, 'im': 1, 'theres': 1, 'theyre': 1, 'guy': 1 });
+  var NOISE_A = /^(in|at|on|behind|he|hes|she|they|one|two|three|our|their|there|theyre|i|im|is|from|eyes)$/;
+  var NUMISH = /^(one|two|three|four|five|six|seven|eight|fifty|fifteen|won|wan|to|too|for|fore|free|tree|fire|fife|sex|sics|sicks|ate|heaven|fitty|fiddy|\d{1,2})$/;
+  function dropNoise(t) {
+    var a = [], out = [], i, w, nx, pv;
+    for (i = 0; i < t.length; i++) {
+      w = clean(t[i]);
+      if (FILLER[w] || GUNFIRE[w]) continue;
+      if (STUTTER[w] && a.length && clean(a[a.length - 1]) === w) continue;                 // "he's, he's in snake three"
+      a.push(t[i]);
+    }
+    for (i = 0; i < a.length; i++) {
+      w = clean(a[i]); nx = clean(a[i + 1] || ''); pv = out.length ? clean(out[out.length - 1]) : '';
+      if (w === 'a' && pv !== 'my' && (NOISE_A.test(nx) ||                                   // "a he moved", "guy a behind"
+        (BUNKERISH.test(nx) && NUMISH.test(clean(a[i + 2] || ''))) ||                       // "at the a dorita three"
+        (BUNKERISH.test(pv) && NUMISH.test(nx)))) continue;                                 // "cam a fitty"
+      out.push(a[i]);
+    }
+    return out;
+  }
   function numWords(n) { n = Number(n); if (n < 20) return NUM[n]; if (TENS[n]) return TENS[n]; return null; }
 
   function fix(text, vocab) {
     var W = words(vocab), out = [], toks, i, t, nx, f, m, w, sp;
     text = String(text == null ? '' : text).replace(/[,.!?;:]+/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
     if (!text) return '';
-    toks = text.split(' ');
+    toks = dropNoise(text.split(' '));
     for (i = 0; i < toks.length; i++) {
       t = clean(toks[i]); nx = i + 1 < toks.length ? clean(toks[i + 1]) : '';
       if (!t) continue;
@@ -116,6 +158,8 @@
       if (t === 'my' && nx === 'a' && W.set.maya) { out.push('maya'); i++; continue; }     // "my a two": maya, split
       if (W.set[t] || KEEP.indexOf(t) >= 0 && !SAME[t]) { out.push(t); continue; }
       var pv = out.length ? out[out.length - 1] : '$';
+      // v0.7.5: right after a bunker word a misheard number is the number, whatever follows ("dorito free the ...")
+      if (SAME[t] && AFTERNUM[t] && AFTERB.test(pv) && out.length) { out.push(SAME[t]); continue; }
       if (SAME[t] && (!CTX[t] || CTX[t].test(nx || '$')) && (!PREV[t] || PREV[t].test(pv))) { out.push.apply(out, SAME[t].split(' ')); continue; }
       if (KEEP.indexOf(t) >= 0) { out.push(t); continue; }
       f = nearest(t, W);
@@ -138,6 +182,8 @@
     'wont': 1, 'anymore': 1, 'nevermind': 1, 'left': 0 });
   var OUTW = dict({ 'out': 1, 'hit': 1, 'down': 1, 'dead': 1, 'shot': 1, 'gone': 1, 'eliminated': 1, 'tagged': 1, 'bunkered': 1 });
   var US_W = dict({ 'our': 1, 'ours': 1, 'hour': 1, 'my': 1 }), THEM_W = dict({ 'their': 1, 'theirs': 1, 'there': 1, 'theyre': 1, 'thier': 1, 'theres': 1 });
+  var KILLW = dict({ 'got': 1, 'killed': 1, 'dropped': 1, 'popped': 1, 'smoked': 1, 'nailed': 1, 'bagged': 1, 'took': 1 });
+  var HIMW = dict({ 'him': 1, 'her': 1, 'em': 1, 'them': 1, 'one': 1, '1': 1, 'another': 1, 'that': 1 });
   var I_W = dict({ 'i': 1, 'im': 1, 'iam': 1, 'am': 1, 'ima': 1, 'imma': 1, 'me': 1 });
   // number words and what a recogniser writes for them. "fifteen" is fifty too (no field has a 15).
   var NUMS = dict({ 'zero': [0], 'one': [1], 'two': [2], 'three': [3], 'four': [4], 'five': [5], 'six': [6], 'seven': [7], 'eight': [8], 'nine': [9],
@@ -145,6 +191,7 @@
   var NUM_LIKE = dict({ 'won': [1], 'wan': [1], 'to': [2], 'too': [2], 'tu': [2], 'for': [4], 'fore': [4], 'free': [3], 'tree': [3],
     'fire': [5], 'fife': [5], 'sex': [6], 'sics': [6], 'sicks': [6], 'ate': [8], 'heaven': [7] });
   var FILLER = dict({ 'uh': 1, 'um': 1, 'uhh': 1, 'umm': 1, 'er': 1, 'erm': 1, 'dude': 1, 'bro': 1, 'yo': 1, 'like': 1, 'okay': 1, 'ok': 1, 'so': 1 });
+  var GUNFIRE = dict({ 'pop': 1, 'pow': 1, 'bang': 1, 'pew': 1, 'blam': 1 });
   function toks(text) {
     return String(text == null ? '' : text).toLowerCase().replace(/[\u2018\u2019\u02bc`\u00b4]/g, "'").replace(/[,.!?;:]+/g, ' ').replace(/-/g, ' ')
       .split(/\s+/).map(clean).filter(Boolean);
@@ -176,7 +223,9 @@
       if ((m = /^[a-z]+(\d{1,2})$/.exec(w))) { out.push({ v: [Number(m[1])], sure: true }); continue; }
       if ((m = /^(\d{1,2})[a-z]+$/.exec(w))) { out.push({ v: [Number(m[1])], sure: true }); continue; }
       if (NUMS[w]) { out.push({ v: NUMS[w], sure: true }); continue; }
-      if (NUM_LIKE[w] && !(W && W.set[w])) out.push({ v: NUM_LIKE[w], sure: i > 0 && fieldish(t[i - 1], W) && !I_W[t[i - 1]] });
+      // v0.7.5: "to" / "for" are in every field's phrases ("moved to"), yet still may be a number: counted (unsure) all the same,
+      // so the raw words and the fixed words count them alike. A bunker word that sounds like a number ("tree") is not one.
+      if (NUM_LIKE[w] && !(W && W.set[w] && !/^(to|too|for|fore|won|wan|ate)$/.test(w))) out.push({ v: NUM_LIKE[w], sure: i > 0 && fieldish(t[i - 1], W) && !I_W[t[i - 1]] });
     }
     return out;
   }
@@ -193,17 +242,25 @@
   function plainNumbers(t) { return numbers(t, null).map(function (n) { return n.v[n.v.length > 1 && n.v.indexOf(50) >= 0 ? n.v.indexOf(50) : 0]; }); }
   // -> what the raw words say: side words, "I", an elimination word, the wake word, the numbers.
   function evidence(text, W) {
-    var t = toks(text).filter(function (w) { return !FILLER[w]; }), e = { t: t, us: false, them: false, i: false, out: false, pin: false, shoot: false, eyes: false, mate: false, man: false,
+    var t = toks(text).filter(function (w) { return !FILLER[w] && !GUNFIRE[w]; }), e = { t: t, us: false, them: false, i: false, out: false, pin: false, shoot: false, eyes: false, mate: false, man: false,
       wake: false, neg: negated(text), lens: isLens(text), nums: null }, k, w, nx, pv;
     for (k = 0; k < t.length; k++) {
       w = t[k]; nx = t[k + 1] || ''; pv = k ? t[k - 1] : '$';
       if (w === 'my' && nx === 'a' && W && W.set.maya) { k++; continue; }     // "my a" is maya, split
       if (US_W[w]) e.us = true;
       if ((w === 'are' || w === 'or') && fieldish(nx, W) && /^(\$|in|at|on|behind|of|one|two|three|from|by|lost)$/.test(pv)) e.us = true;
+      // v0.7.5: a stray "the" / "a" (a gunshot, a stumble) between does not hide a side word: "or the snake one is out" is OUR
+      // snake one ("the" sounds like "their", so the closed-set match would otherwise flip it). This only ever adds caution.
+      if ((w === 'are' || w === 'or') && /^(the|a)$/.test(nx) && fieldish(t[k + 2] || '', W) &&
+        /^(\$|in|at|on|behind|of|one|two|three|from|by|lost|the|a)$/.test(pv)) e.us = true;
+      if ((w === 'are' || w === 'or') && /^(the|a)$/.test(pv) && fieldish(nx, W) && (k < 2 || /^(\$|in|at|on|behind|of|one|two|three|from|by|lost)$/.test(t[k - 2]))) e.us = true;
       if (THEM_W[w]) e.them = true;
       if (w === 'the' && nx === 'ir') e.them = true;
       if (I_W[w]) e.i = true;
       if (OUTW[w]) e.out = true;
+      // v0.7.5: "got him", "dropped one", "we lost ...": an elimination said in so many words
+      if (w === 'lost') e.out = true;
+      if (KILLW[w] && HIMW[nx]) e.out = true;
       if (/^(pin|pen)/.test(w)) e.pin = true;
       if (/^(shot|shoot)/.test(w)) e.shoot = true;
       if (/^(eyes|eye|ice|ayes|ize)$/.test(w)) e.eyes = true;
@@ -223,6 +280,7 @@
         p += t[j];
         if (p.length < 3 || NUMS[p]) continue;
         if (p === w || (SAME[p] && SAME[p] === w)) return true;
+        if (j === i && KEEP.indexOf(p) >= 0) continue;                    // v0.7.5: an everyday word ("him", "by") is not a near bunker word
         if (lev(p, w) <= lim) return true;
         if (lev(key(p), kw) <= 1 && lev(p, w) <= Math.ceil(w.length / 2)) return true;
         if (j > i && Math.abs(p.length - w.length) <= 2 && lev(joinKey(key(p)), joinKey(kw)) <= 1 && lev(p, w) <= Math.ceil(w.length / 2) + 1) return true;
@@ -367,12 +425,15 @@
     o = o || {};
     var voc = o.voc, W = o.words || words(voc), alt, r, m, low = String(text == null ? '' : text).toLowerCase();
     if (isLens(text) || negated(text)) return null;
+    if (/\?/.test(String(text))) return null;                              // v0.7.5: a question to a teammate stays one (as in the parser)
     alt = fix(text, W);
     if (alt && alt !== low) {
       r = parse(alt);
       if (r && r.kind && r.kind !== 'none' && allowed(text, alt, r, W)) { r.fixedFrom = text; r.via = 'fix'; r.fixedTo = alt; return r; }
     }
     if (o.noMatch) return null;
+    // v0.7.5: an order to a teammate ("keep eyes on temple", "watch snake fifty") is not matched to the callout inside it
+    if (/^(keep|watch|check|cover|look|take|go|push|lets|let|hold|guard|stay)$/.test(toks(text)[0] || '')) return null;
     m = match(text, voc, { min: o.min || 0.8, words: W });
     if (m && m.margin >= (o.margin || 0.08)) {
       r = parse(m.text);
@@ -380,7 +441,7 @@
     }
     return null;
   }
-  var X = { VERSION: '0.7.4', fix: fix, match: match, words: words, key: key, sentKey: sentKey, candidates: candidates, _nearest: nearest,
+  var X = { VERSION: '0.7.5', fix: fix, match: match, words: words, key: key, sentKey: sentKey, candidates: candidates, _nearest: nearest,
     better: better, allowed: allowed, negated: negated, isLens: isLens, evidence: evidence };
   if (typeof module !== 'undefined' && module.exports) module.exports = X;
   if (typeof window !== 'undefined') window.ASRFIX = X;

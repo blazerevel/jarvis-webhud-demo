@@ -34,7 +34,24 @@
    - bad input: a fix stamped in the future is taken as when it came; no ± figure is taken as ±8 m; times in seconds are
      turned into ms; a clock that steps back or is off is followed, fixes are not dropped for ever.
    - a new point (reset) is NEW POINT, not the horn: he may still be out on the field; the re-zero waits until he is back
-     and standing at the base. */
+     and standing at the base.
+
+   v0.7.5 (tests/test_sure_v075.js; numbers from tests/gpssim/sure_v075.js): v0.7.4's sure was right when it said so, but
+   said so in 0-4 % of the seconds, so the "?" after his bunker was on nearly all the time and told him nothing.
+   - sure is a posterior over the bunkers: the mean of the fixes since he stopped (the stand) against each bunker, spread
+     by the stand's own noise, what is not known of the drift and where he crouches; "none" (open field) has a share too.
+     Sure when his bunker is on top with >= 75 % (isolated bunkers get there with a bigger error than a tight cluster),
+     on after 2 s of it, off after 2 s without it or at once below 70 %, when the marker moves, when the newest fix sits
+     well off the stand, after a dropout or a jump. Never with fixes noisier than about ±4.3 m (GPS cannot tell bunkers
+     10-20 ft apart then: the "?" stays, as it should).
+   - the drift is kept as a few weighted hypotheses (a Gaussian mixture), not one number: the base stand narrows them as
+     the v0.7.4 re-zero did (same start-box rules), and so does every calm stand at a bunker during the point, weighted by
+     which bunker it may have been (or none). The drift learnt this way is also taken off the fixes the marker follows, so
+     placement is better too (2 m GPS + 3 m offset, right at the end of a hold: 68/76 % -> about 80/88 %).
+   - a calm stand at the base further off than zeroMax is no longer ignored: a drift that big is not ruled out after it.
+   - "I'm in X": sure at once and until GPS has clearly put him at another bunker for 2 s (then status.claimDoubt); the
+     stand at X teaches the drift, unless GPS clearly says otherwise.
+   - status: post (his bunker's share, the top one, "none"), claimDoubt, driftFt (how well the drift is known). */
 (function (root) {
   'use strict';
 
@@ -71,7 +88,7 @@
     zeroDrift: 8, zeroDriftN: 1,   // drift before any stand has shown it: about 8 ft per axis, worth one stand
     zeroMax: 40,           // a gap bigger than this is not taken (he was not on the base, or the calibration is off). <= 0: no re-zero
     zeroCap: 25,           // the most that is ever taken off
-    zeroTau: 120000,       // a gap learnt in an earlier point fades with this time constant (ms); it is not verified any more
+    zeroFarW: 1,           // v0.7.5: a calm stand further than zeroMax: a drift that big gets this weight (against all else) in the drift's hypotheses
     reachFtS: 25, reachFt: 15, reachAccK: 1.5,   // reach: a sprint since the last fix used, plus slack, plus the fix's own spread
     jumpFixes: 5,          // ...a jump is believed only when this many fixes in a row (5 s) agree with each other
     gapMs: 2500,           // no fix used for this long: a dropout (the wait starts again; nothing is sure until sureFixes fixes)
@@ -81,12 +98,37 @@
     defAcc: 8,             // no ± figure (or 0): taken as ±8 m
     homeFt: 8,             // BASE and HOME closer than this are one place (see cluster())
     baseNearFt: 20, leaveFt: 30,   // seen at the base: within 20 ft; left it (the breakout): beyond 30 ft for holdMs
-    recMs: 6000,           // the last fixes over this time show how much they scatter (for sure)
-    sureK: 2.1,            // sure: the next bunker is at least this many sigmas further than his own
-    sureBias: 11, sureBiasZ: 8,  // feet of drift GPS may still have per axis (along the field once re-zeroed: sureBiasZ; tuned on tests/gpssim)
-    sureBiasMin: 3, sureDK: 2.5,   // ...and no more than 2.5 x the drift the stands have shown (at least 3 ft)
-    sureAccK: 1.1,         // ...but never more than this x the phone's own figure (a ±1 m phone does not drift 11 ft)
-    sureMean: true,        // ...measured on the mean of the last fixes (recMs) when there are 4 or more
+    // v0.7.5 sure (see sureNow): a posterior over the bunkers. Where he stands is the mean of the fixes since he stopped
+    // (the "stand", seg*); how far off it may be is the fixes' own noise over the stand plus what is not known of the drift.
+    // The drift is kept as a few weighted hypotheses (mix*), narrowed by the base stands and by every calm stand at a
+    // bunker (weighted by which bunker it may have been, or his callout's). Tuned on tests/gpssim (sure_v075.js).
+    segMax: 20, segMs: 20000,   // the stand: at most the last 20 fixes / 20 s
+    segK: 3,               // ...a new stand starts when the latest 2-8 fixes sit this many sigmas off the ones before them
+    segGate: 15, segGateK: 3,   // ...a fix further than this (feet; or 3 x the phone's figure per axis) from its middle is left out
+    segKeep: 0,            // ...when the marker moves, the fixes that moved it (his run in) are not kept in the new stand
+    driftTauP: 300000,     // what is known of the drift is lost with this time constant (ms; it wanders over minutes)
+    driftTauM: 300000,     // ...and each estimate of it fades towards no drift with this one (ms): never carried on at full size
+    driftMin: 0,           // feet per axis: the drift's size is taken as at least this (else as the stands show it: driftVar)
+    mixMax: 40, mixMin: 0.001,   // the drift's hypotheses: at most this many, the least likely dropped
+    mixBroad: 0.03,        // ...and a broad one (no drift learnt, its full size) always kept with this share: never ruled out
+    mmOn: true, mmN: 5,    // a calm stand of mmN fixes at a bunker (live, not the base) teaches the drift
+    mmKP: 1,               // ...weighing the bunkers with what is not known of the drift taken this many times (a stand may be the wrong bunker)
+    openP: 0.05,           // prior share of "at none of the bunkers" (open field, on the move)
+    tailW: 0.15, tailK: 4, // sure: each drift hypothesis also as a heavy tail, this share with this x its spread
+    crouch: 2.5,           // feet: where behind the bunker he crouches (the spot is its middle)
+    sureNeff: 8,           // the stand's noise falls as 1/sqrt(n) up to this many fixes (a phone's fixes are not independent)
+    sureKP: 1.7, sureKR: 1,   // the spread used for sure: this x what is not known of the drift + this x the stand's own noise...
+    sureNoise0: 6.6, sureNoiseExp: 3,   // ...the drift's part x (noise / 6.6 ft per axis)^3 above it: noisier fixes, more stands taken for the wrong bunker
+    sureNoiseMax: 9.5,     // never sure with fixes noisier than this (feet per axis, a phone's ±4.3 m): GPS cannot tell bunkers 10-20 ft apart then
+    sureAccK: 1.5,         // what is not known of the drift is taken as at most this x the phone's own figure (per axis)
+    sureP: 0.75,           // sure: his bunker is on top with at least this share of the posterior...
+    sureOffP: 0.7,         // ...once sure, it goes at once below this share (else after sureOffMs under sureP)
+    sureOnMs: 2000, sureOffMs: 2000,   // no flicker: on after 2 s of it, off (short of a hard reason) after 2 s without it
+    sureSegN: 2,           // ...with at least this many fixes in the stand
+    leaveK: 3.2, leave2K: 2,   // ...and not while the newest fix sits this many sigmas off the stand, or the newest two this many (he may be leaving)
+    claimW: 0.9,           // "I'm in X": X's prior share when the stand at X teaches the drift...
+    claimLearnP: 0.3,      // ...which it does only when GPS alone gives X at least this share
+    claimSureP: 0.15, claimClearP: 0.6,   // "I'm in X" is sure until X falls under this share of the posterior with another bunker (or none) on top with claimClearP, for 2 s
     sureFixes: 3, sureAgeMs: 2000   // ...and only with this many fixes since a dropout, the last at most 2 s old
   };
 
@@ -137,7 +179,7 @@
     function Wm() { return opt.W || root.WALKMAP; }
     var g = { cal: null, flip: !!opt.flip, swapped: false, mag: null, raw: [], win: [], rec: [], last: null, lastAt: 0, step: null, hold: null,
       origin: null, stops: {}, far: 0, pos: null, events: [],
-      bias: null, zero: null, zeroed: false, claim: null, sure: false,
+      mix: null, mixT: 0, seg: null, sst: null, post: null, zero: null, zeroed: false, claim: null, sure: false,
       good: null, pend: [], useAt: null, useT: null, acq: 0, jumping: false, clk: 0, staleRun: null, phase: 'walk', seenBase: false, farSince: 0, dhist: [] };
 
     function magnet() {
@@ -171,9 +213,9 @@
       q = Wm().toField(fr, p.e, p.n);
       return { x: q.x, y: b.midY + q.y * b.len / (fr.lenM / FT) };
     }
-    function clearWin() { g.win = []; g.rec = []; g.far = 0; g.pos = null; g.good = null; g.pend = []; g.acq = 0; g.jumping = false; }
+    function clearWin() { g.win = []; g.seg = null; g.sst = null; g.sure = false; g.far = 0; g.pos = null; g.good = null; g.pend = []; g.acq = 0; g.jumping = false; }
     // the frame turned (ends, mirror): nothing learnt in the old frame is kept
-    function frameChanged() { clearWin(); g.bias = null; g.zeroed = false; if (g.zero) g.zero = newZero(); g.claim = null; }
+    function frameChanged() { clearWin(); g.mix = null; g.zeroed = false; if (g.zero) g.zero = newZero(); g.claim = null; }
     function newZero() { return { pts: [], alt: [], prev: null, calm: 0 }; }
     // BASE and HOME: on some maps HOME's spot is 3.5 ft in front of the base, closer than any GPS can tell apart. They
     // are one place: before he has been seen leaving the base this point it is BASE, after that it is HOME.
@@ -182,14 +224,54 @@
       return B && H && Math.hypot(B.x - H.x, B.y - H.y) <= c.homeFt ? { B: B, H: H } : null;
     }
     function inCluster(name) { return name === 'BASE' || name === 'HOME'; }
-    // the gap learnt at the base, as it stands at time t: full in the point it was learnt in; a gap from an earlier point
-    // is not verified any more and fades out (zeroTau), it is never carried on at full size.
-    function biasAt(t) {
-      if (!g.bias) return null;
-      if (g.zeroed) return g.bias;
-      var k = Math.exp(-Math.max(0, t - g.bias.at) / c.zeroTau);
-      if (k < 0.05) { g.bias = null; return null; }
-      return { x: g.bias.x * k, y: g.bias.y * k };
+    // v0.7.5: the drift (field feet, per axis), kept as a few weighted hypotheses (a Gaussian mixture): the base stands
+    // narrow it, and so does every stand at a bunker, weighted by which bunker it may have been (or none). Each hypothesis
+    // is known less and less as time goes by (driftTauP) and fades towards no drift (driftTauM): nothing is carried on at
+    // full size. Before anything was learnt: one hypothesis, no drift, known as well as the drift's own size (driftVar).
+    function mixD() { return Math.max(driftVar(), c.driftMin * c.driftMin); }
+    function mixAt(t) {
+      var D = mixD(), dt, a, b;
+      if (!g.mix) return [{ w: 1, x: 0, y: 0, Px: D, Py: D }];
+      dt = num(t) ? Math.max(0, t - g.mixT) : 0; a = Math.exp(-dt / c.driftTauM); b = Math.exp(-2 * dt / c.driftTauP);
+      return g.mix.map(function (k) { return { w: k.w, x: k.x * a, y: k.y * a, Px: D + (Math.min(k.Px, D) - D) * b, Py: D + (Math.min(k.Py, D) - D) * b }; });
+    }
+    // the mixture as one estimate: its mean, and its spread (each hypothesis's and theirs around the mean)
+    function moments(mix) {
+      var x = 0, y = 0, Px = 0, Py = 0, W = 0;
+      mix.forEach(function (k) { W += k.w; x += k.w * k.x; y += k.w * k.y; }); x /= W; y /= W;
+      mix.forEach(function (k) { Px += k.w * (k.Px + (k.x - x) * (k.x - x)); Py += k.w * (k.Py + (k.y - y) * (k.y - y)); });
+      return { x: x, y: y, Px: Px / W, Py: Py / W };
+    }
+    function driftAt(t) { var m = moments(mixAt(t)); m.none = !g.mix; return m; }
+    function pruneMix(mix) {
+      var W = 0, D = mixD();
+      mix.forEach(function (k) { W += k.w; });
+      if (c.mixBroad > 0) mix.push({ w: W * c.mixBroad, x: 0, y: 0, Px: D, Py: D, broad: true });   // drift beyond what was learnt: never ruled out
+      W = 0;
+      mix.sort(function (a, b) { return b.w - a.w; }); mix = mix.slice(0, c.mixMax);
+      mix.forEach(function (k) { W += k.w; }); mix = mix.filter(function (k) { return k.w / W >= c.mixMin; });
+      W = 0; mix.forEach(function (k) { W += k.w; }); mix.forEach(function (k) { k.w /= W; });
+      return mix;
+    }
+    // A stand with mean (zx, zy) (raw field feet) and noise R (per axis, feet squared) at one of the places cands
+    // ({x, y, w: prior share}) or at none of them (open: prior share openP, spread over the whole field): which place, and
+    // what the drift is under each. Returns the share of each place, of none, and the updated mixture.
+    function assign(mix, zx, zy, R, cands, openP, postOnly, KP) {
+      // for sure (postOnly): every hypothesis also with a heavy tail (its drift tailK x as uncertain, share tailW): a drift
+      // far beyond what was learnt is rare, but it is what makes a sure bunker wrong
+      if (postOnly && c.tailW > 0) mix = mix.reduce(function (a, m) { a.push({ w: m.w * (1 - c.tailW), x: m.x, y: m.y, Px: m.Px, Py: m.Py }, { w: m.w * c.tailW, x: m.x, y: m.y, Px: m.Px * c.tailK, Py: m.Py * c.tailK }); return a; }, []);
+      var out = [], post = cands.map(function () { return 0; }), po = 0, S = 0, k, j, KR = c.sureKR, u = 1 / (Fm().WIDTH * Fm().LENGTH);
+      for (k = 0; k < mix.length; k++) {
+        var m = mix[k], vx = m.Px * KP + R * KR, vy = m.Py * KP + R * KR, nz = 1 / (2 * Math.PI * Math.sqrt(vx * vy)), kx = m.Px / (m.Px + R), ky = m.Py / (m.Py + R);
+        for (j = 0; j < cands.length; j++) {
+          var ex = zx - cands[j].x - m.x, ey = zy - cands[j].y - m.y, l = m.w * cands[j].w * nz * Math.exp(-0.5 * (ex * ex / vx + ey * ey / vy));
+          post[j] += l; S += l;
+          if (l > 0 && !postOnly) out.push({ w: l, x: m.x + kx * ex, y: m.y + ky * ey, Px: m.Px * (1 - kx), Py: m.Py * (1 - ky) });
+        }
+        if (openP > 0) { var lo = m.w * openP * u; po += lo; S += lo; if (!postOnly) out.push({ w: lo, x: m.x, y: m.y, Px: m.Px, Py: m.Py }); }
+      }
+      if (!(S > 0)) return null;
+      return { post: post.map(function (v) { return v / S; }), open: po / S, mix: postOnly ? null : pruneMix(out) };
     }
     function accFtOf(list) { var a = median(list.map(function (q) { return q.acc; })); return (num(a) ? a : c.defAcc) / FT; }
 
@@ -270,8 +352,8 @@
     // at the base. A gap learnt last point is not carried on as it was: it fades (biasAt).
     g.reset = function (t) {
       t = ms(t);
-      var keep = g.bias && g.zeroed && num(t) ? { x: g.bias.x, y: g.bias.y, at: t } : g.bias;
-      clearWin(); g.bias = keep; g.zeroed = false; g.zero = c.zeroMax > 0 ? newZero() : null;
+      if (g.seg) segEnd(g.seg, g.seg.pts);
+      clearWin(); g.zeroed = false; g.zero = c.zeroMax > 0 ? newZero() : null;
       g.claim = null; g.phase = 'walk'; g.seenBase = false; g.farSince = 0;
       return magnet().reset();
     };
@@ -284,6 +366,8 @@
       if (!s) return null;
       m.cur = s; m.cand = null; m.since = 0; g.far = 0;
       g.claim = { name: s.name, at: num(t) ? t : null, away: 0 };
+      if (g.seg) g.seg.pts = g.seg.pts.slice(-2);                     // the stand at X starts about now
+      g.sst = { on: true, spot: s.name, condSince: 0, offSince: 0 };    // his word: sure until GPS clearly disagrees
       if (s.name !== 'BASE') { g.zero = null; g.phase = 'live'; g.seenBase = true; }   // he said he left the base: stop learning the gap
       return s;
     };
@@ -323,11 +407,11 @@
       if (!p) return null;
       b = bases(Fm());
       // a gap in the fixes (dropout): a fresh start, nothing from before the gap is mixed in, and nothing is sure for a while
-      if (g.useT !== null && t - g.useT > c.gapMs) { g.win = []; g.rec = []; g.acq = 0; g.pend = []; if (g.claim) g.claim.away = 0; if (g.zero) { g.zero.pts = []; g.zero.alt = []; g.zero.calm = 0; } }
+      if (g.useT !== null && t - g.useT > c.gapMs) { if (g.seg) segEnd(g.seg, g.seg.pts); g.win = []; g.seg = null; g.acq = 0; g.pend = []; if (g.claim) g.claim.away = 0; if (g.zero) { g.zero.pts = []; g.zero.alt = []; g.zero.calm = 0; } }
       // v0.7 re-zero, on the raw position (before any gap is taken off)
       if (g.zero && b) zeroStep(p, t, accU / FT, b, num(f.speed) && f.speed >= 0 ? f.speed : NaN);
-      bi = biasAt(t);
-      q = bi ? { x: p.x - bi.x, y: p.y - bi.y } : { x: p.x, y: p.y };
+      bi = driftAt(t);
+      q = { x: p.x - bi.x, y: p.y - bi.y };
       // reach: a fix further from where he was than a sprint since the last fix that was used (plus the fixes' own
       // spread) is a GPS jump: it is not used. Only a run of fixes that agree with each other moves him that far.
       g.jumping = false;
@@ -342,16 +426,17 @@
           var pd = g.pend, lp = pd[pd.length - 1];
           if (lp && Math.hypot(q.x - lp.x, q.y - lp.y) > c.reachFtS * Math.max(0, (t - lp.t) / 1000) + c.reachFt + c.reachAccK * accU / FT) pd.length = 0;
           pd.push({ x: q.x, y: q.y, t: t, acc: accU });
-          if (pd.length < c.jumpFixes) { g.jumping = true; g.sure = false; g.useAt = now; g.useT = t; return null; }
-          pd.pop(); g.win = pd.slice(-(c.win - 1)); g.rec = pd.slice(); g.pend = []; g.acq = pd.length;   // they agree: he really is there
+          if (pd.length < c.jumpFixes) { g.jumping = true; g.sure = false; g.sst = null; g.useAt = now; g.useT = t; return null; }
+          pd.pop(); g.win = pd.slice(-(c.win - 1)); g.pend = []; g.acq = pd.length;   // they agree: he really is there
+          if (g.seg) segEnd(g.seg, g.seg.pts);
+          g.seg = { pts: pd.map(function (r) { return { x: r.x + bi.x, y: r.y + bi.y, t: r.t, acc: r.acc }; }), excl: null, claim: null };
         } else g.pend = [];
       }
       g.useAt = now; g.useT = t; g.acq++;
       g.win.push({ x: q.x, y: q.y, t: t, acc: accU });
       kept = []; for (i = 0; i < g.win.length; i++) if (t - g.win[i].t <= c.winMs) kept.push(g.win[i]);
       g.win = kept.slice(-c.win);
-      if (g.rec[g.rec.length - 1] !== g.win[g.win.length - 1]) g.rec.push(g.win[g.win.length - 1]);
-      g.rec = g.rec.filter(function (r) { return t - r.t <= c.recMs; }).slice(-8);
+      segAdd({ x: p.x, y: p.y, t: t, acc: accU }, num(f.speed) && f.speed >= 0 ? f.speed : NaN);
       x = median(g.win.map(function (r) { return r.x; })); y = median(g.win.map(function (r) { return r.y; }));
       g.pos = { x: x, y: y, t: t }; g.good = { x: q.x, y: q.y, t: t };
       m = magnet(); before = curSpot();
@@ -382,7 +467,7 @@
         var cs = spotByName(Fm(), g.claim.name), farFt = Math.max(c.claimFarM / FT, c.claimAccK * accFt);
         if (cs && Math.hypot(x - cs.x, y - cs.y) > farFt) { if (!g.claim.away) g.claim.away = t; if (t - g.claim.away >= c.claimMs) g.claim = null; }
         else g.claim.away = 0;
-        if (g.claim && cs) { m.cur = cs; m.cand = null; m.lastT = t; sureNow(cs, x, y, accFt, excl); return cs.name !== before.name ? cs : null; }
+        if (g.claim && cs) { m.cur = cs; m.cand = null; m.lastT = t; sureNow(cs, x, y, accFt, excl, t); return cs.name !== before.name ? cs : null; }
       }
       // "Clearly": the other bunker must be nearer by the magnet's margin AND by a share of the phone's own ± figure.
       mg = Math.max(c.margin, c.marginK * accFt);
@@ -392,7 +477,8 @@
       s = m.feed(x, y, t, excl);
       s = curSpot();
       if (s.name !== before.name && g.phase !== 'live' && g.seenBase && !inCluster(s.name)) goLive();   // he broke out to a bunker
-      sureNow(s, g.pos.x, g.pos.y, accFt, excl);
+      if (s.name !== before.name && g.seg) { segEnd(g.seg, g.seg.pts.slice(0, -2)); g.seg.pts = c.segKeep ? g.seg.pts.slice(-c.segKeep) : []; }   // the marker moved: a new stand
+      sureNow(s, g.pos.x, g.pos.y, accFt, excl, t);
       return s.name !== before.name ? s : null;
     };
     // how big the drift has shown itself to be (per axis, feet squared): the along-the-field gaps of the stands so far
@@ -403,32 +489,133 @@
       F.SPOTS.forEach(function (s) { if (s.side !== 'us' || s.name === excl) return; var d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = s; } });
       return best ? { name: best.name, x: best.x, y: best.y, d: bd } : null;
     }
-    // sure: GPS puts him at the bunker he is shown at, by a clear margin for how far off GPS may be now.
-    // Never sure: right after a dropout or a GPS jump, while his callout and GPS disagree, without the phone's ± figure.
-    function sureNow(s, x, y, accFt, excl) {
-      var F = Fm(), d1, d2 = Infinity, sAx, sc, sP, n = g.win.length, i, mx = 0, my = 0, v = 0, R = g.rec, nr = R.length, k;
-      sAx = accFt / 1.5;                                                            // the phone's figure, per axis
-      k = n >= 3 ? 0.45 : n === 2 ? 0.5 : 1;                                       // what the median of the window leaves of it
-      if (nr >= 4) {                                                                // what the fixes themselves show (a phone can claim better than it is)
-        for (i = 0; i < nr; i++) { mx += R[i].x; my += R[i].y; } mx /= nr; my /= nr;
-        for (i = 0; i < nr; i++) v += (R[i].x - mx) * (R[i].x - mx) + (R[i].y - my) * (R[i].y - my);
-        sc = Math.sqrt(v / (2 * (nr - 1)));
-        if (c.sureMean && sc <= Math.max(c.zeroStill, 1.6 * sAx)) { x = mx; y = my; k = 1 / nr; }   // standing still: their mean is sharper
-        if (sc > sAx) sAx = sc;
+    // ---- v0.7.5: the stand and sure ----
+    // The stand: the fixes since he stopped moving (raw field feet, before the drift is taken off). It ends when the last
+    // 3 fixes sit clearly off the rest (he moved on), when the phone's own speed says he walks, when the marker moves,
+    // after a dropout or a jump, at a new point. A stand that ends after he stood calmly at a bunker (live, not the base)
+    // teaches the drift (segEnd).
+    function segAdd(p, speed) {
+      var sg = g.seg, pts, n, i, ax = 0, ay = 0, bx = 0, by = 0, thr;
+      if (sg && speed > c.zeroSpeed) { segEnd(sg, sg.pts); sg = null; g.sst = null; }
+      if (!sg) sg = g.seg = { pts: [], excl: null, claim: null };
+      pts = sg.pts; pts.push(p);
+      while (pts.length > c.segMax || (pts.length && p.t - pts[0].t > c.segMs)) pts.shift();
+      n = pts.length;
+      // he moved on: the latest 2-8 fixes sit clearly off the ones before them (the clearest such split is taken)
+      var best = 1, bj = -1, j, sw;
+      for (j = Math.max(2, n - 8); j <= n - 2; j++) {
+        ax = ay = bx = by = 0;
+        for (i = 0; i < j; i++) { ax += pts[i].x; ay += pts[i].y; } ax /= j; ay /= j;
+        for (i = j; i < n; i++) { bx += pts[i].x; by += pts[i].y; } bx /= n - j; by /= n - j;
+        sw = segNoise(pts.slice(0, j));
+        thr = c.segK * sw * Math.sqrt(1 / (n - j) + 1 / j) * 1.18;          // 1.18: a distance in 2-D
+        if (Math.hypot(bx - ax, by - ay) / thr > best) { best = Math.hypot(bx - ax, by - ay) / thr; bj = j; }
       }
-      // how far off GPS may still be, per axis: the fixes' own noise (what the window leaves of it) plus the drift. A
-      // re-zero takes the drift out along the field; across it his place in the start box hides it, so it stays.
-      var w2 = sAx * sAx * k, dB = Math.min(c.sureBias, c.sureAccK * accFt, Math.max(c.sureBiasMin, c.sureDK * Math.sqrt(driftVar()))), bx = dB, by = g.zeroed ? Math.min(dB, c.sureBiasZ) : dB, ok = true;
-      d1 = Math.hypot(x - s.x, y - s.y);
-      F.SPOTS.forEach(function (o) {
-        if (!ok || o.side !== 'us' || o.name === s.name || o.name === excl || (inCluster(o.name) && inCluster(s.name))) return;
-        var dd = Math.hypot(o.x - x, o.y - y), L = Math.hypot(o.x - s.x, o.y - s.y) || 1, ux = (o.x - s.x) / L, uy = (o.y - s.y) / L;
-        if (dd - d1 < c.sureK * Math.sqrt(w2 + ux * ux * bx * bx + uy * uy * by * by)) ok = false;   // that bunker is not clearly further
-        if (dd < d2) d2 = dd;
-      });
-      sP = Math.sqrt(w2 + Math.max(bx, by) * Math.max(bx, by));
-      g.sure = !!(num(g.last.acc) && g.acq >= c.sureFixes && !g.jumping && ok && d1 <= Math.max(c.margin * 5, 2 * sP));
-      if (g.claim && nearestEx(x, y, excl).name !== s.name) g.sure = false;        // his word and GPS disagree
+      if (bj > 0) { segEnd(sg, pts.slice(0, bj)); sg.pts = pts.slice(bj); g.sst = null; }   // a new stand: sure starts over
+    }
+    // a stand is over: if he stood calmly at a bunker, it teaches the drift (weighted by which bunker it may have been,
+    // or none; his callout names it, unless GPS clearly says otherwise)
+    function segEnd(sg, pts) {
+      if (!sg || !g.cal || g.phase !== 'live' || !c.mmOn) return;
+      pts = inliers(pts);
+      var n = pts.length, cm, R, t, L, r, N, cl;
+      if (n < c.mmN) return;
+      cm = calmOf(pts, segNoise(pts) * 1.5); if (!cm) return;                         // he was moving
+      R = segR(pts); t = pts[n - 1].t; L = places(sg.excl); N = L.length;
+      cl = sg.claim && L.some(function (o) { return o.name === sg.claim; }) ? sg.claim : null;
+      if (cl) {
+        // his callout names the bunker only while GPS does not clearly say otherwise (then it teaches nothing)
+        var q = assign(mixAt(t), cm.mx, cm.my, R, L.map(function (o) { return { x: o.x, y: o.y, w: (1 - c.openP) / N }; }), c.openP, true, c.mmKP), ci = -1, bi2 = 0, j2;
+        for (j2 = 0; j2 < N; j2++) { if (L[j2].name === cl) ci = j2; if (q && q.post[j2] > q.post[bi2]) bi2 = j2; }
+        if (!q || q.post[ci] < c.claimLearnP) return;
+      }
+      r = assign(mixAt(t), cm.mx, cm.my, R, L.map(function (o) {
+        return { x: o.x, y: o.y, w: cl ? (o.name === cl ? c.claimW : (1 - c.claimW) / Math.max(1, N - 1)) : (1 - c.openP) / N };
+      }), cl ? c.openP / 4 : c.openP, false, c.mmKP);
+      if (r) { g.mix = r.mix; g.mixT = t; }
+    }
+    function segR(pts) { var sw = segNoise(pts); return sw * sw / Math.min(pts.length, c.sureNeff) + c.crouch * c.crouch; }
+    // the fixes' own noise per axis (feet): the phone's figure, or what the fixes show when they scatter more
+    function segNoise(pts) {
+      var n = pts.length, mx = 0, my = 0, v = 0, i, a = median(pts.map(function (q) { return q.acc; })) / FT / 1.5;
+      if (n < 4) return a;                                                         // (from 4 fixes on: a phone may claim better than it is)
+      for (i = 0; i < n; i++) { mx += pts[i].x; my += pts[i].y; } mx /= n; my /= n;
+      for (i = 0; i < n; i++) v += (pts[i].x - mx) * (pts[i].x - mx) + (pts[i].y - my) * (pts[i].y - my);
+      return Math.max(a, Math.sqrt(v / (2 * (n - 1))));
+    }
+    // the stand's fixes without the wild ones (a GPS jump of a fix or two): those far from the stand's middle (median)
+    function inliers(pts) {
+      if (pts.length < 3) return pts;
+      var a = median(pts.map(function (q) { return q.acc; })) / FT / 1.5, mx = median(pts.map(function (q) { return q.x; })), my = median(pts.map(function (q) { return q.y; })),
+        gate = Math.max(c.segGate, c.segGateK * a);
+      return pts.filter(function (q) { return Math.hypot(q.x - mx, q.y - my) <= gate; });
+    }
+    // the places he may stand at now: his side's spots, BASE and HOME as one (the one of this phase)
+    function places(excl) { var L = []; Fm().SPOTS.forEach(function (o) { if (o.side === 'us' && o.name !== excl) L.push(o); }); return L; }
+    // The posterior over the places he may be at, from the stand so far: its mean against each place under each drift
+    // hypothesis, spread by the stand's noise, what is not known of the drift, and where he crouches; "none" (open field,
+    // on the move) has a share too. Isolated bunkers come out sure with a bigger error than a tight cluster, by themselves.
+    function posterior(t, excl) {
+      var sg = g.seg, pts = sg ? inliers(sg.pts) : [], n = pts.length, mx = 0, my = 0, i, L, r, top = null, out = [];
+      if (n < 1) return null;
+      for (i = 0; i < n; i++) { mx += pts[i].x; my += pts[i].y; } mx /= n; my /= n;
+      L = places(excl);
+      // the noisier the fixes, the more often a stand was taken for the wrong bunker and the drift learnt wrong: what is not
+      // known of the drift counts for more (sureNoiseExp; tuned on tests/gpssim so that sure is wrong under 10 %)
+      var sw = segNoise(pts), kp = c.sureKP * Math.pow(Math.max(1, sw / c.sureNoise0), c.sureNoiseExp);
+      // and a phone that rates its fixes +-1 m does not drift 10 ft: what is not known of the drift is at most sureAccK x its figure (v0.7.4's rule)
+      var cap = c.sureAccK * median(pts.map(function (q) { return q.acc; })) / FT, cap2 = cap * cap,
+        mix0 = mixAt(t).map(function (k) { return { w: k.w, x: k.x, y: k.y, Px: Math.min(k.Px, cap2), Py: Math.min(k.Py, cap2) }; });
+      r = assign(mix0, mx, my, segR(pts), L.map(function (o) { return { x: o.x, y: o.y, w: (1 - c.openP) / L.length }; }), c.openP, true, kp);
+      if (!r) return null;
+      for (i = 0; i < L.length; i++) { out.push({ s: L[i], p: r.post[i] }); if (!top || r.post[i] > top.p) top = out[i]; }
+      // he may be leaving: the newest fix well off the stand before it, or the newest two both clearly off it
+      var A = sg.pts, na = A.length, away = false, base, bx = 0, by = 0, bs;
+      if (na >= 3) {
+        base = inliers(A.slice(0, na - 2)); if (base.length < 2) base = A.slice(0, na - 2);
+        base.forEach(function (q) { bx += q.x; by += q.y; }); bx /= base.length; by /= base.length; bs = segNoise(base) * 1.18;
+        var d1 = Math.hypot(A[na - 1].x - bx, A[na - 1].y - by), d2 = Math.hypot(A[na - 2].x - bx, A[na - 2].y - by);
+        away = d1 > c.leaveK * bs || (d1 > c.leave2K * bs && d2 > c.leave2K * bs);
+      }
+      return { n: n, list: out, open: r.open, top: top, sw: sw, away: away,
+        of: function (name) { for (var j = 0; j < out.length; j++) if (out[j].s.name === name || (inCluster(name) && inCluster(out[j].s.name))) return out[j]; return null; } };
+    }
+    // sure: GPS puts him at the bunker he is shown at with at least sureP of the posterior, for 2 s. Never sure: right
+    // after a dropout or a GPS jump, without the phone's ± figure, with fewer than sureSegN fixes in the stand. Once sure it
+    // stays (no flicker) until the share falls under sureOffP, or under sureP for 2 s, or the marker moves.
+    // His callout: sure until GPS clearly disagrees (X under claimSureP of the posterior and another bunker on top, 2 s).
+    function sureNow(s, x, y, accFt, excl, t) {
+      var P, hard = !!(num(g.last.acc) && g.acq >= c.sureFixes && !g.jumping), st = g.sst, me, cond, ok;
+      if (g.seg) { g.seg.excl = excl; g.seg.claim = g.claim ? g.claim.name : null; }
+      P = posterior(t, excl);
+      if (!st || st.spot !== s.name) st = g.sst = { on: false, spot: s.name, condSince: 0, offSince: 0 };
+      me = P ? P.of(s.name) : null;
+      var sec = null; if (P) P.list.forEach(function (q) { if (q !== P.top && (!sec || q.p > sec.p)) sec = q; });
+      g.post = P ? { p: me ? me.p : 0, top: P.top ? P.top.s.name : null, topP: P.top ? P.top.p : 0, next: sec ? sec.s.name : null, nextP: sec ? sec.p : 0, open: P.open, n: P.n } : null;
+      if (g.claim) {
+        // "clearly": another bunker is well on top (claimClearP, X under claimSureP), with fixes fine enough to tell
+        // bunkers apart at all
+        // (or GPS puts him at none of the bunkers just as clearly)
+        var strong = !!(P && P.n >= c.sureSegN && me && me.p < c.claimSureP && P.top !== me && !(P.sw > c.sureNoiseMax) && (P.top.p >= c.claimClearP || P.open >= c.claimClearP));
+        ok = !g.claim.away && !strong;
+        if (!ok) { st.condSince = 0; if (!st.offSince) st.offSince = t; if (t - st.offSince >= c.sureOffMs) { st.on = false; g.claim.doubt = true; } }
+        else { st.offSince = 0; g.claim.doubt = false; if (!st.on) { if (!st.condSince) st.condSince = t; if (t - st.condSince >= c.sureOnMs) st.on = true; } }
+        g.sure = hard && st.on;
+        return g.sure;
+      }
+      // BASE (not HOME) is only ever shown before he has left the base this point: GPS cannot tell it from HOME, nor
+      // whether he has left (the start box is as wide as the drift), so it is never called sure
+      cond = !!(hard && P && P.n >= c.sureSegN && me && P.top === me && me.p >= c.sureP && !(s.name === 'BASE' && cluster()) && !P.away && !(P.sw > c.sureNoiseMax));
+      if (!hard || !P || P.away || P.sw > c.sureNoiseMax) { st.on = false; st.condSince = 0; }
+      else if (cond) { st.offSince = 0; if (!st.condSince) st.condSince = t; if (!st.on && t - st.condSince >= c.sureOnMs) { st.on = true; st.onSince = t; } }
+      else {
+        st.condSince = 0;
+        if (st.on && t - st.onSince >= c.sureOffMs) {                 // (once on, it stays 2 s, short of a hard reason)
+          if (!me || me.p < c.sureOffP || P.top !== me) st.on = false;
+          else { if (!st.offSince) st.offSince = t; if (t - st.offSince >= c.sureOffMs) st.on = false; }
+        }
+      }
+      g.sure = !!(hard && st.on);
       return g.sure;
     }
     // The re-zero: while he stands calmly at the base at the start of a point, what GPS says about where he stands tells
@@ -471,7 +658,16 @@
       n = cm.n; mx = cm.mx; my = cm.my; dev = cm.dev;
       g.seenBase = true;
       gx = mx - b.us.x; gy = my - b.us.y;
-      if (Math.hypot(gx, gy) > c.zeroMax) return;                                   // that far: he is not on the base, or the calibration is off
+      if (Math.hypot(gx, gy) > c.zeroMax) {                                         // that far: he is not on the base, or the calibration is off...
+        // v0.7.5: ...or GPS is that far off: not taken off the fixes, but a drift that big is no longer ruled out
+        if (!z.far && c.zeroFarW > 0) {
+          z.far = true;
+          var mf = mixAt(t), Wf = 0; mf.forEach(function (k) { Wf += k.w; });
+          mf.push({ w: Wf * c.zeroFarW, x: gx, y: gy, Px: c.zeroBoxX * c.zeroBoxX / 3 + dev * dev / n, Py: dev * dev / n + c.zeroDeadY * c.zeroDeadY });
+          g.mix = pruneMix(mf); g.mixT = t;
+        }
+        return;
+      }
       // What can be drift: first his own place in the start box is left alone (the part of the gap within zeroDeadX ft
       // across the field and zeroDeadY ft along it), then each axis is shrunk by how much of what is left can be drift:
       // across the field his place in the box (±zeroBoxX ft) hides most of it, along the field (he stands at the back
@@ -483,11 +679,20 @@
       D = (hs + z.dnow + c.zeroDriftN * c.zeroDrift * c.zeroDrift) / (g.dhist.length + 1 + c.zeroDriftN);
       var dX = c.zeroDeadX * (c.zeroDeadAdapt ? sx2 / (sx2 + Math.max(0, D - c.zeroDrift * c.zeroDrift)) : 1);   // drift seen bigger than expected: less is left to the box
       gx = Math.sign(gx) * Math.max(0, Math.abs(gx) - dX); gy = Math.sign(gy) * Math.max(0, Math.abs(gy) - c.zeroDeadY);
-      gx *= D / (D + sx2 + nv); gy *= D / (D + nv);
-      var mag = Math.hypot(gx, gy);
-      if (mag > c.zeroCap) { gx *= c.zeroCap / mag; gy *= c.zeroCap / mag; }
-      if (!z.prev) z.prev = { bias: g.bias, zeroed: g.zeroed };          // what to go back to if the stand turns out to be a jump
-      g.bias = { x: gx, y: gy, at: t }; g.zeroed = true;
+      // v0.7.5: the stand is a measurement of the drift (gx, gy) with noise (across: his place in the box; along: the
+      // fixes' own), taken into every drift hypothesis (Kalman) and weighing them. With nothing learnt before (one
+      // hypothesis, no drift, spread D) it is exactly the v0.7.4 shrink: gx * D / (D + sx2 + nv), gy * D / (D + nv).
+      if (!z.prev) z.prev = { mix: g.mix, mixT: g.mixT, zeroed: g.zeroed, carried: mixAt(t) };   // what to go back to if the stand turns out to be a jump
+      // (how well it is known after: as if the start box's dead band dX had not been taken out, it may hide drift too)
+      var Rx = sx2 + nv, Ry = nv, out = [], W = 0;
+      z.prev.carried.forEach(function (k) {
+        var Px = z.prev.mix ? k.Px : D, Py = z.prev.mix ? k.Py : D, vx = Px + Rx, vy = Py + Ry,
+          ex = gx - k.x, ey = gy - k.y, l = k.w / Math.sqrt(vx * vy) * Math.exp(-0.5 * (ex * ex / vx + ey * ey / vy)),
+          q = { w: l, x: k.x + Px / vx * ex, y: k.y + Py / vy * ey, Px: Px * (Rx + dX * dX) / (Px + Rx + dX * dX), Py: Py * Ry / vy + c.zeroDeadY * c.zeroDeadY / 3 }, mag = Math.hypot(q.x, q.y);
+        if (mag > c.zeroCap) { q.x *= c.zeroCap / mag; q.y *= c.zeroCap / mag; }
+        out.push(q); W += l;
+      });
+      if (W > 0) { g.mix = pruneMix(out); g.mixT = t; g.zeroed = true; }
     }
     function calmOf(pts, accFt) {
       var n = pts.length, mx = 0, my = 0, tm = 0, vx = 0, vy = 0, sxx = 0, dev = 0, i, st, sAx;
@@ -502,23 +707,26 @@
     // the stand was a jump: what it taught is taken back
     function restart() {
       var z = g.zero;
-      if (z.prev) { g.bias = z.prev.bias; g.zeroed = z.prev.zeroed; }
+      if (z.prev) { g.mix = z.prev.mix; g.mixT = z.prev.mixT; g.zeroed = z.prev.zeroed; }
       g.zero = newZero();
     }
 
     // What the lens shows. gps: none (no fix lately, or none yet) | poor (worse than ±15 m: not used) | weak (±8-15 m) | good
     g.status = function (now) {
-      var acc = g.last ? g.last.acc : NaN, gps, bi;
+      var acc = g.last ? g.last.acc : NaN, gps, bi, dr;
       now = ms(now);
       if (!g.last || now - g.lastAt > c.lostMs) gps = 'none';
       else if (num(acc) && acc > c.maxAcc) gps = 'poor';
       else if (num(acc) && acc > c.warnAcc) gps = 'weak';
       else gps = 'good';
-      bi = g.bias ? (g.zeroed ? g.bias : biasAt(num(now) ? now : g.bias.at)) : null;
+      bi = g.mix ? driftAt(num(now) && now > 0 ? now : g.mixT) : null;
       return { gps: gps, acc: num(acc) ? Math.round(acc) : null, ft: num(acc) ? Math.round(acc / FT) : null, calibrated: !!g.cal,
         step: g.step, swapped: g.swapped, mirror: !!(g.cal && g.cal.mirror), spot: curSpot().name, pos: g.pos,
         sure: gps === 'good' && !!g.sure && g.useAt !== null && now - g.useAt <= c.sureAgeMs,
-        zeroed: g.zeroed, gapFt: bi ? Math.round(Math.hypot(bi.x, bi.y)) : null, claim: g.claim ? g.claim.name : null, phase: g.phase };
+        zeroed: g.zeroed, gapFt: bi ? Math.round(Math.hypot(bi.x, bi.y)) : null, claim: g.claim ? g.claim.name : null, phase: g.phase,
+        // v0.7.5: his callout holds, but GPS has clearly put him at another bunker for 2 s (the lens may show a "?")
+        claimDoubt: !!(g.claim && g.claim.doubt && gps === 'good' && g.useAt !== null && now - g.useAt <= c.sureAgeMs),
+        driftFt: bi ? Math.round(Math.sqrt(bi.Px + bi.Py)) : null, post: g.post };
     };
     g.takeEvents = function () { var e = g.events; g.events = []; return e; };
     if (opt.cal) g.load(opt.cal);

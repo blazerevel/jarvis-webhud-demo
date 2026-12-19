@@ -335,7 +335,10 @@ F.load(FIELDS.maui.layout);
   var mx = a.x + (bb.x - a.x) * 0.62, my = a.y + (bb.y - a.y) * 0.62;
   for (i = 0; i < 10; i++) { t3 += 1000; g3.fix(n3(w, mx, my, t3), t3); }
   check('"I\'m in S1", then GPS a little nearer S2: he stays on S1 while the claim holds', g3.status(t3).spot === 'S1', g3.status(t3).spot);
+  // (v0.7.5: a +-0.3 m phone does not drift 19 ft, so GPS clearly disagrees here; with a weaker phone it would not)
   check('... and the lens is told it is not sure (between two bunkers)', g3.status(t3).sure === false);
+  for (i = 0; i < 8; i++) { t3 += 1000; g3.fix(n3(w, bb.x, bb.y, t3), t3); }
+  check('... GPS clearly ON S2 for 8 s: he stays on S1 (his word), but the lens is told it is not sure (claimDoubt)', g3.status(t3).spot === 'S1' && g3.status(t3).sure === false && g3.status(t3).claimDoubt === true, g3.status(t3));
   for (i = 0; i < 8; i++) { t3 += 1000; g3.fix(n3(w, a.x, a.y, t3), t3); }
   check('standing on S1 with a sharp fix: sure', g3.status(t3).sure === true, g3.status(t3));
 })();

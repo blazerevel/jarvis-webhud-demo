@@ -1,3 +1,34 @@
+# Speedball HUD v0.7.6 (UNREVIEWED test build)
+
+A separate copy of v0.7.5 (19 Dec 2026), published as its own test app on Blaze's yes, BEFORE the Grok review. **Do not
+merge.** v0.7.4 (branch and app) is untouched and stays the fallback. Nothing has run on the glasses. Brief:
+`docs/REVIEW-BRIEF-v0.7.6.md`; game day: `docs/GAMEDAY-v0.7.6.md`.
+
+- A callout retried on a weak link is counted once (callout ids, server dedupe).
+- Check page line 6 FIELD SIGNAL: 20 timed requests + wakes the voice server.
+- HEARD label 13 -> 16 px.
+- Walk-off count by side: "dorito out" takes the guess off that side.
+- Line of sight: "shot from snake side" lands on a bunker of that lane that can see him; "they see me" moves a guess.
+- Labels: the start screen and check page 2 say V0.7.6 UNREVIEWED.
+
+---
+
+# Speedball HUD v0.7.5 (candidate, unreviewed)
+
+A separate copy of v0.7.4 (19 Dec 2026). **Do not merge** before Blaze's Grok reviewer has read it; v0.7 and v0.7.4
+are untouched. Not pushed or published. Nothing has run on the glasses. Brief: `docs/REVIEW-BRIEF-v0.7.5.md`.
+
+- **New point without remembering:** more "Jarvis ..." phrases (point, next, we're up, go again ...); his own end-of-point
+  words show POINT OVER? and the board clears at the next point's first callout or after 100 s; a callout after 150 s of
+  quiet starts a clean board; with GPS, back at base then breaking out. Never wipes mid-point in tests; "Jarvis undo"
+  restores. Clean-board points in a simulated session: 36 % -> 91-95 %.
+- **Fewer missed callouts:** filler and gunfire words mid-phrase, more misheard bunker names and numbers, "got him",
+  "lost", "one more down". Fresh test sets: right 86-90 % -> 98-99 %, still 0 wrong.
+- **GPS "?":** sure is a probability over his bunkers with learned drift; "?" now drops in 9-49 % of held seconds with
+  good GPS at about 7 % wrong (11 % on Maui with drift); with 3.5 m error it stays on, as before.
+
+---
+
 # Speedball HUD v0.7.4 (candidate, unreviewed)
 
 A separate copy of v0.7 (0.7.3) with the fixes from an independent stress test (19 Dec 2026). **Do not merge** before

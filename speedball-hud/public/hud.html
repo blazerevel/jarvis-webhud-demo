@@ -6,7 +6,7 @@
 <meta name="mrbd-web-app-capable" content="yes">
 <meta name="description" content="Hands-free speedball minimap and voice coach for Meta Ray-Ban Display glasses.">
 <link rel="icon" href="data:,">
-<title>Speedball HUD</title>
+<title>Speedball HUD v0.7.6 (unreviewed)</title>
 <style>
 html,body{margin:0;width:100%;height:100%;background:#000;color:#E8F7FA;font-family:Roboto,"Noto Sans",system-ui,sans-serif;overflow:hidden}
 body{display:grid;place-items:center}
@@ -76,6 +76,7 @@ body{display:grid;place-items:center}
 <div id="root">
   <section id="start" class="screen">
     <h1 class="brand">JARVIS</h1>
+    <p id="ver" style="margin:4px 0 0;font-size:16px;line-height:20px;font-weight:700;letter-spacing:1.5px;color:#FFC400">V0.7.6 · UNREVIEWED</p>
     <div id="fields"></div>
     <button class="btn" id="goDemo" type="button">DEMO</button>
     <p class="note" id="note"></p>
@@ -540,10 +541,14 @@ body{display:grid;place-items:center}
   // is kept 10 min. A callout that failed is laid over every state the server sends until it gets there.
   var net = { posts: 0, refused: 0, retried: 0, dropped: 0, acked: 0 };
   var outbox = [], obTimer = 0, obN = 0, OB_MAX = 24, OB_CALL_MS = 45000, OB_NP_MS = 600000;
+  // v0.7.6: every callout carries its own id (cid). A retry sends the same id, so a post that got there but whose answer
+  // was lost on a weak link is not counted twice: the server takes each id once.
+  var CID_SID = (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)).slice(-12), cidN = 0;
   function post(body, id) {
     var it, i;
     if (mode !== 'live') return;
     body.sentAt = Date.now(); net.posts++;
+    if (body.call && typeof body.call === 'object' && !body.call.cid) body.call.cid = CID_SID + '.' + (++cidN);
     it = { id: id || (body.me && !body.call ? 'me' : 'p' + (++obN)), body: body, room: ROOM, at: Date.now(), tries: 0, failed: false, busy: false, next: 0, np: !!(body.call && body.call.newPoint) };
     for (i = outbox.length - 1; i >= 0; i--) if (outbox[i].id === it.id && !outbox[i].busy) outbox.splice(i, 1);   // the newer one goes, at the end (order kept)
     outbox.push(it);
@@ -961,6 +966,11 @@ body{display:grid;place-items:center}
     }
     rec = undoStack.pop();
     if (!rec) return false;
+    if (rec.reset) {                                            // v0.7.5: the last thing done was a new point (his, or an automatic one)
+      if (!(t - rec.at <= RESET_UNDO_MS)) { undoStack.push(rec); return false; }
+      undoReset(rec, t);
+      return 'reset';
+    }
     fixes.push(rec); if (fixes.length > 16) fixes.shift();
     fixVer++; track = rec.track;
     try {
@@ -984,12 +994,15 @@ body{display:grid;place-items:center}
     return true;
   }
   // "Jarvis, new point": what was called is cleared, and you are back on your base.
-  function newPoint(t) {
+  // v0.7.5: brk = an automatic clear between points (see pointTick): the board is clean but the point is not on yet;
+  // his first callout (or GPS seeing him break out from the base) starts it.
+  function newPoint(t, brk) {
     var ev = [{ t: 'me', spot: 'BASE', x: BASE.x, y: BASE.y }];
     track = null; undoStack = []; countKeptAt = 0; mem.leftUntil = 0;
     lastCall.text = ''; lastCall.at = 0; lastCall.show = '';    // v0.7.4: last point's HEARD goes with it
     FSO.length = 0;
-    pointCmdAt = t; pointLatched = false;                       // v0.7.4: the point is on 8 s from now, or at his first callout (see pointOn)
+    pointCmdAt = brk ? 0 : t; pointLatched = false;             // v0.7.4: the point is on 8 s from now, or at his first callout (see pointOn)
+    PT.endAt = 0; PT.endWhy = ''; PT.wipeAt = t; PT.armed = !!brk; PT.far = false; PT.nearAt = 0;   // v0.7.5
     camClear();                                                 // camera pings (v0.6): a new point clears them
     flowReset();                                                // flow (v0.7-flow): guesses start again from the break
     if (mode === 'demo') { demo.ov = newOverlay(); demo.ov.me = { x: BASE.x, y: BASE.y, spot: 'BASE' }; demo.undo = []; demo.ovVer++; }
@@ -1011,7 +1024,7 @@ body{display:grid;place-items:center}
   // The one path every heard sentence takes (the microphone, the phone bar and the test hook all end up here).
   // Returns what was understood, what Jarvis says about it and what the lens shows. Junk gives nothing at all.
   function hear(text, typed, via, alt, saidAt) {   // saidAt (v0.7.4, the server path): when he said it (Date.now() clock); the callout is dated by it
-    var out = { parse: null, said: '', shown: '' }, wall = Date.now(), t = nowMs() - (num(saidAt) && saidAt <= wall ? Math.min(6000, wall - saidAt) : 0), st, res, kind, said = '', shown = '', color = C.text, a, cmd, ok = false, woke, altOnly = false, r2;
+    var out = { parse: null, said: '', shown: '' }, wall = Date.now(), t = nowMs() - (num(saidAt) && saidAt <= wall ? Math.min(6000, wall - saidAt) : 0), st, res, kind, said = '', shown = '', color = C.text, a, cmd, ok = false, woke, altOnly = false, r2, np = null;
     text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 200);
     // v0.7.1: the server's second reading (a smaller model). Used only when the first is not a callout, and then with the
     // word fix-ups alone (no sound-alike match), so it adds callouts heard right without adding guesses.
@@ -1052,10 +1065,16 @@ body{display:grid;place-items:center}
     FLW.said = text;
     if (kind === 'event' && Array.isArray(res.events) && res.events.length) {
       if (cur.offline) { said = 'No signal. Not marked.'; ok = true; }
-      else if (applyCall(res.events, t)) {
-        said = res.say; shown = res.show; color = eventColor(res.events[0]); ok = true;
-        lastCall.text = callText(text, res.events); lastCall.at = Date.now(); lastCall.team = color === C.teamText; lastCall.show = lensText(shown, 40);
-        flowSpotless(res.events, t);                              // v0.7.4: "one out" with no spot lowers the guesses for this point
+      else {
+        np = pointBefore(t);                                      // v0.7.5: a callout after a long quiet: a new point first
+        res.events = flowNarrow(res.events, st);                  // v0.7.6: a side shot goes on a bunker that can see him
+        if (applyCall(res.events, t)) {
+          said = res.say; shown = res.show; color = eventColor(res.events[0]); ok = true;
+          lastCall.text = callText(text, res.events); lastCall.at = Date.now(); lastCall.team = color === C.teamText; lastCall.show = lensText(shown, 40);
+          flowSpotless(res.events, t);                            // v0.7.4: "one out" with no spot lowers the guesses for this point
+          pointAfter(res.events, t, np);
+          if (np) { said = 'New point. ' + said; shown = 'NEW POINT'; color = C.text; out.newPoint = np.why; }
+        } else if (np) pointAfter(null, t, np);
       }
     } else if (kind === 'question') {
       if (res.question === 'repeat') {
@@ -1076,9 +1095,11 @@ body{display:grid;place-items:center}
       if (cmd === 'quiet') setVoiceMode('silent');
       else if (cmd === 'tactical') setVoiceMode('tactical');
       else if (cmd === 'full') setVoiceMode('full');
-      else if (cmd === 'newpoint') { newPoint(t); said = said || 'New point.'; shown = shown || 'NEW POINT'; }
+      else if (cmd === 'newpoint') { resetPoint(t, 'voice', false); said = said || 'New point.'; shown = shown || 'NEW POINT'; }
       else if (cmd === 'undo') {
-        if (undoLast(t)) { said = said || 'Undone.'; shown = shown || 'UNDONE'; }
+        a = undoLast(t);
+        if (a === 'reset') { said = 'Back to the last board.'; shown = 'UNDONE \u00b7 BOARD BACK'; }   // v0.7.5: a new point taken back
+        else if (a) { said = said || 'Undone.'; shown = shown || 'UNDONE'; }
         else { said = 'Nothing to undo.'; shown = 'NOTHING TO UNDO'; }
       } else if (cmd === 'flip' && (woke || !pointOn(st, t))) {         // "Jarvis, switch sides": mid-point only by the wake word
         setFlip(!flip, true);
@@ -1088,6 +1109,10 @@ body{display:grid;place-items:center}
       else if (cmd === 'organized' || cmd === 'rec') { flowProfile(cmd === 'organized' ? 'team' : 'rec'); touched(); }
       else if (cmd === 'hearmates' || cmd === 'hearmatesoff') { FLW.mates = cmd === 'hearmates'; touched();
       } else { ok = false; said = ''; shown = ''; out.ignored = true; }   // "ring" and "field": the ring view is parked, no voice command opens it
+    } else if (kind === 'none' && !cur.offline && typeof CALL.seenCue === 'function' && CALL.seenCue(text) && flowCue(st, t)) {
+      said = 'Copy. They can see you.'; shown = 'THEY CAN SEE YOU'; color = C.text; ok = true;   // v0.7.6: Jarvis' own words hold "you": never heard back as this
+    } else if (kind === 'none' && !cur.offline && endPhrase(text)) {   // v0.7.5: "we got it", "good game" ...: the point may be over (never a wipe by itself)
+      pointEnd(t, 'said'); lastHeardOk = true; out.pointEnd = true; return out;
     }
     if (!ok) return out;
     lastHeardOk = true;
@@ -2074,6 +2099,170 @@ body{display:grid;place-items:center}
   // What the lens shows right now is a game between points (never while it says NO SIGNAL: then nobody knows).
   function betweenPoints() { return screen === 'hud' && !cur.offline && !!cur.st && !pointOn(cur.st, cur.t); }
 
+  // ---------- v0.7.5: the next point starts on a clean board even when nobody says "new point" ----------
+  // He plays with randoms, only his own voice reaches the microphone, GPS is optional and 3-5 m off, and there is no horn.
+  // Forgetting "Jarvis, new point" used to carry the last point's outs, head count, flow clock and HEARD into the next.
+  // A false clear in the middle of a point is far worse than a late one, so nothing here ever clears the board while he
+  // keeps calling: every automatic clear needs his voice to have been quiet longer than he is ever quiet inside a point
+  // (points run 1-4 min with a callout every 5-40 s, at worst 60-90 s while he sits pinned).
+  //  - END: his own words say the point may be over: "I'm out", a head count of 0 he says ("zero left", "none left"), or
+  //    said on its own "they're all out", "last guy out", "we got it", "they got it", "good game", "point". (A count that
+  //    reaches 0 by adding up "one out"s is not one: he often calls the same out twice.) The strip then shows POINT OVER?.
+  //    Any other callout before END_Q_MS cancels it (the point goes on).
+  //  - after END, the first callout once END_Q_MS (60 s) has passed with nothing called starts a new point: the walk back
+  //    plus the wait at the base is never shorter than that. With no callout at all, END_WIPE_MS (100 s) after the end the
+  //    board is cleared between points (longer than any pinned silence, 90 s), and his next callout starts the point.
+  //  - no END at all: a callout after STALE_Q_MS (150 s) of quiet is taken as the first callout of a new point. Inside a
+  //    point he is never quiet that long; between points the gap is the end of the point + 60-180 s + the first call.
+  //  - GPS (?gps=1, calibrated, fix good or weak): after being 50 ft or more up the field this point, back within 25 ft of
+  //    his base for 15 s, with END and 45 s quiet (or no END and 100 s quiet): cleared at the base, so the magnet's re-zero
+  //    gets its calm stand; leaving the base fast after that starts the point (and its flow clock) there.
+  // Every automatic clear shows NEW POINT and Jarvis says "New point." "Jarvis, undo" right after puts the last board back.
+  var END_Q_MS = 60000, END_WIPE_MS = 100000, STALE_Q_MS = 150000, RESET_UNDO_MS = 120000;
+  var GPS_FAR_FT = 50, GPS_NEAR_FT = 25, GPS_OUT_FT = 35, GPS_HOME_MS = 15000, GPS_HOME_END_Q_MS = 45000, GPS_HOME_Q_MS = 100000, GPS_STAND_MS = 8000, GPS_BREAK_MS = 6000;
+  function newPT() { return { talkAt: 0, wipeAt: 0, endAt: 0, endWhy: '', armed: false, far: false, nearAt: 0, nearLast: 0, standEnd: 0, standLen: 0, fixT: 0, log: [] }; }
+  var PT = newPT();
+  function pointRef() { return Math.max(PT.talkAt, PT.wipeAt); }
+  // nothing called for 2.5 min (and he has called this session): what is on the board is not live any more
+  function pointStale(t) { return mode === 'live' && PT.talkAt > 0 && t - pointRef() >= STALE_Q_MS; }
+  function pointNote(t, why) { PT.log.push({ at: t, why: why }); if (PT.log.length > 40) PT.log.shift(); }
+  // What a new point clears, kept so that "Jarvis, undo" can put it back.
+  function pointSnap() {
+    var s = effLive();
+    return { state: s && typeof s === 'object' ? s : null, lastCall: { text: lastCall.text, at: lastCall.at, team: lastCall.team, show: lastCall.show },
+      fso: FSO.slice(), flowT0: FLW.t0, pointCmdAt: pointCmdAt, pointLatched: pointLatched, countKeptAt: countKeptAt, track: track,
+      undo: undoStack.slice(), hide: hideCallsBefore, endAt: PT.endAt, endWhy: PT.endWhy, armed: PT.armed, wipeAt: PT.wipeAt, far: PT.far, leftUntil: mem.leftUntil };
+  }
+  // Every new point goes through here (his voice, the phone's button, the automatic ones): it can be taken back.
+  function resetPoint(t, why, brk) {
+    var snap = mode === 'live' ? pointSnap() : null, rec;
+    newPoint(t, brk);
+    pointNote(t, why);
+    if (!snap) return null;
+    rec = { reset: true, at: t, why: why, snap: snap, ev: null };
+    undoStack.push(rec);
+    return rec;
+  }
+  // A callout is about to be applied: does it start a new point?  (Never in the demo, never with no signal.)
+  function pointBefore(t) {
+    var q;
+    if (mode !== 'live' || cur.offline || !PT.talkAt) return null;    // his first callout of the session never clears anything
+    q = t - pointRef();
+    if (PT.armed) return null;                                  // already cleared between points
+    if (PT.endAt && q >= END_Q_MS) return resetPoint(t, 'end+' + PT.endWhy, false);
+    if (!PT.endAt && q >= STALE_Q_MS) return resetPoint(t, 'quiet', false);
+    return null;
+  }
+  // A callout was applied (np: the new point it started, if any).
+  function pointAfter(events, t, np) {
+    var why;
+    if (np && events) { np.ev = events; if (undoStack.length && !undoStack[undoStack.length - 1].reset) undoStack.pop(); }   // one undo takes back the new point (the callout is put back on the old board)
+    if (!events) return;
+    PT.talkAt = t;
+    if (PT.armed) { PT.armed = false; pointCmdAt = t; pointLatched = true; }   // the first callout after a clear between points starts the point
+    why = endOf(events);
+    if (why) pointEnd(t, why);
+    else if (PT.endAt) { PT.endAt = 0; PT.endWhy = ''; dirty = true; }   // he is still calling: the point goes on
+  }
+  function endOf(events) {
+    var i, e;
+    for (i = 0; i < events.length; i++) {
+      e = events[i]; if (!e) continue;
+      if (e.t === 'out' && e.me === true) return 'me out';
+      if (e.t === 'count' && (e.them === 0 || e.us === 0)) return e.them === 0 ? 'them 0' : 'us 0';
+    }
+    return '';                                                  // (a count that reaches 0 by adding up outs is not one: the same out is often called twice)
+  }
+  function pointEnd(t, why) {
+    if (mode !== 'live') return;
+    PT.endAt = t; PT.endWhy = why; dirty = true;
+    if (why === 'said') PT.talkAt = Math.max(PT.talkAt, t);     // his voice: the quiet starts again from here
+  }
+  // Said on its own (not a callout): the point is over. A short whole sentence only, never a word inside a callout.
+  var END_RE = /^(?:(?:that'?s |that is )?(?:the )?point|point over|game over|good game|gg|good point|nice point|hang (?:it|the flag)|flag(?:'s| is)? hung|(?:we|they) (?:got|get|won|win|take|took) (?:it|that|the point|this one)|(?:we|they) won|we lost|good games|that'?s game|(?:(?:they|we|everyone|everybody)(?:'?re|'?s| are| is)? )?all (?:out|dead|gone)|last (?:guy|one|man|player)(?:'?s| is)? (?:out|down|gone)|that'?s all of them|(?:nobody|no one|none) left)(?: (?:guys|boys|y'?all|everyone))?$/;
+  function endPhrase(text) {
+    var w = String(text || '').toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return !!w && w.split(' ').length <= 6 && END_RE.test(w);
+  }
+  // Every frame on the talker: the clear between points, and GPS.
+  function pointTick(t, wall) {
+    var q, g, s, d, brk = 0;
+    if (mode !== 'live' || cur.offline || !PT.talkAt) return;
+    q = t - pointRef();
+    g = gps.on && gps.g && !gps.g.step ? gps.g : null;
+    if (g) {
+      try { s = g.status(wall); } catch (_) { s = null; }
+      if (!s || !s.calibrated || !s.pos || (s.gps !== 'good' && s.gps !== 'weak')) PT.nearAt = 0;
+      else if (s.pos.t !== PT.fixT) {
+        PT.fixT = s.pos.t;
+        d = Math.hypot(s.pos.x - BASE.x, s.pos.y - BASE.y);
+        if (d >= GPS_FAR_FT) PT.far = true;
+        if (d <= GPS_NEAR_FT) { if (!PT.nearAt) PT.nearAt = s.pos.t; PT.nearLast = s.pos.t; }
+        else {
+          if (PT.nearAt) { PT.standEnd = PT.nearLast; PT.standLen = PT.nearLast - PT.nearAt; PT.nearAt = 0; }   // he left the base
+          if (d >= GPS_OUT_FT && PT.standEnd && PT.standLen >= GPS_STAND_MS && s.pos.t - PT.standEnd <= GPS_BREAK_MS) { brk = PT.standEnd; PT.standEnd = 0; }
+        }
+      }
+      if (brk && PT.armed) {                                    // he broke out from his base: the point (and its flow clock) starts
+        PT.armed = false; pointCmdAt = brk - wall + t; pointLatched = true; pointNote(t, 'gps breakout'); dirty = true; return;
+      }
+      if (!PT.armed && PT.far && PT.nearAt && wall - PT.nearAt >= GPS_HOME_MS && (PT.endAt ? q >= GPS_HOME_END_Q_MS : q >= GPS_HOME_Q_MS)) {
+        autoClear(t, 'gps home'); return;
+      }
+    }
+    if (PT.endAt && !PT.armed && q >= END_WIPE_MS) autoClear(t, 'end+' + PT.endWhy + ' quiet');
+  }
+  function autoClear(t, why) {
+    resetPoint(t, why, true);
+    jarvisSay('New point.', 'NEW POINT', 1, 'np' + t, C.text);
+  }
+  // "Jarvis, undo" right after a new point: the board as it was, here and on the server (which cannot take a new point
+  // back: it is cleared again and told what was there). Marks seen in the last 10 s, X's of the last 10 s, his bunker
+  // and the head count go back as callouts; older marks are not drawn any more anyway, and are not made live again
+  // (an older out still counts for the flow guesses). The callout that started the new point is then put on top.
+  function undoReset(rec, t) {
+    var s = rec.snap, st = s.state, ev = [], ps, i, p, sp, a, keep = rec.ev ? { text: lastCall.text, at: lastCall.at, team: lastCall.team, show: lastCall.show } : null;
+    ps = st && Array.isArray(st.players) ? st.players : NONE;
+    sp = st && st.me && typeof st.me === 'object' ? spotNamed(st.me.spot) : null;
+    if (sp && sp.name !== 'BASE') ev.push({ t: 'me', spot: sp.name, x: sp.x, y: sp.y });
+    FSO.length = 0; for (i = 0; i < s.fso.length; i++) FSO.push(s.fso[i]);
+    for (i = 0; i < ps.length; i++) {
+      p = ps[i]; if (!p || typeof p !== 'object' || (p.team !== 'us' && p.team !== 'them')) continue;
+      sp = spotNamed(p.spot);
+      if (p.out) {
+        if (sp && num(p.outAt) && t - p.outAt < STALE_MS) ev.push({ t: 'out', team: p.team, spot: sp.name, x: sp.x, y: sp.y });
+        else if (num(p.outAt) && p.outAt >= (s.flowT0 || 0) - 5000) FSO.push({ team: p.team, at: p.outAt });
+      } else if (sp && t - (p.seenAt || 0) < STALE_MS) ev.push({ t: p.team === 'them' ? 'enemy' : 'mate', spot: sp.name, x: sp.x, y: sp.y });
+    }
+    a = st && st.alive;
+    if (a && typeof a === 'object' && (num(a.us) || num(a.them))) { p = { t: 'count' }; if (num(a.us)) p.us = a.us; if (num(a.them)) p.them = a.them; ev.push(p); }
+    // the server: a new point again (it drops what came after), then the old board in callouts of 8 at most
+    hideCallsBefore = t - 1; fixVer++;
+    try {
+      state = { players: [], me: { x: BASE.x, y: BASE.y, spot: 'BASE' }, shot: null, uavUntil: 0, point: null, updatedAt: state && state.updatedAt };
+      if (ev.length) state = CALL.apply(state, ev, t) || state;
+    } catch (e) { modFail('callouts', e); }
+    post({ call: { at: t, newPoint: true, events: ev.slice(0, 8), field: field ? field.id : '' } }, 'np');
+    for (i = 8; i < ev.length; i += 8) post({ call: { at: t, events: ev.slice(i, i + 8), field: field ? field.id : '' } });
+    if (state && state.me) holdMe(state.me, true);
+    // this lens
+    track = s.track; undoStack = s.undo.slice(); countKeptAt = s.countKeptAt; mem.leftUntil = 0;
+    lastCall.text = s.lastCall.text; lastCall.at = s.lastCall.at; lastCall.team = s.lastCall.team; lastCall.show = s.lastCall.show;
+    pointCmdAt = s.pointCmdAt; pointLatched = s.pointLatched; FLW.t0 = s.flowT0; FLW.res = null; FLW.key = '';
+    PT.endAt = s.endAt; PT.endWhy = s.endWhy; PT.armed = s.armed; PT.wipeAt = s.wipeAt; PT.far = s.far;
+    pointNote(t, 'undo ' + rec.why);
+    if (rec.ev) {                                               // the callout that came with it, on the old board this time
+      if (applyCall(rec.ev, t)) { flowSpotless(rec.ev, t); PT.talkAt = t; }
+      if (keep) { lastCall.text = keep.text; lastCall.at = keep.at; lastCall.team = keep.team; lastCall.show = keep.show; }
+    }
+    touched();
+  }
+  function spotNamed(n) {
+    if (typeof n !== 'string' || !n) return null;
+    for (var i = 0; i < F.SPOTS.length; i++) if (F.SPOTS[i].name === n) return F.SPOTS[i];
+    return null;
+  }
+
   // ---------- one step of the game: what is true right now (no drawing) ----------
   var cur = { t: 0, wall: 0, offline: false, slow: false, st: EMPTY, me: BASE, spotterOn: false, uav: false, shot: null, th: NOTHREAT, us: -1, them: -1 };
   var blink = { id: null, at: 0, at0: 0 };                      // the shot on the lens: its shooter, its time, when it was first seen (server clock)
@@ -2108,12 +2297,14 @@ body{display:grid;place-items:center}
     // The head count is shown only while somebody keeps it up to date: a spotter, or his own voice during this point.
     a = st.alive; u = a && typeof a === 'object' ? headCount(a.us) : -1; v = u >= 0 ? headCount(a.them) : -1;
     if (!(cur.spotterOn || (countKeptAt > 0 && Math.abs(t - countKeptAt) < COUNT_KEEP_MS)) || v < 0) { u = -1; v = -1; }
+    if (!cur.spotterOn && pointStale(t)) { u = -1; v = -1; }   // v0.7.5: nothing called for 2.5 min: the count is not live any more
     cur.us = u; cur.them = v;
     if (mem.them >= 0 && v >= 0 && v < mem.them) {
       mem.leftUntil = wall + 3000; mem.leftN = v; dirty = true;
       if (!V && talk) say(v === 0 ? 'Point over' : v === 1 ? 'Last one' : v + ' left');
     }
     mem.them = v;
+    if (talk) pointTick(t, wall);                               // v0.7.5: the automatic new point
     if (noteArmed && layoutFrom && field) { noteArmed = false; if (layoutFrom !== 'room' && !field.mapped && !(field.layout && field.layout.format === 'truesize')) { noteUntil = wall + NOTE_MS; dirty = true; } }
     if (!talk) return;
     if (cur.th.alarm && !mem.tone && !cur.shot && voiceMode !== 'silent') tone();   // a rising beep before the words
@@ -2711,7 +2902,7 @@ body{display:grid;place-items:center}
   try { if (localStorage.getItem('shud.flow.profile') === 'team') FLW.profile = 'team'; } catch (_) {}
   if (qs.get('flow') === 'team' || qs.get('flow') === 'organized') FLW.profile = 'team'; else if (qs.get('flow') === 'rec') FLW.profile = 'rec';
   var GR = 6, GA = 0.55, LANE_A = 0.4, U_MS = 20000, GUESS_DOTS = [0.1, 3.6];   // (v0.7.4) round-capped: beads, not a line
-  function flowReset() { FLW.t0 = 0; FLW.res = null; FLW.key = ''; FLW.U.length = 0; }
+  function flowReset() { FLW.t0 = 0; FLW.res = null; FLW.key = ''; FLW.U.length = 0; if (CUES) CUES.length = 0; }
   function flowProfile(p) { FLW.profile = p; FLW.res = null; FLW.key = ''; try { localStorage.setItem('shud.flow.profile', p); } catch (_) {} }
   // When this point started: the point clock if there is one, else the first frame of the point (as pointOn sees it).
   function flowStart(st, t, between) {
@@ -2753,26 +2944,60 @@ body{display:grid;place-items:center}
   // v0.7.4: spotless outs ("one out", "he's out") of this point. No mark records them, so the guesses are told here.
   var FSO = [];
   function flowSpotless(evs, t) {
-    for (var i = 0; i < evs.length; i++) if (evs[i] && evs[i].t === 'out' && !evs[i].spot && (evs[i].team === 'them' || evs[i].team === 'us')) FSO.push({ team: evs[i].team, at: t });
+    for (var i = 0; i < evs.length; i++) if (evs[i] && evs[i].t === 'out' && !evs[i].spot && (evs[i].team === 'them' || evs[i].team === 'us')) FSO.push({ team: evs[i].team, at: t, side: evs[i].side === 'S' || evs[i].side === 'D' ? evs[i].side : '' });   // v0.7.6: + its side
     if (FSO.length > 20) FSO.splice(0, FSO.length - 20);
   }
   function flowOuts() {
-    var o = { us: 0, them: 0 }, i;
-    for (i = 0; i < FSO.length; i++) if (FSO[i].at >= FLW.t0 - 5000) o[FSO[i].team]++;
+    var o = { us: 0, them: 0, zones: { us: { S: 0, D: 0 }, them: { S: 0, D: 0 } } }, i;
+    for (i = 0; i < FSO.length; i++) if (FSO[i].at >= FLW.t0 - 5000) { o[FSO[i].team]++; if (FSO[i].side) o.zones[FSO[i].team][FSO[i].side]++; }
     return o;
   }
+  // v0.7.6 line of sight. (1) "Shot from snake side" (a side, no bunker): the side guess goes on a bunker of that lane
+  // that can see him on this map (FLOW.narrow), not just the lane's middle one. Still a side guess (approx): said and shown
+  // as the side, as before. (2) "They called my spot" / "they see me": a cue for 30 s (or to the end of the point): a flow
+  // guess moves to a bunker that can see him, if none is there already. Nothing new is drawn: the guesses and lanes do it.
+  var CUES = [], CUE_MS = 30000;
+  function flowMe(st) { var m = st && st.me; return m && typeof m === 'object' && pos(m.x) && pos(m.y) ? m : (cur.me && cur.me !== BASE ? cur.me : null); }
+  function flowNarrow(evs, st) {
+    var i, k, p, e, lane, r, s, keep, me = flowMe(st), out = evs;
+    if (!FLOWM || typeof FLOWM.narrow !== 'function' || !field || !me || !F || !F.SPOTS) return evs;
+    for (i = 0; i < evs.length; i++) {
+      e = evs[i];
+      if (!e || e.approx !== true || (e.t !== 'shot' && e.t !== 'enemy') || typeof e.spot !== 'string' || e.spot.indexOf('their ') !== 0) continue;
+      lane = (/^their ([SD])\d+$/.exec(e.spot) || [])[1]; if (!lane) continue;
+      keep = null;                                              // a side guess already standing on that bunker: it stays (no jumping)
+      for (k = 0; st && Array.isArray(st.players) && k < st.players.length; k++) { p = st.players[k]; if (p && p.team === 'them' && !p.out && p.approx === true && p.spot === e.spot && nowMs() - (p.seenAt || 0) < 30000) keep = e.spot; }
+      try { r = FLOWM.narrow(FLOWD, F, { fieldId: field.id, me: me, lane: lane, keep: keep, near: e.spot, guesses: FLW.res ? FLW.res.them : [], sec: flowSec(nowMs()) || 10, profile: FLW.profile, n: 5 }); } catch (x) { modFail('flow', x); r = null; }
+      if (!r || r.spot === e.spot) continue;
+      s = null; for (k = 0; k < F.SPOTS.length; k++) if (F.SPOTS[k].name === r.spot) { s = F.SPOTS[k]; break; }
+      if (!s) continue;
+      if (out === evs) out = evs.slice();
+      out[i] = Object.assign({}, e, { spot: s.name, x: s.x, y: s.y });
+    }
+    return out;
+  }
+  function flowCue(st, t) {
+    var me = flowMe(st), set;
+    if (!FLOWM || typeof FLOWM.sees !== 'function' || !me || !F) return false;
+    try { set = FLOWM.sees(F, me); } catch (x) { modFail('flow', x); return false; }
+    if (!set.length) return false;
+    CUES.push({ spots: set, at: t }); if (CUES.length > 3) CUES.shift();
+    FLW.key = ''; touched();
+    return true;
+  }
+  function flowCues(t) { var o = [], i; for (i = 0; i < CUES.length; i++) if (t - CUES[i].at < CUE_MS && CUES[i].at >= FLW.t0 - 5000) o.push(CUES[i]); return o; }
   function flowPrep(st, t, me, mx, my, nAll, between) {
     var i, q, a, at, from, x, y, team, sig, sec, key, zs = {}, z, cand, s, seen = [], fx, fy;
     FLW.G.length = 0; FLW.L.length = 0;
     flowStart(st, t, between);
     if (!FLOWM || !FLOWD || !field || !FLOWD[field.id] || view === 'tac' || between || (!FLW.guesses && !FLW.lanes)) { FLW.res = FLW.guesses ? FLW.res : null; return; }
     sig = flowPlayers(st); sec = flowSec(t) || 0;
-    var fo = flowOuts(); sig += '|o' + fo.us + ',' + fo.them;
+    var fo = flowOuts(), cues = flowCues(t); sig += '|o' + fo.us + ',' + fo.them + fo.zones.them.S + fo.zones.them.D + fo.zones.us.S + fo.zones.us.D + '|c' + cues.length;
     key = Math.floor(sec * 4) + '|' + sig + '|' + layoutVer + '|' + FLW.profile + '|' + (me ? me.spot + Math.round(me.x) + ',' + Math.round(me.y) : '') + '|' + (FLW.lanes ? 1 : 0);
     if (key !== FLW.key) {
       FLW.key = key;
       try {
-        FLW.res = FLOWM.guess(FLOWD, F, { fieldId: field.id, sec: sec, profile: FLW.profile, n: 5, players: FPS, me: me, alive: st.alive, prev: FLW.res, now: t, outs: fo });
+        FLW.res = FLOWM.guess(FLOWD, F, { fieldId: field.id, sec: sec, profile: FLW.profile, n: 5, players: FPS, me: me, alive: st.alive, prev: FLW.res, now: t, outs: fo, cues: cues });
         for (i = 0; i < FPS.length; i++) if (FPS[i].team === 'them' && !FPS[i].out && t - (FPS[i].seenAt || 0) < GHOST_MS) seen.push(FPS[i]);
         FLW.lanesF = FLW.lanes ? FLOWM.lanes(FLOWD, F, { fieldId: field.id, me: me, sightings: seen, guesses: FLW.res.them, max: 2 }) : [];
       } catch (e) { modFail('flow', e); FLW.res = null; FLW.lanesF = []; }
@@ -3031,6 +3256,7 @@ body{display:grid;place-items:center}
     else if (th.alarm) { mk = 'lane'; mt = laneText(th.alarm); mc = C.enemyText; msz = TYPE.danger; }
     else if (cur.uav) { uavSec = Math.max(0, Math.min(9, Math.ceil((st.uavUntil - t) / 1000))); mk = 'uav'; mt = uavText(uavSec, known); mc = C.team; }
     else if (wall < noteUntil && field) { mk = 'note'; mt = field.lensNote; mc = C.warn; }
+    else if (PT.endAt && mode === 'live' && !between) { mk = 'pover'; mt = 'POINT OVER?'; mc = C.label; }   // v0.7.5: end heard, not cleared yet
     row.raw = mt;
     if (mk && !fitted) {                                        // the letter-spacing goes first if a line would pass 512 px, then letters
       if (mt !== tm.fitRaw || msz !== tm.fitSize) { fl = fitLine(mt, EDGE_R - EDGE_L, msz, 1.5); tm.fitRaw = mt; tm.fitSize = msz; tm.fitT = fl.t; tm.fitLs = fl.ls; }
@@ -3240,10 +3466,10 @@ body{display:grid;place-items:center}
       txt('YOU', rc, 140, fsz - 2, '#FFFFFF', 'center', 'you', 0);
       stripText(stripLines(callWords(nameOf(me).lens) + (gpsUnsure() ? ' ?' : ''), fsz - 6, FLD.sw, 2), rc, 166, fsz - 6, TH.team, 20, 'you');
       if (lastCall.text && heardAge >= 0) {
-        txt('HEARD', rc, 218, 13, TH.quiet, 'center', 'heard', 0);
+        txt('HEARD', rc, 220, 16, TH.quiet, 'center', 'heard', 0);   // v0.7.6: 13 -> 16 px (13 px is about 0.4 degrees on the lens: too small for a glance)
         var hl = heardLines(lastCall.text, fsz - 6, FLD.sw);
         stripText(hl, rc, 244, fsz - 6, lastCall.team ? TH.team : TH.enemy, 22, 'heard');
-        txt(heardAge + 's ago', rc, 244 + (hl.length - 1) * 22 + 22, 13, TH.quiet, 'center', 'heard', 0);
+        txt(heardAge + 's ago', rc, 244 + (hl.length - 1) * 22 + 24, 16, TH.quiet, 'center', 'heard', 0);
       }
       // one message (danger first), or between points the side the snake is on, or a problem (NO MIC, DEMO)
       // the echo of a callout (ENEMY · THEIR S2) is not shown again: HEARD already says it
@@ -3548,7 +3774,7 @@ body{display:grid;place-items:center}
   $('sideBtn').addEventListener('click', function () { if (screen === 'hud' && betweenPoints()) sideSwipe(!flip); updateBar(); });
   $('pointBtn').addEventListener('click', function () {
     if (screen !== 'hud') return;
-    newPoint(nowMs()); jarvisSay('New point.', 'NEW POINT', 1, 'np' + (++sideN), C.text); updateBar();
+    resetPoint(nowMs(), 'button', false); jarvisSay('New point.', 'NEW POINT', 1, 'np' + (++sideN), C.text); updateBar();
   });
 
   // ---------- GPS magnet (v0.6) ----------
@@ -3610,7 +3836,10 @@ body{display:grid;place-items:center}
     o.me = me; state = o; cur.me = me; gps.src = 'gps';
     post({ me: me }); holdMe(me); touched();
   }
-  // v0.7: a "?" after his bunker on the lens when GPS alone put him there and is not sure (weak, not re-zeroed, between two)
+  // v0.7: a "?" after his bunker on the lens when GPS alone put him there and is not sure (weak, not re-zeroed, between two).
+  // v0.7.5: sure is now a posterior over the bunkers (gpsmagnet.js), so the "?" says something: GPS cannot yet tell his
+  // bunker from the next one. After his own callout ("I'm in X") there is no "?" unless GPS has clearly put him at
+  // another bunker for 2 s (status.claimDoubt). The magnet keeps the "?" from flickering (on and off after 2 s).
   function gpsUnsure() { return gps.on && gps.unsure; }
   function gpsName(m) { return m && typeof m === 'object' ? (typeof m.spot === 'string' && m.spot.trim() ? m.spot.trim() : nameOf(m).raw) : ''; }
   function gpsTick() {
@@ -3642,7 +3871,7 @@ body{display:grid;place-items:center}
     if (gps.err) word = gps.err;
     else if (st.calibrated && !g.step) word = st.gps === 'none' ? 'NO GPS' : st.gps === 'good' ? '' : 'GPS WEAK';
     if (msg !== gps.msg || word !== gps.word) { gps.msg = msg; gps.word = word; dirty = true; }
-    i = !!(st.calibrated && !g.step && gps.src === 'gps' && !st.sure);
+    i = !!(st.calibrated && !g.step && ((gps.src === 'gps' && !st.sure) || (gps.src === 'voice' && st.claimDoubt)));
     if (i !== gps.unsure) { gps.unsure = i; dirty = true; }
   }
   // A tap (the band's Enter) while a step waits starts its hold. Taps do nothing else here.
@@ -3667,6 +3896,7 @@ body{display:grid;place-items:center}
     nReply.text = nVoice.text = ''; nReply.until = nVoice.until = 0; row.key = ''; noteUntil = 0; flashMsg = null;
     lastHeard = ''; lastHeardOk = true; lastSaid = ''; echoLog = []; speakingAt = 0; lastCall.text = ''; lastCall.at = 0;
     pointCmdAt = 0; pointLatched = false; outbox.length = 0;  // v0.7.4
+    PT = newPT();                                               // v0.7.5
     demo.ov = newOverlay(); demo.undo = []; demo.ovVer++; demo.c0 = -1; demo.base = null; localIds = [];
     camClear();                                                 // camera pings (v0.6)
     probeStop();
@@ -3840,7 +4070,8 @@ body{display:grid;place-items:center}
     return n;
   };
   window.__hud.side = function (right) { setFlip(!!right, false); dirty = true; return flip; };   // which end he plays from (the checks flip it)
-  window.__hud.now = nowMs;                                     // the clock the lens goes by (the server's, in live mode)
+  window.__hud.now = nowMs;
+  window.__hud.point = function () { return { endAt: PT.endAt, endWhy: PT.endWhy, talkAt: PT.talkAt, wipeAt: PT.wipeAt, armed: PT.armed, far: PT.far, nearAt: PT.nearAt, log: PT.log.slice(), pointCmdAt: pointCmdAt, pointLatched: pointLatched, flowT0: FLW.t0, stale: pointStale(nowMs()), undo: undoStack.map(function (r) { return r.reset ? 'reset:' + r.why : 'call'; }) }; };   // v0.7.5, for the checks                                     // the clock the lens goes by (the server's, in live mode)
   // Exactly the path a final transcript from the microphone takes.
   window.__hud.hear = function (text) { return hear(text, false); };
   // Is Jarvis silent, and is nothing he said still on its way back through the microphone?

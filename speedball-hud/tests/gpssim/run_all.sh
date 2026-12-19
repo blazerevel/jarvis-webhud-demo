@@ -5,3 +5,4 @@ cd "$(dirname "$0")" || exit 1
 for f in repro_home.js repro_startbox.js repro_rezero.js repro_ends.js repro_edge.js repro_reach.js repro_flow.js sim_claim.js; do echo "### $f"; node "$f"; done
 echo "### sim.js"; node sim.js
 echo "### compare.js (re-zero on vs off)"; node compare.js
+echo "### sure_v075.js (sure share and P(wrong|sure), seed +0 and a fresh seed)"; node sure_v075.js; node sure_v075.js --seed=424242

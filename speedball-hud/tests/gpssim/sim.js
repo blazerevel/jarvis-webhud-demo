@@ -61,6 +61,7 @@ function runScenario(fid, sc, sessions, seed0) {
           agg.holdSec++; if (right) agg.holdRight++;
           if (right && settled < 0) settled = k + 1;
           if (o.st.sure) { agg.sureSec++; if (!right) agg.sureWrong++; }
+          if (sc.onSec) sc.onSec({ g, st: o.st, T, k, hold, right, fid, gp, w, err: o.err });
           last = right;
         }
         agg.holds++; if (last) agg.holdEndRight++; else ptOk = false;

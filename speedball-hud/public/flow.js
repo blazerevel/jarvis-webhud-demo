@@ -70,7 +70,9 @@
 
   // nAlive bodies of this side, minus the guesses at the spots called out (outsAt: one guess each, the one at or nearest
   // the spot), minus spotless outs (the least likely guesses), minus the guesses nearest drop (him) and pins (sightings).
-  function side(fd, F, idx, o, team, nAlive, pins, drop, outsAt, spotless) {
+  // v0.7.6: spotlessZ {S, D}: of the spotless outs, how many were said with a side ("dorito out"): those take the least
+  // likely guess IN that zone (any zone if it has none), the rest the least likely guess anywhere, as before.
+  function side(fd, F, idx, o, team, nAlive, pins, drop, outsAt, spotless, spotlessZ) {
     var tab = table(fd, o.profile, o.n, o.sec), cap = (fd.cap || {})[o.profile === 'team' ? 'team' : 'rec'] || 2;
     var al = allocate(tab, Math.max(0, nAlive + outsAt.length), cap), g = [], i, s, a, k;
     for (i = 0; i < al.length; i++) {
@@ -79,12 +81,18 @@
       g.push({ team: team, spot: s.name, x: s.x, y: s.y, w: Math.round(Math.min(2, a.w) * 100) / 100, sure: a.w >= SHOW_W, zone: zoneOf(F, s.x), conf: confOf(fd, a.spot, o.profile) });
     }
     for (i = 0; i < outsAt.length; i++) { k = nearestIdx(g, outsAt[i].x, outsAt[i].y); if (k >= 0) g.splice(k, 1); }
-    for (i = 0; i < spotless && g.length; i++) { k = lowest(g); g.splice(k, 1); }
+    var zl = [], zk;
+    if (spotlessZ) for (zk in { S: 1, D: 1 }) for (i = 0; i < (spotlessZ[zk] || 0); i++) zl.push(zk);
+    for (i = 0; i < spotless && g.length; i++) { k = lowest(g, i < zl.length ? zl[i] : null); g.splice(k, 1); }
     for (i = 0; i < drop.length; i++) { k = nearestIdx(g, drop[i].x, drop[i].y); if (k >= 0) g.splice(k, 1); }
     for (i = 0; i < pins.length; i++) { k = nearestIdx(g, pins[i].x, pins[i].y); if (k >= 0) g.splice(k, 1); }
     return g;
   }
-  function lowest(g) { var i, k = 0; for (i = 1; i < g.length; i++) if (g[i].w < g[k].w || (g[i].w === g[k].w && g[i].spot > g[k].spot)) k = i; return k; }
+  function lowest(g, zone) {
+    var i, k = -1;
+    for (i = 0; i < g.length; i++) if ((!zone || g[i].zone === zone) && (k < 0 || g[i].w < g[k].w || (g[i].w === g[k].w && g[i].spot > g[k].spot))) k = i;
+    return k < 0 ? lowest(g, null) : k;
+  }
   // keep ids from the last result: the same spot keeps its guess; the rest move to the nearest new spot and slide there
   function carry(g, prev, team, now) {
     var old = (prev && prev[team]) || [], used = [], i, j, d, bd, bj, n = 0, id = 1;
@@ -113,7 +121,7 @@
     var res = { them: [], us: [], zones: null, sec: o.sec || 0, profile: o.profile === 'team' ? 'team' : 'rec' };
     // nothing to guess: no research for this field, nobody a side, or the point has not started (before the horn)
     if (!fd || !n || (finite(o.sec) && o.sec < 0)) { res.zones = { them: zoneCount(F, [], []), us: zoneCount(F, [], []) }; return res; }
-    o = { fieldId: o.fieldId, sec: o.sec, profile: res.profile, n: n, me: o.me, alive: o.alive, prev: o.prev, now: o.now || 0, players: ps, outs: o.outs };
+    o = { fieldId: o.fieldId, sec: o.sec, profile: res.profile, n: n, me: o.me, alive: o.alive, prev: o.prev, now: o.now || 0, players: ps, outs: o.outs, cues: o.cues };
     var outT = [], outU = [], seenT = [], seenU = [], blindT = 0, blindU = 0, i, p, aliveT, aliveU;
     for (i = 0; i < ps.length; i++) {
       p = ps[i]; if (!p || (p.team !== 'them' && p.team !== 'us') || (p.team === 'us' && p.me)) continue;
@@ -131,9 +139,11 @@
     // the outs at a spot take the guess there: so many more are drawn first, and those go (never more than there are)
     outT = outT.slice(0, Math.max(0, n - aliveT)); outU = outU.slice(0, Math.max(0, n - aliveU));
     seenT = seenT.slice(0, aliveT); seenU = seenU.slice(0, Math.max(0, aliveU - 1));
-    res.them = side(fd, F, idx, o, 'them', aliveT + blindT, seenT, [], outT, blindT);
+    var oz = o.outs && o.outs.zones ? o.outs.zones : null;
+    res.them = side(fd, F, idx, o, 'them', aliveT + blindT, seenT, [], outT, blindT, oz && oz.them);
+    cueMove(fd, F, idx, o, res.them, seenT);
     var me = o.me && finite(o.me.x) && finite(o.me.y) ? o.me : (idx.BASE || { x: 0, y: 80 });
-    res.us = aliveU > 0 ? side(fd, F, idx, o, 'us', aliveU + blindU, seenU, [me], outU, blindU) : [];   // the guess nearest him is him
+    res.us = aliveU > 0 ? side(fd, F, idx, o, 'us', aliveU + blindU, seenU, [me], outU, blindU, oz && oz.us) : [];   // the guess nearest him is him
     carry(res.them, o.prev, 'them', o.now); carry(res.us, o.prev, 'us', o.now);
     res.zones = { them: zoneCount(F, res.them, seenT), us: zoneCount(F, res.us, seenU) };
     return res;
@@ -198,6 +208,73 @@
     return best;
   }
 
+  // ---------- v0.7.6: line of sight from his bunker ----------
+  // His own bunker (an OUR-side spot with a piece), from me.spot, or the nearest our-side spot within 6 ft of me.x, y.
+  function mineOf(F, idx, me) {
+    var mine = null, r;
+    if (!me || !F || !F.BUNKERS) return null;
+    if (typeof me.spot === 'string') mine = idx[me.spot] || null;
+    else if (finite(me.x) && finite(me.y) && F.nearestSpot) { r = F.nearestSpot(me.x, me.y, 6, 'us'); mine = r ? idx[r.name] || null : null; }
+    return mine && mine.side === 'us' && mine.bi != null && mine.bi >= 0 ? mine : null;
+  }
+  // FLOW.sees(F, me) -> the THEIR-side spots (names) a player at one of them could shoot him from: a 2D line from beside
+  // their bunker to beside his, clear of every piece 3 ft or taller (as lanes()). [] when he is not at one of our bunkers.
+  function sees(F, me) {
+    var idx = spotIndex(F), mine = mineOf(F, idx, me), out = [], S = (F && F.SPOTS) || [], i, s;
+    if (!mine) return out;
+    for (i = 0; i < S.length; i++) {
+      s = S[i];
+      if (!s || s.side !== 'them' || s.bi == null || s.bi < 0) continue;
+      if (bestLos(F, mine.bi, s.bi, [mine.bi, s.bi])) out.push(s.name);
+    }
+    return out;
+  }
+  function laneLetter(name) { var m = /^(?:their )?([SD])\d+$/.exec(name || ''); return m ? m[1] : ''; }
+  function prior(fd, o, name) {
+    if (!fd) return 0;
+    var t = table(fd, o.profile, finite(o.n) ? o.n : 5, finite(o.sec) ? o.sec : 10);
+    return t[String(name).replace(/^their /, '')] || 0;
+  }
+  // FLOW.narrow(DATA, F, o) -> { spot, set } or null. "Shot from snake side" (a side, no bunker): of their bunkers on that
+  // lane, only those with a line to him could have shot. Picks, in order: o.keep (a side guess already standing there this
+  // point, so it does not jump), the likeliest flow guess in the set, the research's likeliest bunker in the set (ties: the
+  // one nearest o.near, the parser's middle bunker). null (keep the side guess as it was) when he is not at one of our
+  // bunkers, or no bunker on that lane can see him on this map.
+  //   o: { fieldId, me, lane 'S'|'D', keep, near, guesses: [guess], sec, profile, n }
+  function narrow(DATA, F, o) {
+    o = o || {};
+    var fd = DATA && DATA[o.fieldId], idx = spotIndex(F), set, i, best = null, bw = -1, w, nr = o.near && idx[o.near] ? idx[o.near] : null;
+    function dist(n) { return nr && idx[n] ? Math.hypot(idx[n].x - nr.x, idx[n].y - nr.y) : 0; }
+    set = sees(F, o.me).filter(function (n) { return laneLetter(n) === o.lane; });
+    if (!set.length) return null;
+    if (o.keep && set.indexOf(o.keep) >= 0) return { spot: o.keep, set: set };
+    (o.guesses || []).forEach(function (q) { if (q && set.indexOf(q.spot) >= 0 && q.w > bw) { bw = q.w; best = q.spot; } });
+    if (best) return { spot: best, set: set };
+    for (i = 0; i < set.length; i++) {
+      w = prior(fd, o, set[i]);
+      if (w > bw + 1e-9 || (Math.abs(w - bw) <= 1e-9 && dist(set[i]) < dist(best))) { bw = w; best = set[i]; }
+    }
+    return best ? { spot: best, set: set } : null;
+  }
+  // "They called my spot" / "they see me": someone of theirs is at a bunker that can see him (o.cues: [{spots}], from
+  // FLOW.sees). If no called enemy and no guess is at one of those, the least likely guess moves to the likeliest of them
+  // (a guess still: never a mark). A called position always wins: it is a sighting, and sightings are never moved.
+  function cueMove(fd, F, idx, o, g, seen) {
+    var cues = Array.isArray(o.cues) ? o.cues : [], c, i, j, set, hit, k, best, bw, w, s, q;
+    for (c = 0; c < cues.length && g.length; c++) {
+      set = Array.isArray(cues[c].spots) ? cues[c].spots.filter(function (n) { return !!idx[n]; }) : [];
+      if (!set.length) continue;
+      hit = false;
+      for (i = 0; i < seen.length && !hit; i++) if (set.indexOf(seen[i].spot) >= 0 || (F.nearestSpot && finite(seen[i].x) && (s = F.nearestSpot(seen[i].x, seen[i].y, 4, 'them')) && set.indexOf(s.name) >= 0)) hit = true;
+      for (i = 0; i < g.length && !hit; i++) if (set.indexOf(g[i].spot) >= 0) hit = true;
+      if (hit) continue;
+      best = null; bw = -1;
+      for (j = 0; j < set.length; j++) { w = prior(fd, o, set[j]); if (w > bw + 1e-9 || (Math.abs(w - bw) <= 1e-9 && set[j] < best)) { bw = w; best = set[j]; } }
+      k = lowest(g, null); q = g[k]; s = idx[best];
+      q.spot = s.name; q.x = s.x; q.y = s.y; q.zone = zoneOf(F, s.x); q.w = Math.max(q.w, SHOW_W); q.sure = true; q.conf = 'low'; q.cue = true;
+    }
+  }
+
   function lanes(DATA, F, o) {
     o = o || {};
     var fd = DATA && DATA[o.fieldId], idx = spotIndex(F), me = o.me, max = o.max || 2, cand = [], out = [], i, s, t, r, own, mine, l, key, seenAt = {};
@@ -231,8 +308,8 @@
     return out;
   }
 
-  var FLOW = { guess: guess, at: at, lanes: lanes, los: los, zoneOf: zoneOf, table: table, allocate: allocate,
-    SHOW_W: SHOW_W, TIGHT_FT: TIGHT_FT, SLIDE_MS: SLIDE_MS, VERSION: '0.1.1' };
+  var FLOW = { guess: guess, at: at, lanes: lanes, los: los, zoneOf: zoneOf, table: table, allocate: allocate, sees: sees, narrow: narrow,
+    SHOW_W: SHOW_W, TIGHT_FT: TIGHT_FT, SLIDE_MS: SLIDE_MS, VERSION: '0.2.0' };
   if (typeof module !== 'undefined' && module.exports) module.exports = FLOW;
   if (typeof window !== 'undefined') window.FLOW = FLOW;
 })(this);

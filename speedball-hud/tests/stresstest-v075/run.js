@@ -1,7 +1,7 @@
 // Runs testset.json through the real v0.7 asrfix + callouts pipeline as hud.html hear() does, and scores it.
 //   node run.js [testset.json] [--list CAT] [--worst N]
 'use strict';
-const P = require('./pipe_orig.js');
+const P = require('./pipe.js');
 const file = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : __dirname + '/testset.json';
 const T = require(require('path').resolve(file));
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
@@ -49,4 +49,4 @@ console.log('bad results by pipeline stage:', JSON.stringify(via));
 const L = arg('--list');
 if (L) rows.filter((r) => (r.field + '/' + r.cat).includes(L) && r.grade !== 'RIGHT').forEach((r) => console.log(r.grade.padEnd(6), r.field, JSON.stringify(r.text), '->', r.got.join(','), '| want', r.expect.join(' or '), '|', r.via, r.matched));
 if (process.argv.includes('--bad')) rows.filter((r) => r.grade === 'WRONG' || r.grade.startsWith('FALSE') || r.grade === 'CRASH').forEach((r) => console.log(r.grade.padEnd(6), r.field, r.cat, JSON.stringify(r.text), '->', r.got.join(','), '| want', r.expect.join(' or '), '|', r.via, r.matched));
-require('fs').writeFileSync('/tmp/fv/res_orig.json', JSON.stringify(rows, null, 1));
+if (process.env.RESOUT) require('fs').writeFileSync(process.env.RESOUT, JSON.stringify(rows, null, 1));

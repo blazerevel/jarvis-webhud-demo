@@ -1,7 +1,7 @@
 // Loads the real v0.7 modules read-only from /home/user/work/v07 (no copies edited).
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const ROOT = process.env.V07 || '/home/user/work/v07';
+const ROOT = process.env.V07 || path.join(__dirname, '..', '..');
 const C = require(path.join(ROOT, 'public', 'callouts.js'));
 const X = require(path.join(ROOT, 'public', 'asrfix.js'));
 const FIELDS = require(path.join(ROOT, 'public', 'fields.js'));

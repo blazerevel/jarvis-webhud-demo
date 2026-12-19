@@ -44,7 +44,7 @@
      (which no recogniser writes) is lens text. tests/test_callouts.js reads every one of them back to prove it.
 
    Beyond the written interface (all optional): events may carry approx: true (a side-level guess) and out events
-   me: true ("I'm hit") and x, y; marks keep approx; parse() also returns wake; ctx may carry wakeAt and mates;
+   me: true ("I'm hit") and x, y; v0.7.6: a spotless out may carry side: 'S' | 'D' ("dorito out": which side lost one); marks keep approx; parse() also returns wake; ctx may carry wakeAt and mates;
    answer('repeat') reads ctx2.last (the voice's last line); ctx2.mapped === false (a field never measured on site, as
    FIELDS says) makes 'open' and 'go' say what the MAP says ("Map says no lane on you.", "Map says try dorito two.") with
    "?" or "MAP" on the lens; mapped true or not given: as before. */
@@ -220,6 +220,8 @@
     ['command', 'flip', '(other side|other end|opposite side|opposite end)'],
     ['command', 'newpoint', '[start|start a|begin|begin a] (new point|next point|new game|next game|new round|next round|fresh point)'],
     ['command', 'newpoint', '(reset|reset point|reset game|reset it|reset everything|start over|restart|start point|start game)'],
+    // v0.7.5: short ways to say it at the end of a point or at the base (still only with "Jarvis" in that same breath)
+    ['command', 'newpoint', '(point|point over|that is point|that is the point|game over|we are up|we are up next|up next|next|next 1|next up|another point|another 1|new 1|go again|clear board|clear map|clear it|wipe it|wipe board|wipe map|fresh board|clean board|reset board|reset map)'],
     // flow v0.7: the faint guesses and the lane hint on the lens, which kind of team he is up against, hear teammates
     ['command', 'laneson', '(lanes|lane|lane hints|lane hint|shot lanes|shooting lanes) (on|back on|back)'],
     ['command', 'laneson', '(show|show me|turn on|give me) (lanes|lane hints|shot lanes|shooting lanes)'],
@@ -533,7 +535,8 @@
     'game point time lunch dinner food water car truck phone field bunker bunkers is are was were be been am do does did has have had can could would should ' +
     'may might must get got go going went come coming look see watch shoot shooting move moving push pushing run running stay staying hold holding keep let put ' +
     'take make need want think know say said tell told mom dad one two all both some any each every other another enemy team teammate friendly mate buddy contact ' +
-    'bro yo ok okay dude man like uh um so hey oh hi then just well now');      // v0.7.4: filler is not a teammate's name
+    'bro yo ok okay dude man like uh um so hey oh hi then just well now ' +      // v0.7.4: filler is not a teammate's name
+    'pop pow bang pew blam boom');      // v0.7.5: nor gunfire heard as a word ("bang moving to snake four" is not a mate named Bang)
   // Any of these anywhere means doubt, denial, the past or a question: not a callout.
   var DOUBT = bag('not no nobody never nothing none clear empty maybe if think guess probably might was were should would could or unless whether');
   // Jarvis' own words. Every line this module has Jarvis say holds one of them (or "copy that"), and the player never needs
@@ -590,6 +593,7 @@
       if (!r) return null;
       e = { t: 'out', team: team, spot: r.name };
       if (r.name) { e.x = r.x; e.y = r.y; }
+      else if (list[i].t.charAt(0) === '#' && /^[SD]$/.test(list[i].t.charAt(1))) e.side = list[i].t.charAt(1);   // v0.7.6: "dorito out": which side lost one
       out.push(e);
     }
     return done(out, grade(base, list, out));
@@ -738,6 +742,11 @@
     return sp.person || sp.q === 'them' ? hOuts(g, [sp], 0.85, 'them') : null;      // "got their snake", "got the snake fifty guy"; "I got snake" is a plan
   });
   p('(1|another|another 1) (down|gone|out|dead|eliminated|less|fewer)', gotOne);
+  // v0.7.5: "one more down", "another one more out" ("one more" alone is chatter: "one more game")
+  p('(1|another|another 1) more (down|gone|out|dead|eliminated)', gotOne);
+  p('(1|another|another 1) more (down|gone|out|dead|eliminated) (in|at|on|behind|by|near|inside|from) S', function (m, g) { return hOuts(g, [spotAt(g, m[1])], 0.9); });
+  // v0.7.5: "dorito four he's out" (no comma written): the bunker named, then who is out there
+  p('S (he is|she is|he just got|he got|she got|that guy is|guy is|he is now) (out|down|dead|eliminated|hit)', function (m, g) { return hOuts(g, [spotAt(g, m[1])], 0.85); });
   // v0.7.4: "he's out", "he is down", "that guy is out": one more of theirs, no bunker (a count), never a guessed bunker
   p('(he|she|that guy|their guy|that 1|this guy) [is|just|is now|just got|got] (out|down|dead|eliminated|hit|gone)', gotOne);
   p('that is (1|another|another 1) [down|gone|out|dead]', gotOne);
@@ -818,6 +827,8 @@
   p('[there is|there are] (guy|player|dude|enemy|shooter|someone|somebody|contact|movement|hostile|bad guy|kid|people|guys|players|enemies) [is|are] ' + ADV + ' ' + IN + ' SS', enemy);
   p('(i see|i have|i got eyes on|they have|they got|seeing|spotted|eyes on|i spot|i spotted|i saw|saw|we see|i have got) (a|1|2|3|another|some|a guy|1 guy|guy|someone|somebody|a player|player|him|them|a shooter|shooter|movement) ' + ADV + ' ' + IN + ' SS', enemy);
   p('(i see|seeing|spotted|eyes on|contact|enemy|enemies|hostile|shooter|movement|1|2|3|another|another 1|guy|player|someone|i spot|we see|there is|there are|i have eyes on) (at|in|on) SS', enemy);
+  // v0.7.5: "eyes on temple": "eyes on" first thing is a callout, so a one-word bunker ("home", "can", "center") is enough
+  p('(eyes on|i have eyes on|i got eyes on|got eyes on) S', function (m, g) { var sp = spotAt(g, m[1]); return strong(sp) ? null : hEnemies(g, m[1], 0.8); });
   p('(i see|seeing|spotted|eyes on|contact|enemy|enemies|hostile|shooter|movement|1|2|3|another|another 1|guy|player|someone|i spot|we see|there is|there are|i have eyes on) SS',
     function (m, g) { return hEnemies(g, m[1], 0.9, null, listed(g, m[1], strong)); });      // no "at": "one snake fifty" yes, "one cake" no
   p(ESUBJ + ' [is|are] ' + ADV + ' ' + IN + ' SS', enemy);
@@ -899,7 +910,7 @@
   }
   // The whole utterance as one callout; failing that, as two to four callouts in one breath, every one of them understood.
   function whole(items, g) {
-    var r = clause(items, g), parts = [[]], evs = [], conf = 1, bare = false, more = false, i, last, at;
+    var r = clause(items, g), parts = [[]], evs = [], conf = 1, bare = false, more = false, i, last, at, lastBare = false;
     if (r) return finish(r.events, r.conf, r.bare, r.more);
     items.forEach(function (it) { if (typeof it === 'string' && SEP[it]) parts.push([]); else parts[parts.length - 1].push(it); });
     parts = parts.filter(function (pt) { return pt.length; });
@@ -908,6 +919,13 @@
       r = clause(parts[i], g);
       if (!r) return null;
       last = evs[evs.length - 1];
+      // v0.7.5: "dorito four, he's out": the bunker just named is where that one is out (not an enemy there AND one out)
+      if (r.events.length === 1 && r.events[0].t === 'out' && r.events[0].team === 'them' && !r.events[0].spot && !r.more &&
+        lastBare && evs.length === 1 && last && last.t === 'enemy' && !last.approx && !last.pinned) {
+        evs[0] = { t: 'out', team: 'them', spot: last.spot, x: last.x, y: last.y }; bare = false; lastBare = false; conf = Math.min(conf, r.conf);
+        continue;
+      }
+      lastBare = !!(r.bare && r.events.length === 1);
       if (r.bare && r.events.length === 1 && i > 0 && last && last.t === 'out' && last.team === 'them' && !last.spot) {
         at = resolve(g, g.sp[0], 'them', 'out');                           // "got him ... snake fifty": that is where
         if (at && at.name) { last.spot = at.name; last.x = at.x; last.y = at.y; }
@@ -1028,7 +1046,7 @@
 
   // ---------- 8. parse ----------
   function publicEvent(e) {   // only what the interface names (plus approx / me, both optional)
-    var o = { t: e.t }, keys = ['spot', 'x', 'y', 'pinned', 'team', 'from', 'us', 'them', 'approx', 'me'], i;
+    var o = { t: e.t }, keys = ['spot', 'x', 'y', 'pinned', 'team', 'from', 'us', 'them', 'approx', 'me', 'side'], i;
     for (i = 0; i < keys.length; i++) if (e[keys[i]] !== undefined) o[keys[i]] = e[keys[i]];
     return o;
   }
@@ -1559,7 +1577,24 @@
     return out;
   }
 
-  var C = { parse: parse, apply: apply, track: track, answer: answer, undo: undo, settle: settle, vocabulary: vocabulary,
+  // v0.7.6: "they called my spot", "they see me", "I'm spotted": someone of theirs can see him. Not a mark (it says no
+  // bunker); the glasses use it to move a flow guess to a bunker that can see him. Exact words only, as a callout: no
+  // question, no lens text, no "not", nothing after the object ("they called me out" is not this). -> true | false
+  var CUE_RE = new RegExp('^(?:(?:yo|hey|uh|um|ok|dude|bro|man|guys) )*' +
+    '(?:(?:they|he|she|someone|somebody|1|that guy)(?: just| totally| already| can| could| definitely)? ' +
+    '(?:called|call|calling|see|sees|saw|seen|spotted|spot|spotting|have eyes on|has eyes on|got eyes on|has got eyes on|have got eyes on) ' +
+    '(?:me|my (?:spot|bunker|position|move|tower|[a-z]+(?: [0-9]+)?))' +
+    '|(?:they|he|she) (?:know|knows) where i am|i am (?:spotted|seen|called|made)|i got (?:spotted|seen|called))' +
+    '(?: (?:bro|dude|man|guys))*$');
+  function seenCue(text) {
+    var nz = normalise(text), words;
+    if (nz.lens || nz.asked) return false;
+    words = expand(nz.raw).filter(function (t) { return t !== ','; });
+    if (!words.length || words.length > 9) return false;
+    return CUE_RE.test(words.join(' '));
+  }
+
+  var C = { parse: parse, apply: apply, seenCue: seenCue, track: track, answer: answer, undo: undo, settle: settle, vocabulary: vocabulary,
     WAKE_WORDS: Object.keys(WAKE).concat(Object.keys(WAKE2)), WAKE_HOLD_MS: WAKE_HOLD_MS,
     _aliases: function (F) { var V = vocab(F), o = {}; Object.keys(V.al).forEach(function (k) { o[k] = V.al[k].t; }); return o; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = C;

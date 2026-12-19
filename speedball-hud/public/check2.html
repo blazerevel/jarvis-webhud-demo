@@ -29,20 +29,21 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
 </head>
 <body>
 <main>
-  <div id="head">GLASSES CHECK 2 · V0.7.4 · TAP EACH LINE</div>
+  <div id="head">CHECK 2 · V0.7.6 UNREVIEWED · TAP EACH</div>
   <button class="row" id="ear" type="button"><span class="name">1 SERVER VOICE IN</span><span class="res">not run</span></button>
   <button class="row" id="slp" type="button"><span class="name">2 DISPLAY SLEEP</span><span class="res">not run</span></button>
   <button class="row" id="cmp" type="button"><span class="name">3 COMPASS NORTH</span><span class="res">not run</span></button>
   <button class="row" id="gps" type="button"><span class="name">4 GPS</span><span class="res">not run</span></button>
   <button class="row" id="out" type="button"><span class="name">5 HEARS OUTSIDE THE MASK</span><span class="res">not run</span></button>
-  <div id="foot"><span id="key">BAND KEY: <b>none yet</b></span><br>Lines 1 and 5 send what the mic hears to the HUD server only. Line 2: let the lens go dark, then wake it.</div>
+  <button class="row" id="sig" type="button"><span class="name">6 FIELD SIGNAL</span><span class="res">not run</span></button>
+  <div id="foot"><span id="key">BAND KEY: <b>none yet</b></span><br>Lines 1 and 5 send what the mic hears to the HUD server only. Line 2: let the lens go dark, then wake it. Line 6: at the field, before the first point.</div>
 </main>
 <script src="ears.js"></script>
 <script>
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var ORDER = ['ear', 'slp', 'cmp', 'gps', 'out'];
+  var ORDER = ['ear', 'slp', 'cmp', 'gps', 'out', 'sig'];
   // The longest each test may take before it is given up, in seconds. No test can hang the page.
   // ?listen=N shortens the long-listen test to N seconds (3 to 60; the tests use it). Normally a full minute.
   var LISTEN_S = Math.max(3, Math.min(60, Math.round(Number(new URLSearchParams(location.search).get('listen')) || 60)));
@@ -50,8 +51,8 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
   var SLEEP_S = Math.max(10, Math.min(90, Math.round(Number(new URLSearchParams(location.search).get('sleep')) || 45)));
   // ?rec=N: how long line 5 records (3 to 20 s; normally 6).
   var REC_S = Math.max(3, Math.min(20, Math.round(Number(new URLSearchParams(location.search).get('rec')) || 6)));
-  var LIMIT = { spk: 16, mic: 20, stt: 20, cam: 20, cmp: 12, gps: 16, lis: LISTEN_S + 15, ear: 30, slp: SLEEP_S + 15, out: REC_S + 20 };
-  var START = { spk: 'SPEAKING…', mic: 'ASKING FOR THE MICROPHONE…', stt: 'STARTING…', cam: 'ASKING FOR THE CAMERA…', cmp: 'READING…', gps: 'ASKING FOR A FIX…', lis: 'STARTING…', ear: 'ASKING FOR THE MICROPHONE…', slp: 'STARTING…', out: 'ASKING FOR THE MICROPHONE…' };
+  var LIMIT = { spk: 16, mic: 20, stt: 20, cam: 20, cmp: 12, gps: 16, lis: LISTEN_S + 15, ear: 30, slp: SLEEP_S + 15, out: REC_S + 20, sig: 75 };
+  var START = { spk: 'SPEAKING…', mic: 'ASKING FOR THE MICROPHONE…', stt: 'STARTING…', cam: 'ASKING FOR THE CAMERA…', cmp: 'READING…', gps: 'ASKING FOR A FIX…', lis: 'STARTING…', ear: 'ASKING FOR THE MICROPHONE…', slp: 'STARTING…', out: 'ASKING FOR THE MICROPHONE…', sig: 'TIMING THE LINK…' };
   // What a refused or missing camera / microphone means, in his words.
   var MEDIA = { NotAllowedError: 'BLOCKED · NOT ALLOWED', NotFoundError: 'NONE OFFERED TO THIS PAGE', NotReadableError: 'BUSY · IN USE ELSEWHERE',
                 SecurityError: 'BLOCKED · NEEDS HTTPS', AbortError: 'START WAS INTERRUPTED', OverconstrainedError: 'SIZE NOT AVAILABLE' };
@@ -366,6 +367,44 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
           else if (s === 'none') { t.end('bad', 'NO MIC API', info); }
           else if (s === 'error') { info.error = d; t.end('bad', 'MIC FAILED · ' + clip(d || 'error', 20).toUpperCase(), info); }
         } });
+    },
+
+    // 6 (v0.7.6). FIELD SIGNAL: run it at the field, before the first point. Voice and every mark go through the HUD
+    //    server over the phone's data, so a weak field link is the first thing that breaks. Times 20 small requests
+    //    (one every 0.5 s, each given up after 3 s), then wakes the speech server and times that. PASS = at most 1 of 20
+    //    lost, 9 in 10 back within 800 ms, and the speech server up. ?sig=N sets the count (5 to 40; the tests use it).
+    sig: function (t) {
+      var N = Math.max(5, Math.min(40, Math.round(Number(new URLSearchParams(location.search).get('sig')) || 20)));
+      var times = [], lost = 0, sent = 0, timer = 0;
+      t.onEnd(function () { clearTimeout(timer); });
+      function one() {
+        if (!t.alive()) { return; }
+        if (sent >= N) { return ears(); }
+        sent++;
+        var t0 = performance.now(), over = false;
+        var give = setTimeout(function () { if (!over) { over = true; lost++; next(); } }, 3000);
+        window.fetch('time?sig=' + sent + '&r=' + Math.random().toString(36).slice(2, 7), { cache: 'no-store' }).then(function (r) {
+          if (over) { return; } over = true; clearTimeout(give);
+          if (r && r.ok) { times.push(performance.now() - t0); } else { lost++; }
+          next();
+        }, function () { if (over) { return; } over = true; clearTimeout(give); lost++; next(); });
+      }
+      function next() { t.note('TIMING THE LINK · ' + sent + '/' + N + (lost ? ' · ' + lost + ' LOST' : '')); timer = setTimeout(one, 500); }
+      function q(p) { var a = times.slice().sort(function (x, y) { return x - y; }); return a.length ? Math.round(a[Math.min(a.length - 1, Math.floor(p * a.length))]) : -1; }
+      function ears() {
+        var e0 = performance.now();
+        t.note('WAKING THE SPEECH SERVER…');
+        window.fetch('ears', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { finish(j && j.ok === true, performance.now() - e0, j); },
+                                                                                          function () { finish(false, performance.now() - e0, null); });
+      }
+      function finish(earOk, earMs, j) {
+        var med = q(0.5), p90 = q(0.9), info = { n: N, lost: lost, medianMs: med, p90Ms: p90, earsOk: earOk, earsMs: Math.round(earMs), earsStarting: !!(j && j.starting) };
+        var link = lost + ' LOST · ' + (med >= 0 ? med + ' MS · 90% ' + p90 + ' MS' : 'NO ANSWERS');
+        if (lost > Math.max(1, Math.floor(N / 20)) || p90 < 0 || p90 > 800) { return t.end('bad', 'WEAK · ' + link, info); }
+        if (!earOk) { return t.end('bad', (j && j.starting ? 'VOICE STILL STARTING · RUN AGAIN' : 'NO SPEECH SERVER') + ' · ' + link, info); }
+        t.end('ok', 'GOOD · ' + link, info);
+      }
+      one();
     },
 
     // 9. What happens when the display goes dark? The HUD needs its page to keep running (link, mic, GPS) while the

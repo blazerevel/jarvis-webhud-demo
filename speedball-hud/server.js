@@ -369,8 +369,21 @@ function logCall(rm, call, events, extra) {
   } catch (_) {}
 }
 
+// v0.7.6: a callout's own id (cid), kept 10 min per room. A retry of a post that already got there (its answer lost on
+// a weak link) is answered 204 and changes nothing, so a mark is never counted twice.
+const CID_RE = /^[A-Za-z0-9_.-]{1,48}$/, CID_KEEP_MS = 10 * 60 * 1000, CID_MAX = 400;
+function seenCid(rm, call) {
+  if (!call || typeof call !== 'object' || typeof call.cid !== 'string' || !CID_RE.test(call.cid)) return false;
+  const now = Date.now();
+  if (!rm.cids) rm.cids = new Map();
+  for (const [k, at] of rm.cids) { if (now - at > CID_KEEP_MS || rm.cids.size > CID_MAX) rm.cids.delete(k); else break; }
+  if (rm.cids.has(call.cid)) return true;
+  rm.cids.set(call.cid, now);
+  return false;
+}
 function postState(rm, msg, res) {
   let reply = null;
+  if (msg.call !== undefined && seenCid(rm, msg.call)) return send(res, 204, '');
   if (msg.call !== undefined && msg.call && typeof msg.call === 'object' && !Array.isArray(msg.call) && msg.call.unconfirmed === true) {
     // hear-teammates mode (off by default): a callout that sounded like someone else's. Logged only; the room is unchanged.
     logCall(rm, msg.call, Array.isArray(msg.call.events) ? cleanEvents(msg.call.events, fieldOf(rm)) : [], { unconfirmed: true });

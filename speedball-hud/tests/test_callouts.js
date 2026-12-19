@@ -78,7 +78,7 @@ function expectOf(note, Fx) {
   return { kind: 'event', events };
 }
 function got(r) {
-  if (r.kind === 'event') return { kind: 'event', events: r.events };
+  if (r.kind === 'event') return { kind: 'event', events: r.events.map((e) => { if (e.side === undefined) return e; const c = Object.assign({}, e); delete c.side; return c; }) };   // v0.7.6: side on a spotless out is checked in test_los_v076.js
   if (r.kind === 'question') return { kind: 'question', question: r.question };
   if (r.kind === 'command') return { kind: 'command', command: r.command };
   return { kind: 'none' };
@@ -87,7 +87,7 @@ function brief(r) { return r.kind === 'event' ? r.events.map((e) => e.t + (e.tea
 
 // What every answer of parse() must look like, whatever was said.
 const EVENT_KEYS = { enemy: ['t', 'spot', 'x', 'y', 'pinned', 'approx'], shot: ['t', 'spot', 'x', 'y', 'approx'], mate: ['t', 'spot', 'x', 'y', 'approx'],
-  me: ['t', 'spot', 'x', 'y', 'approx'], move: ['t', 'spot', 'x', 'y', 'from', 'approx'], out: ['t', 'team', 'spot', 'x', 'y', 'me'], count: ['t', 'us', 'them'] };
+  me: ['t', 'spot', 'x', 'y', 'approx'], move: ['t', 'spot', 'x', 'y', 'from', 'approx'], out: ['t', 'team', 'spot', 'x', 'y', 'me', 'side'], count: ['t', 'us', 'them'] };
 function lane(name) { const m = /^(?:their )?([SD])\d+$/.exec(name || ''); return m ? m[1] : ''; }
 function whereWords(Fx, e) {
   const theirs = e.spot.indexOf('their ') === 0, enemyKind = e.t === 'enemy' || e.t === 'shot' || e.t === 'move' || (e.t === 'out' && e.team === 'them');
@@ -119,7 +119,7 @@ function shape(r, Fx) {
     if (!keys) { bad.push('event type ' + e.t); return; }
     Object.keys(e).forEach((k) => { if (keys.indexOf(k) < 0) bad.push(e.t + ' has ' + k); });
     if (e.t === 'count') { if (!(Number.isInteger(e.us) || Number.isInteger(e.them))) bad.push('count without a number'); return; }
-    if (e.t === 'out') { if (e.team !== 'us' && e.team !== 'them') bad.push('out team ' + e.team); if (e.spot == null) return; }
+    if (e.t === 'out') { if (e.team !== 'us' && e.team !== 'them') bad.push('out team ' + e.team); if (e.side !== undefined && (e.spot != null || (e.side !== 'S' && e.side !== 'D'))) bad.push('out side ' + e.side + ' with spot ' + e.spot); if (e.spot == null) return; }   // v0.7.6
     const s = spot(Fx, e.spot);
     if (!s) { bad.push('not a bunker of this field: ' + e.spot); return; }
     if (e.x !== s.x || e.y !== s.y) bad.push('wrong position for ' + e.spot);

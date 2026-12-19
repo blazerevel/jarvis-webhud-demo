@@ -23,6 +23,7 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
 .row.ok{border-left-color:#3EE07A}.row.ok .res{color:#3EE07A}
 .row.bad{border-left-color:#FF5A3C}.row.bad .res{color:#FF5A3C}
 .row:focus,.row:focus-visible{outline:3px solid #00D8FF;outline-offset:-3px}
+.row.go{border-left-color:#00D8FF}.row.go .name{color:#00D8FF}.row.go.ready{background:#0B4C5A}.row.go.ready .res{color:#E8F7FA}
 #foot{margin-top:auto;font-size:20px;line-height:24px;color:#8FB7C2}
 #foot b{color:#E8F7FA}
 </style>
@@ -36,7 +37,8 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
   <button class="row" id="gps" type="button"><span class="name">4 GPS</span><span class="res">not run</span></button>
   <button class="row" id="out" type="button"><span class="name">5 HEARS OUTSIDE THE MASK</span><span class="res">not run</span></button>
   <button class="row" id="sig" type="button"><span class="name">6 FIELD SIGNAL</span><span class="res">not run</span></button>
-  <div id="foot"><span id="key">BAND KEY: <b>none yet</b></span><br>Lines 1 and 5 send what the mic hears to the HUD server only. Line 2: let the lens go dark, then wake it. Line 6: at the field, before the first point.</div>
+  <button class="row go" id="hud" type="button"><span class="name">OPEN HUD →</span><span class="res">leaves this check</span></button>
+  <div id="foot"><span id="key">BAND KEY: <b>none yet</b></span> · Line 6 at the field</div>
 </main>
 <script src="ears.js"></script>
 <script>
@@ -94,7 +96,9 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
             var nx = ORDER[(ORDER.indexOf(id) + i) % ORDER.length];
             if (!R[nx] || R[nx].state === 'idle') { $(nx).focus(); break; }
           }
+          if (document.activeElement === $(id)) { $('hud').focus(); }   // v0.7.6: every line run: on to the HUD
         }
+        if (ORDER.every(function (k) { return R[k] && (R[k].state === 'ok' || R[k].state === 'bad'); })) { hudReady(); }
       }
     };
     busy = id; current = t;
@@ -446,12 +450,19 @@ main{box-sizing:border-box;min-height:100%;max-width:600px;margin:0 auto;padding
     R[id] = { state: 'idle', text: 'not run' };
     $(id).addEventListener('click', function () { $(id).focus(); run(id); });
   });
+  // v0.7.6: the way out to the HUD, always on the page (a band swipe reaches it; a tap opens it). The room comes along
+  // when the check was opened with ?room=. Lit once every line has run.
+  var NAV = ORDER.concat(['hud']);
+  function hudUrl() { var r = new URLSearchParams(location.search).get('room'); return 'hud' + (r && /^[A-Za-z0-9_-]{1,40}$/.test(r) ? '?room=' + r : ''); }
+  function hudReady() { $('hud').className = 'row go ready'; $('hud').querySelector('.res').textContent = 'ALL LINES RUN · TAP TO OPEN'; }
+  window.__check2 = { hudUrl: hudUrl, nav: NAV };
+  $('hud').addEventListener('click', function () { if (current) { current.end('bad', 'STOPPED · LEFT FOR THE HUD'); } location.href = hudUrl(); });
   // The band's swipes arrive as arrow keys and its tap as Enter. Arrows move the lit line; the last key is shown.
   document.addEventListener('keydown', function (e) {
     lastKey = e.key; $('key').innerHTML = 'BAND KEY: <b></b>'; $('key').lastChild.textContent = e.key === ' ' ? 'Space' : e.key; publish();
-    var at = ORDER.indexOf(document.activeElement && document.activeElement.id);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { $(ORDER[(at + 1) % ORDER.length]).focus(); e.preventDefault(); }
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { $(ORDER[(at + ORDER.length - 1) % ORDER.length]).focus(); e.preventDefault(); }
+    var at = NAV.indexOf(document.activeElement && document.activeElement.id);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { $(NAV[(at + 1) % NAV.length]).focus(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { $(NAV[(at + NAV.length - 1) % NAV.length]).focus(); e.preventDefault(); }
     else if ((e.key === 'Enter' || e.key === ' ') && at < 0) { $(ORDER[0]).focus(); run(ORDER[0]); e.preventDefault(); }
   });
   // A hidden page must not keep a camera or microphone open.

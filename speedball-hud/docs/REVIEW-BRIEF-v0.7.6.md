@@ -56,3 +56,9 @@ has run on the glasses. All Node suites pass, except the known ones:
   of 8 at Sunol, on average), so it narrows, it doesn't pin. The see-cue moved nothing at any of our bunkers with the
   20 s guesses: some guess could always already see him. It only acts when the guesses are elsewhere.
 - **Look hardest at:** `cueMove` (it rewrites a guess in place before carry()); the keep rule in flowNarrow.
+
+## 6. Check page 2: a way out to the HUD (`public/check2.html`)
+- Blaze's glasses test (Dec 19): the v0.7.4 check page passed 5/5 but trapped him: no way on to the HUD. Now a 7th row,
+  OPEN HUD, is always on the page; band swipes reach it (it is in the arrow order); a tap goes to `hud` (with `?room=`
+  when the check was opened with one). Once every line has run it lights up and takes the focus. The footer is cut to
+  one line to make room (600 px lens). Test: `tests/test_check2_nav_v076.js` (10).
